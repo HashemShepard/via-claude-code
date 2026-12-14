@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { SessionUpdate } from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import { PNG } from './support/png.mts'
 import { readByClaude } from './support/read-events.mts'
@@ -20,8 +21,8 @@ import {
   updates,
 } from './support/relay-run.mts'
 
-const v2Agent = ['node', new URL('./fake-agent-v2.mts', import.meta.url).pathname]
-const v1Agent = ['node', new URL('./fake-agent.mts', import.meta.url).pathname]
+const v2Agent = ['node', fileURLToPath(new URL('./fake-agent-v2.mts', import.meta.url))]
+const v1Agent = ['node', fileURLToPath(new URL('./fake-agent.mts', import.meta.url))]
 const plugin = JSON.parse(readFileSync(new URL('../../.claude-plugin/plugin.json', import.meta.url), 'utf8')) as { version: string }
 
 const logFile = () => join(sandbox().root, 'log')

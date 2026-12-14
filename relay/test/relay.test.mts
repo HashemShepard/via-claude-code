@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { ContentBlock, SessionUpdate, StateUpdate } from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type { ClientCapabilities } from '@agentclientprotocol/sdk/unstable'
 import { PNG } from './support/png.mts'
@@ -36,7 +37,7 @@ import {
   updates,
 } from './support/relay-run.mts'
 
-const agent = ['node', new URL('./fake-agent.mts', import.meta.url).pathname]
+const agent = ['node', fileURLToPath(new URL('./fake-agent.mts', import.meta.url))]
 
 const fake = (env: Record<string, string>, prompt = 'hi', cwd = sandbox().work) => runRelay({ agent, prompt, cwd, env })
 

@@ -3,8 +3,9 @@ import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
-const server = new URL('../step.mts', import.meta.url).pathname
+const server = fileURLToPath(new URL('../step.mts', import.meta.url))
 
 type Answer = {
   readonly id?: number
