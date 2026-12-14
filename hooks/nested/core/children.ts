@@ -3,9 +3,7 @@ import type { Timer } from '../../run/core/step'
 import { CHILD_CALL, type Mark } from '../../run/core/steps'
 
 type Queued =
-  | Norm
-  | { readonly k: 'end'; readonly failure?: string; readonly cancelled?: boolean }
-  | { readonly k: 'spawn'; readonly child: string }
+  Norm | { readonly k: 'end'; readonly failure?: string; readonly cancelled?: boolean } | { readonly k: 'spawn'; readonly child: string }
 export type Channel = {
   readonly key: string
   readonly type: string
