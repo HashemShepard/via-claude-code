@@ -84,7 +84,7 @@ test('a run stopped by SIGTERM prints no warning', untilWindowsRecord, async () 
   assert.equal(relayEvent(run.events, 'done'), undefined)
 })
 
-test('a normal run whose session closes, or was never offered a close, prints no warning', untilWindowsRecord, async () => {
+test('a normal run whose session closes, or was never offered a close, prints no warning', async () => {
   for (const close of ['1', '']) {
     const run = await fake({ FAKE_ECHO: '1', FAKE_CLOSE: close })
     assert.equal(run.status, 0, run.stderr)
@@ -92,48 +92,40 @@ test('a normal run whose session closes, or was never offered a close, prints no
   }
 })
 
-test(
-  'a normal run whose harness fails to close its session warns after done that processes it started may still be running',
-  untilWindowsRecord,
-  async () => {
-    const run = await fake({ FAKE_ECHO: '1', FAKE_CLOSE: 'fail' })
-    assert.equal(run.status, 0, run.stderr)
-    assert.deepEqual(warnings(run.events), [
-      {
-        sessionId: 's1',
-        update: {
-          sessionUpdate: 'notice',
-          severity: 'warning',
-          title: "The harness didn't close its session, so processes it started may still be running.",
-        },
+test('a normal run whose harness fails to close its session warns after done that processes it started may still be running', async () => {
+  const run = await fake({ FAKE_ECHO: '1', FAKE_CLOSE: 'fail' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(warnings(run.events), [
+    {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'notice',
+        severity: 'warning',
+        title: "The harness didn't close its session, so processes it started may still be running.",
       },
-    ])
-    const doneAt = run.events.findIndex((event) => relayEvent([event], 'done') !== undefined)
-    const warnedAt = run.events.findIndex((event) => warnings([event]).length === 1)
-    assert.ok(doneAt >= 0 && warnedAt > doneAt)
-  },
-)
+    },
+  ])
+  const doneAt = run.events.findIndex((event) => relayEvent([event], 'done') !== undefined)
+  const warnedAt = run.events.findIndex((event) => warnings([event]).length === 1)
+  assert.ok(doneAt >= 0 && warnedAt > doneAt)
+})
 
-test(
-  'a normal run whose harness takes too long to close its session warns that it took more than 2 s, waiting for the close once',
-  untilWindowsRecord,
-  async () => {
-    const started = performance.now()
-    const run = await fake({ FAKE_ECHO: '1', FAKE_CLOSE: 'never' })
-    assert.ok(performance.now() - started < 3900)
-    assert.equal(run.status, 0, run.stderr)
-    assert.deepEqual(warnings(run.events), [
-      {
-        sessionId: 's1',
-        update: {
-          sessionUpdate: 'notice',
-          severity: 'warning',
-          title: 'The harness took more than 2 s to close its session, so processes it started may still be running.',
-        },
+test('a normal run whose harness takes too long to close its session warns that it took more than 2 s, waiting for the close once', async () => {
+  const started = performance.now()
+  const run = await fake({ FAKE_ECHO: '1', FAKE_CLOSE: 'never' })
+  assert.ok(performance.now() - started < 3900)
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(warnings(run.events), [
+    {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'notice',
+        severity: 'warning',
+        title: 'The harness took more than 2 s to close its session, so processes it started may still be running.',
       },
-    ])
-  },
-)
+    },
+  ])
+})
 
 test('a stop line in the inbox cancels the turn and closes the session, then the relay exits 0, on every OS', async () => {
   const box = sandbox()
