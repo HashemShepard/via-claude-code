@@ -1,7 +1,7 @@
 {
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "typecheck": "tsc -b . relay mcp checks",
     "check:types": "tsc -p checks",

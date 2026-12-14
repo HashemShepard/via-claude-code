@@ -43,18 +43,18 @@ jobs:
       # Biome formats and lints, and keeps each context's core (hooks/*/core) from importing client code or Claude Code's types.
       - name: Lint, and the relay bundle matches its source
         run: |
-          npx -y pnpm@12.15.0 install --frozen-lockfile
-          npx -y pnpm@12.15.0 lint
+          npx -y pnpm@12.29.0 install --frozen-lockfile
+          npx -y pnpm@12.29.0 lint
           # Hooks may import only their own files: their copies of the harnesses' types must match the published ones.
-          npx -y pnpm@12.15.0 check:types
+          npx -y pnpm@12.29.0 check:types
           # The relay, the MCP server and their tests need only Node's types, not the engine's. -p, not -b: build
           # mode leaves .tsbuildinfo files, which the last step refuses.
-          npx -y pnpm@12.15.0 exec tsc -p relay
-          npx -y pnpm@12.15.0 exec tsc -p mcp
-          npx -y pnpm@12.15.0 build:relay
+          npx -y pnpm@12.29.0 exec tsc -p relay
+          npx -y pnpm@12.29.0 exec tsc -p mcp
+          npx -y pnpm@12.29.0 build:relay
           git diff --exit-code relay/relay.mjs
-          npx -y pnpm@12.15.0 test:relay
-          npx -y pnpm@12.15.0 test:mcp
+          npx -y pnpm@12.29.0 test:relay
+          npx -y pnpm@12.29.0 test:mcp
           rm -rf node_modules
       - name: Test
         run: claude plugin test . < /dev/null
@@ -108,6 +108,6 @@ jobs:
         run: |
           set -o pipefail
           codex --version && opencode --version
-          npx -y pnpm@12.15.0 install --frozen-lockfile
-          npx -y pnpm@12.15.0 test:relay | tee "$RUNNER_TEMP/relay.log"
+          npx -y pnpm@12.29.0 install --frozen-lockfile
+          npx -y pnpm@12.29.0 test:relay | tee "$RUNNER_TEMP/relay.log"
           grep -q '^ℹ skipped 0$' "$RUNNER_TEMP/relay.log" || { echo "::error::a harness or testy test skipped: one of them is missing"; exit 1; }
