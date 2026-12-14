@@ -1,4 +1,4 @@
-import { type Clock, fail, over, pulled } from './pull'
+import { type Clock, clockOf, fail, over, pulled } from './pull'
 import { advance, oweNow } from './reading'
 import type { StepChunk } from './step'
 import type { Job, Mark } from './steps'
@@ -14,14 +14,6 @@ type Now = (() => Promise<number>) | undefined
 
 let quiets = 0
 
-export async function timeOf(now: Now): Promise<number | undefined> {
-  if (now === undefined) return undefined
-  const at = await Promise.resolve()
-    .then(now)
-    .catch(() => undefined)
-  return typeof at === 'number' && Number.isFinite(at) ? at : undefined
-}
-
 export type Idle = { job: Job; wait: () => Promise<void>; now: Now; quiet: Quiet; block: (index: number) => number }
 
 export async function* idle({ job, wait, now, quiet, block }: Idle): AsyncGenerator<StepChunk, Quiet> {
@@ -32,12 +24,13 @@ export async function* idle({ job, wait, now, quiet, block }: Idle): AsyncGenera
     return undefined
   }
   const got = await pulled(job, wait)
-  if (typeof got === 'object') {
-    if (!over(job)) yield { kind: 'text', index: block(-2), text: fail(job, got.failed) }
+  const at = got === 'waited' && now !== undefined ? await clockOf(now)() : undefined
+  const failed = typeof got === 'object' ? got.failed : typeof at === 'object' ? at.failed : undefined
+  if (failed !== undefined) {
+    if (!over(job)) yield { kind: 'text', index: block(-2), text: fail(job, failed) }
     return quiet
   }
-  const at = got === 'waited' ? await timeOf(now) : undefined
-  return at === undefined ? quiet : { since: quiet?.since ?? at, at }
+  return typeof at === 'number' ? { since: quiet?.since ?? at, at } : quiet
 }
 
 export type QuietCall = {
@@ -45,6 +38,12 @@ export type QuietCall = {
   job: Job
   ref: { agentId: string }
   toolUseId: string
+}
+
+function afterQuiet(job: Job, since: Clock, at: Clock, holdMs: number): { result: string } | undefined {
+  if (typeof since === 'object') return { result: fail(job, since.failed) }
+  if (typeof at === 'object') return { result: fail(job, at.failed) }
+  return at - since >= holdMs ? { result: quietHeld(holdMs) } : undefined
 }
 
 export async function holdQuiet(
@@ -58,8 +57,8 @@ export async function holdQuiet(
   try {
     for (;;) {
       if (over(job) || advance(job.reading, job.log).item !== undefined) return { result: QUIET_ON }
-      const [since, at] = [await started, await read()]
-      if (typeof since === 'number' && typeof at === 'number' && at - since >= holdMs) return { result: quietHeld(holdMs) }
+      const held = afterQuiet(job, await started, await read(), holdMs)
+      if (held !== undefined) return held
       const got = await pulled(job, () => wait(call.ref.agentId, job.turnId))
       if (typeof got === 'object') return { result: over(job) ? QUIET_ON : fail(job, got.failed) }
     }

@@ -108,11 +108,6 @@ export function oweAfterRead(job: Job, mark: Mark): void {
   job.reading = oweAt(job.reading, mark, job.log.length)
 }
 
-export async function unreadable(job: Job, wait: () => Promise<void>): Promise<string | undefined> {
-  const got = await pulled(job, wait)
-  return typeof got === 'object' && !over(job) ? fail(job, got.failed) : undefined
-}
-
 export type Turn = { turnId: string; index: number; agentId?: string }
 
 export function drained(world: Steps, job: Job, event: Turn): StepResult {
@@ -126,4 +121,5 @@ export function drained(world: Steps, job: Job, event: Turn): StepResult {
 export const clockOf = (now: () => Promise<number>) => (): Promise<Clock> =>
   Promise.resolve()
     .then(now)
+    .then((at): Clock => (Number.isFinite(at) ? at : { failed: `its clock could not be read: it gave ${String(at)}` }))
     .catch((error: unknown) => ({ failed: `its clock could not be read: ${reason(error)}` }))
