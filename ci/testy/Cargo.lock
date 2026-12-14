@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "agent-client-protocol"
-version = "5.7.0"
-source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#1e6f090ed714158e0cdda63eb3f01a6362c69f0b"
+version = "5.9.0"
+source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#ba6ead7e57b622fa7bc8ceb07c9c7a93dec3ddd0"
 dependencies = [
  "agent-client-protocol-derive",
  "agent-client-protocol-schema",
@@ -27,8 +27,8 @@ dependencies = [
 
 [[package]]
 name = "agent-client-protocol-derive"
-version = "5.7.0"
-source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#1e6f090ed714158e0cdda63eb3f01a6362c69f0b"
+version = "5.9.0"
+source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#ba6ead7e57b622fa7bc8ceb07c9c7a93dec3ddd0"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -36,9 +36,9 @@ dependencies = [
 
 [[package]]
 name = "agent-client-protocol-schema"
-version = "1.23.1"
+version = "1.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f90c5b37a9e377e57dc1b4c1a0186186f939d2ed4e46617b193242d047f75c6"
+checksum = "8da5b5b7c498fc876f75aa003443fb4b54874685079833a92917e99815ffafb7"
 dependencies = [
  "anyhow",
  "derive_more",
@@ -52,7 +52,7 @@ dependencies = [
 [[package]]
 name = "agent-client-protocol-test"
 version = "0.11.0"
-source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#1e6f090ed714158e0cdda63eb3f01a6362c69f0b"
+source = "git+https://github.com/agentclientprotocol/rust-sdk?branch=main#ba6ead7e57b622fa7bc8ceb07c9c7a93dec3ddd0"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
