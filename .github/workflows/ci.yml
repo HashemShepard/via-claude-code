@@ -23,12 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners are often unavailable (jobs cancelled at the timeout with no runner), so pushes and pull
-        # requests run on Linux, and macOS runs on the weekly and manual runs.
-        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
         # The oldest Node the README promises (type stripping on by default), and the current one.
         node: ['22.18', '26']
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -66,6 +63,26 @@ jobs:
             echo "$residue"
             exit 1
           fi
+
+  # Only what differs by OS runs off Linux: relay/src/platform.mts and the tests in relay/test/platform/.
+  # macOS runners are often unavailable (jobs cancelled at the timeout with no runner), so macOS runs on the
+  # weekly and manual runs.
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["windows-latest","macos-latest"]' || '["windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.18'
+      - name: Platform tests
+        run: |
+          npx -y pnpm@12.29.0 install --frozen-lockfile
+          npx -y pnpm@12.29.0 test:platform
 
   # The real codex-acp and opencode behind the real relay, the model a local fake: no tokens, no network, no
   # login (relay/test/real-*.test.mts). Elsewhere those tests skip, as the harnesses aren't installed. Every

@@ -1,6 +1,7 @@
 import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
 import { updateRecord } from './agents/record'
+import { pathCandidates } from './harness/core/path'
 import { HARNESSES } from './harness/harnesses'
 import { cachedModels, refreshModels } from './harness/models'
 import { descriptionOf } from './harness/prompt'
@@ -39,15 +40,11 @@ export async function clearRaised($: Pick<EngineInterface, 'env'>): Promise<void
 }
 
 async function onPath($: Pick<EngineInterface, 'env' | 'fs'>, bin: string): Promise<boolean> {
-  const path = (await $.env.get('PATH')) ?? ''
-  const dirs = path.split(path.includes(';') ? ';' : ':').filter(Boolean)
   const found = await Promise.all(
-    dirs.flatMap((dir) =>
-      [bin, `${bin}.exe`].map((name) =>
-        $.fs.stat(`${dir}/${name}`).then(
-          (s) => s.kind === 'file',
-          () => false,
-        ),
+    pathCandidates(bin, (await $.env.get('PATH')) ?? '').map((candidate) =>
+      $.fs.stat(candidate).then(
+        (s) => s.kind === 'file',
+        () => false,
       ),
     ),
   )

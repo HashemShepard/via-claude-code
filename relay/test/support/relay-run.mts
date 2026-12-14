@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   ContentBlock,
   IdleStateUpdate,
@@ -13,7 +14,7 @@ import {
 import type { RelayKind, RelayLine, RelayLineOf } from '../../../hooks/harness/core/wire-relay.ts'
 import { backstop } from './backstop.mts'
 
-const relay = new URL('../../relay.mjs', import.meta.url).pathname
+const relay = fileURLToPath(new URL('../../relay.mjs', import.meta.url))
 
 export type Printed = RelayLine | UpdateSessionNotification
 export type ToolCallUpdate = Extract<SessionUpdate, { sessionUpdate: 'tool_call_update' }>

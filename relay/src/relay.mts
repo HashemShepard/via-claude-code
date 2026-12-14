@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Readable, Writable } from 'node:stream'
@@ -11,6 +10,7 @@ import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
 import { env } from './env.mts'
 import { attached } from './images.mts'
 import { inboxLine } from './inbox-line.mts'
+import { platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import { toolCallMemory } from './tool-calls.mts'
 
@@ -70,9 +70,7 @@ const out = (event: RelayLine | v2.UpdateSessionNotification) => {
 let agentPid: number | undefined
 const end = (message: string): never => {
   process.stderr.write(`acp relay: ${message}\n`)
-  try {
-    if (agentPid !== undefined) process.kill(-agentPid, 'SIGTERM')
-  } catch {}
+  if (agentPid !== undefined) platform.killTree(agentPid)
   process.exit(1)
 }
 const fail = (message: string): never => {
@@ -112,7 +110,7 @@ const prompt = await new Promise<string>((resolve) => {
 })
 trace('prompt', prompt)
 
-const agent = spawn(bin as string, args, { stdio: ['pipe', 'pipe', 'inherit'], detached: true })
+const agent = platform.spawnHarness(bin as string, args)
 agentPid = agent.pid
 agent.on('error', (error) => fail(`could not start ${bin}: ${error.message}`))
 let cancel = async () => {}
@@ -137,9 +135,7 @@ const stop = async (code: number, warn = false) => {
   if (warn) warnClose(out, closeSessionId, closed, timedOut)
   if (warn) agent.removeAllListeners('exit')
   const listed = warn && agent.pid !== undefined ? descendants(agent.pid) : []
-  try {
-    if (agent.pid !== undefined) process.kill(-agent.pid, 'SIGTERM')
-  } catch {}
+  if (agent.pid !== undefined) platform.killTree(agent.pid)
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed)
   if (warn) await flushStdout()
   process.exit(code)

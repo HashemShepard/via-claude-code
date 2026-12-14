@@ -11,6 +11,7 @@
     "lint": "biome ci . && node checks/comments.mts",
     "format": "biome check --write .",
     "test:relay": "node --test 'relay/test/**/*.test.mts'",
+    "test:platform": "node --test relay/test/platform/*.test.mts",
     "check:relay": "node relay/checks/check.mts",
     "check:relay-ask": "node relay/checks/ask-check.mts",
     "test:mcp": "node --test mcp/test/*.test.mts",

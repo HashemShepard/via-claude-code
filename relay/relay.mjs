@@ -6,7 +6,6 @@ var __export = (target, all) => {
 };
 
 // relay/src/relay.mts
-import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
 import { dirname } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -10770,7 +10769,73 @@ function ndJsonStream2(output, input, options) {
 }
 
 // relay/src/ending.mts
-import { spawnSync } from "node:child_process";
+import { spawnSync as spawnSync2 } from "node:child_process";
+
+// relay/src/platform.mts
+import { spawn, spawnSync } from "node:child_process";
+var posix = {
+  spawnHarness: (bin2, args2) => spawn(bin2, args2, { stdio: ["pipe", "pipe", "inherit"], detached: true }),
+  listsPidAndParent: { command: "ps", args: ["-A", "-o", "pid=,ppid="] },
+  killTree: (pid) => {
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+    }
+  },
+  treeAlive: (pid) => {
+    try {
+      process.kill(-pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  stillRunning: (pids) => {
+    if (pids.length === 0) return [];
+    const ps = spawnSync("ps", ["-o", "pid=,stat=", "-p", pids.join(",")], { encoding: "utf8" });
+    const still = [];
+    for (const line of (ps.stdout ?? "").split("\n")) {
+      const parts = line.trim().split(/\s+/);
+      const pid = Number(parts[0]);
+      const stat = parts[1] ?? "";
+      if (!Number.isInteger(pid) || stat === "" || stat.includes("Z") || stat.includes("E")) continue;
+      still.push(pid);
+    }
+    return still.sort((a, b) => a - b);
+  }
+};
+var platform = posix;
+
+// relay/src/processes.mts
+var parsePairs = (listing) => {
+  const parents = /* @__PURE__ */ new Map();
+  for (const line of listing.split("\n")) {
+    const parts = line.trim().split(/\s+/);
+    const child = Number(parts[0]);
+    const parent = Number(parts[1]);
+    if (!Number.isInteger(child) || !Number.isInteger(parent)) continue;
+    parents.set(child, parent);
+  }
+  return parents;
+};
+var descendantsOf = (parents, pid) => {
+  const children = /* @__PURE__ */ new Map();
+  for (const [child, parent] of parents) children.set(parent, [...children.get(parent) ?? [], child]);
+  const found = [];
+  const seen = /* @__PURE__ */ new Set([pid]);
+  const queue = [pid];
+  for (const parent of queue) {
+    for (const child of children.get(parent) ?? []) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      found.push(child);
+      queue.push(child);
+    }
+  }
+  return found;
+};
+
+// relay/src/ending.mts
 var notice = (print, sessionId, title) => {
   if (sessionId === void 0 || title === void 0) return;
   print({ sessionId, update: { sessionUpdate: "notice", severity: "warning", title } });
@@ -10788,50 +10853,11 @@ var warnClose = (print, sessionId, closed, timedOut) => {
   const title = timedOut || closed === "timeout" ? "The harness took more than 2 s to close its session, so processes it started may still be running." : closed === "failed" ? "The harness didn't close its session, so processes it started may still be running." : void 0;
   notice(print, sessionId, title);
 };
-var alive = (pid) => {
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 var descendants = (pid) => {
-  const ps = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
-  if (ps.status !== 0) return [];
-  const children = /* @__PURE__ */ new Map();
-  for (const line of ps.stdout.split("\n")) {
-    const parts = line.trim().split(/\s+/);
-    const child = Number(parts[0]);
-    const parent = Number(parts[1]);
-    if (!Number.isInteger(child) || !Number.isInteger(parent)) continue;
-    children.set(parent, [...children.get(parent) ?? [], child]);
-  }
-  const found = [];
-  const seen = /* @__PURE__ */ new Set([pid]);
-  const queue = [pid];
-  for (const parent of queue) {
-    for (const child of children.get(parent) ?? []) {
-      if (seen.has(child)) continue;
-      seen.add(child);
-      found.push(child);
-      queue.push(child);
-    }
-  }
-  return found;
-};
-var surviving = (pids) => {
-  if (pids.length === 0) return [];
-  const ps = spawnSync("ps", ["-o", "pid=,stat=", "-p", pids.join(",")], { encoding: "utf8" });
-  const still = [];
-  for (const line of (ps.stdout ?? "").split("\n")) {
-    const parts = line.trim().split(/\s+/);
-    const pid = Number(parts[0]);
-    const stat = parts[1] ?? "";
-    if (!Number.isInteger(pid) || stat === "" || stat.includes("Z") || stat.includes("E")) continue;
-    still.push(pid);
-  }
-  return still.sort((a, b) => a - b);
+  const { command, args: args2 } = platform.listsPidAndParent;
+  const listing = spawnSync2(command, args2, { encoding: "utf8" });
+  if (listing.status !== 0) return [];
+  return descendantsOf(parsePairs(listing.stdout), pid);
 };
 var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var warnSurvivor = async (print, sessionId, pid, listed) => {
@@ -10839,8 +10865,8 @@ var warnSurvivor = async (print, sessionId, pid, listed) => {
   let pids = [];
   let group = false;
   for (let waited = 0; ; waited += 50) {
-    pids = surviving(listed);
-    group = alive(pid);
+    pids = platform.stillRunning(listed);
+    group = platform.treeAlive(pid);
     if (!group && pids.length === 0) return;
     if (waited >= 1e3) break;
     await wait(50);
@@ -15962,10 +15988,7 @@ var agentPid;
 var end = (message) => {
   process.stderr.write(`acp relay: ${message}
 `);
-  try {
-    if (agentPid !== void 0) process.kill(-agentPid, "SIGTERM");
-  } catch {
-  }
+  if (agentPid !== void 0) platform.killTree(agentPid);
   process.exit(1);
 };
 var fail = (message) => {
@@ -15995,7 +16018,7 @@ var prompt = await new Promise((resolve) => {
   process.stdin.on("end", () => resolve(text));
 });
 trace("prompt", prompt);
-var agent = spawn(bin, args, { stdio: ["pipe", "pipe", "inherit"], detached: true });
+var agent = platform.spawnHarness(bin, args);
 agentPid = agent.pid;
 agent.on("error", (error2) => fail(`could not start ${bin}: ${error2.message}`));
 var cancel = async () => {
@@ -16021,10 +16044,7 @@ var stop = async (code, warn = false) => {
   if (warn) warnClose(out, closeSessionId, closed, timedOut);
   if (warn) agent.removeAllListeners("exit");
   const listed = warn && agent.pid !== void 0 ? descendants(agent.pid) : [];
-  try {
-    if (agent.pid !== void 0) process.kill(-agent.pid, "SIGTERM");
-  } catch {
-  }
+  if (agent.pid !== void 0) platform.killTree(agent.pid);
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed);
   if (warn) await flushStdout();
   process.exit(code);
