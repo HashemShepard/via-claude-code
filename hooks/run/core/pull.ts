@@ -9,6 +9,7 @@ export type Life = { k: 'running' } | Ended
 type Ended = { k: 'ended'; how: 'finished' | 'stopped' | 'failed'; result: StepResult }
 type End = { how: 'finished'; result: StepResult } | { how: 'stopped' } | { how: 'failed'; why: string }
 export type Pulled = 'read' | 'waited' | { readonly failed: string }
+export type Clock = number | { readonly failed: string }
 
 export function ended(turnId: string): StepResult {
   return { turnId, index: 0, answer: '', toolUses: [], stopReason: 'end_turn', usage: null }
@@ -121,3 +122,8 @@ export function drained(world: Steps, job: Job, event: Turn): StepResult {
   }
   return { ...(job.life.k === 'ended' ? job.life.result : ended(event.turnId)), turnId: event.turnId, index: event.index }
 }
+
+export const clockOf = (now: () => Promise<number>) => (): Promise<Clock> =>
+  Promise.resolve()
+    .then(now)
+    .catch((error: unknown) => ({ failed: `its clock could not be read: ${reason(error)}` }))

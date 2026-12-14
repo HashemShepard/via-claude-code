@@ -1,5 +1,7 @@
 import type { Question } from '../../harness/core/norm'
 import {
+  type Clock,
+  clockOf,
   closedAt,
   drained,
   endedBefore,
@@ -16,8 +18,8 @@ import {
   pulled,
   reason,
   type Turn,
-  unreadable,
 } from './pull'
+import { holdQuiet, idle, QUIET_CALL, type Quiet } from './quiet'
 import { oweNow, type Reading, reading, take } from './reading'
 import { NO_OUTPUT, type StepChunk, type StepResult, type StepUsage, type Timer } from './step'
 
@@ -170,27 +172,28 @@ function move(lane: Lane, item: Item): Move {
   return { chunks: ['index' in item ? { ...item, index: block(item.index) } : item] }
 }
 
-export type PumpInput = { job: Job; e: Turn; signal: AbortSignal; wait: () => Promise<void> }
+export type PumpInput = { job: Job; e: Turn; signal: AbortSignal; wait: () => Promise<void>; now?: () => Promise<number> }
 
-export async function* pump(world: Steps, { job, e: event, signal, wait }: PumpInput): AsyncGenerator<StepChunk, StepResult> {
+export async function* pump(world: Steps, { job, e: event, signal, wait, now }: PumpInput): AsyncGenerator<StepChunk, StepResult> {
   const unlend = lend(job, signal)
   const blocks = new Map<number, number>()
   const block = (index: number) => {
     if (!blocks.has(index)) blocks.set(index, blocks.size)
     return blocks.get(index) as number
   }
+  let quiet: Quiet
   try {
     for (;;) {
       const item = next(job)
       if (item === undefined) {
         if (over(job)) return drained(world, job, event)
-        const text = await unreadable(job, wait)
-        if (text !== undefined) yield { kind: 'text', index: block(-2), text }
+        quiet = yield* idle({ job, wait, now, quiet, block })
         continue
       }
       const moveResult = move({ w: world, job, e: event, block }, item)
       for (const chunk of moveResult.chunks) yield chunk
       if (moveResult.result !== undefined) return moveResult.result
+      if (moveResult.chunks.length > 0) quiet = undefined
     }
   } finally {
     unlend()
@@ -231,7 +234,6 @@ export async function questionClosed(
 export const CALL_HOLD_MS = 15 * 60_000
 
 type Answer = { result: string; isError?: true } | { deny: string }
-type Clock = number | { readonly failed: string }
 type Call = { w: Steps; job: Job; ref: { agentId: string; id: string }; toolUseId: string; waiting: Mark }
 
 function callDone(call: Call, done: Extract<Mark, { kind: 'call-end' }>): Answer {
@@ -278,11 +280,6 @@ function callOf(world: Steps, toolUseId: string | undefined): Call | undefined {
   return { w: world, job, ref, toolUseId, waiting }
 }
 
-const clockOf = (now: () => Promise<number>) => (): Promise<Clock> =>
-  Promise.resolve()
-    .then(now)
-    .catch((error: unknown) => ({ failed: `its clock could not be read: ${reason(error)}` }))
-
 function unarrived(job: Job, arrived: Pulled): Answer | undefined {
   if (typeof arrived !== 'object') return undefined
   return { result: over(job) ? endedBefore(job) : fail(job, arrived.failed) }
@@ -326,6 +323,7 @@ export async function answerCall(world: Steps, { toolUseId, signal, wait, now }:
   const unlend = lend(call.job, signal)
   const read = clockOf(now)
   try {
+    if (call.ref.id.startsWith(QUIET_CALL)) return await holdQuiet(call, wait, read, CALL_HOLD_MS)
     return await holdCall(call, wait, read, read())
   } finally {
     unlend()

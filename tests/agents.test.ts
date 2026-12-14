@@ -1,6 +1,6 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../hooks/agents/record'
-import { agentInfo, agentStore, ENV, hang, lines, NODE, node, pinned, pluginData, ROOT, run, type Spawn } from './helpers'
+import { agentInfo, agentStore, ENV, hang, lines, NODE, node, pinned, pluginData, ROOT, run, runTurn, type Spawn } from './helpers'
 
 const TOOL = 'mcp__via__agents'
 const MINUTE = 60_000
@@ -310,7 +310,7 @@ test('a pi run marks its record while it runs, and clears the mark when it ends'
   const spawns: Spawn[] = []
   const store = hang(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  const pending = run($)
+  const pending = runTurn($)
   await clock.settle()
   expect(store.record('a1')?.runningUntil).toBe(31 * MINUTE)
   await clock.advance(30 * 60 * 1000)

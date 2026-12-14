@@ -18,6 +18,7 @@ import {
   node,
   ROOT,
   run,
+  runTurn,
   type Spawn,
   split,
   testWorld,
@@ -295,7 +296,7 @@ test('a plain steer is still a steer, and only steers are named as undelivered',
   const writes: Write[] = []
   hang(on, spawns, writes)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  const pending = run($)
+  const pending = runTurn($)
   await clock.settle()
   const sent = await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'interruption is fine, carry on', tool_use_id: 's' })
   expect(sent.result).toEqual({ success: true, message: 'Delivered to the running pi agent; pi reads it at its next step.' })

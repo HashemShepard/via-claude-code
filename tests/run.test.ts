@@ -43,7 +43,7 @@ test('a pi run past the default 30 minutes is stopped with its partial answer, u
   const spawns: Spawn[] = []
   hang(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  const pending = run($)
+  const pending = runTurn($)
   await clock.settle()
   await clock.advance(30 * 60 * 1000)
   const { chunks, result } = await pending
@@ -68,7 +68,7 @@ test('a timeoutMinutes setting stops a silent pi at its own limit', { options: {
   hang(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
   let finished = false
-  const pending = run($).then((outcome) => {
+  const pending = runTurn($).then((outcome) => {
     finished = true
     return outcome
   })
