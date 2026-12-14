@@ -1,6 +1,6 @@
 {
   "name": "via",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Claude Code leads; Codex, Gemini (Antigravity), OpenCode, Muse and pi do the work as native subagents on your own login, each on the model and effort you pick.",
   "keywords": [
     "codex",

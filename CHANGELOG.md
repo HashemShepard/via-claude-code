@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.14.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.13.0...via-v0.14.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **via:** a pi agent with no stored session starts a new one
+* **via:** the agents list shows Claude Code's agents, not via's store
+* **via:** a via agent is sized like any model Claude Code doesn't know (1M tokens, 200k with CLAUDE_CODE_DISABLE_1M_CONTEXT=1) unless raiseContextWindow is on.
+
+### Features
+
+* **via:** the agents list shows Claude Code's agents, not via's store ([57d770c](https://github.com/SeanLF/via-claude-code/commit/57d770c6f70b339371c0e55f06576da9ef828e83)), closes [#118](https://github.com/SeanLF/via-claude-code/issues/118)
+
+
+### Bug Fixes
+
+* **relay:** a question the agent left open keeps the run going until it is answered ([edbb303](https://github.com/SeanLF/via-claude-code/commit/edbb3036f416bc6cb277942fdf08cea4113f4771)), closes [#130](https://github.com/SeanLF/via-claude-code/issues/130) [#131](https://github.com/SeanLF/via-claude-code/issues/131)
+* **via:** a clock that can't be read fails the quiet wait, and its tests run at the step boundary ([cac6eea](https://github.com/SeanLF/via-claude-code/commit/cac6eeaa19d274b04a0297527b6ff5bb3f9af197))
+* **via:** a harness silent for minutes keeps its agent alive with a wait call ([#133](https://github.com/SeanLF/via-claude-code/issues/133)) ([0dbf3d0](https://github.com/SeanLF/via-claude-code/commit/0dbf3d0d2f7a02532baffd5a975e80ae6a66f4ea))
+* **via:** a harness that isn't signed in says so, instead of crashing the relay ([580d607](https://github.com/SeanLF/via-claude-code/commit/580d6073f8b6202d084db82dcf3e7401804c65e2))
+* **via:** a harness's "always allow" reaches you, and your pick reaches the harness ([c156a5a](https://github.com/SeanLF/via-claude-code/commit/c156a5a83ae177bc92b91dbe9aa69287f40ec7b7))
+* **via:** a lead reads via's inputs right the first time ([cbea096](https://github.com/SeanLF/via-claude-code/commit/cbea09612c693f8e274b7850a51c2f00dbcbf00b))
+* **via:** a pi agent with no stored session starts a new one ([a780433](https://github.com/SeanLF/via-claude-code/commit/a7804337db281fae7a4db829763126bd45d0613c)), closes [#118](https://github.com/SeanLF/via-claude-code/issues/118)
+* **via:** a reply to a withdrawn question is refused, not passed to the next ([4dbfd6f](https://github.com/SeanLF/via-claude-code/commit/4dbfd6f6b7fd9523d830eb32bb46c52644a301a2)), closes [#73](https://github.com/SeanLF/via-claude-code/issues/73)
+* **via:** raise the context window for harness models only when asked ([1f71ad5](https://github.com/SeanLF/via-claude-code/commit/1f71ad547df25bbb604752f166c96b5e6acbac3d)), closes [#116](https://github.com/SeanLF/via-claude-code/issues/116)
+* **via:** say when an interrupt cut off what the agent was saying ([313457c](https://github.com/SeanLF/via-claude-code/commit/313457c15e9ff36a0f9160a3df4619cb2aa59b79)), closes [#125](https://github.com/SeanLF/via-claude-code/issues/125)
+
 ## [0.13.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.12.0...via-v0.13.0) (2026-12-10)
 
 
