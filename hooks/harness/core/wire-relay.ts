@@ -64,5 +64,6 @@ export type QuestionReply =
 export type InboxLine =
   | string
   | { readonly interrupt: string }
+  | { readonly stop: true }
   | { readonly answer: string; readonly optionId: string | null }
   | { readonly question: string; readonly answer: QuestionReply }

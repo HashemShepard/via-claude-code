@@ -13,6 +13,7 @@ const INBOX: z.ZodType<InboxLine> = z.union([
   z.object({ question: z.string(), answer: REPLY }),
   z.object({ answer: z.string(), optionId: z.string().nullable().default(null) }),
   z.object({ interrupt: z.string() }),
+  z.object({ stop: z.literal(true) }),
 ])
 export const inboxLine = (text: string): { line: InboxLine } | { skipped: string } => {
   let value: unknown
@@ -22,5 +23,5 @@ export const inboxLine = (text: string): { line: InboxLine } | { skipped: string
     return { skipped: 'not JSON' }
   }
   const parsed = INBOX.safeParse(value)
-  return parsed.success ? { line: parsed.data } : { skipped: 'not a steer, an interrupt or an answer' }
+  return parsed.success ? { line: parsed.data } : { skipped: 'not a steer, an interrupt, an answer or a stop' }
 }

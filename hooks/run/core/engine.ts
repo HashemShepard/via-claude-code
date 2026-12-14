@@ -15,6 +15,7 @@ export type EngineHost = {
   save(session: string): Promise<void>
   answer(ask: Ask): void
   close(stopped: 'limit' | 'abort' | undefined): Promise<void>
+  askStop(): Promise<boolean>
   interrupt(): string | undefined
   steersLeft(steered: number): string[]
   undelivered(steered: number): string | undefined
@@ -134,7 +135,17 @@ async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void
   if (loop.s.issued !== undefined) await host.save(loop.s.issued)
 }
 
-async function release(pieces: AsyncIterator<Piece, Exit>, host: EngineHost, loop: Loop): Promise<void> {
+const STOP_GRACE_MS = 3000
+
+async function letItStop(feed: Feed, host: EngineHost, loop: Loop): Promise<void> {
+  if (loop.exited || loop.stopped === undefined || !(await host.askStop())) return
+  let timer: Timer | undefined
+  await Promise.race([feed.result.catch(() => {}), new Promise<void>((resolve) => (timer = host.after(STOP_GRACE_MS, resolve)))])
+  timer?.cancel()
+}
+
+async function release(feed: Feed, pieces: AsyncIterator<Piece, Exit>, host: EngineHost, loop: Loop): Promise<void> {
+  await letItStop(feed, host, loop)
   if (!loop.exited) void Promise.resolve(pieces.return?.(undefined as never)).catch(() => {})
   loop.timer?.cancel()
   await host.close(loop.stopped)
@@ -205,7 +216,7 @@ export async function* engine(feed: Feed, host: EngineHost, input: EngineInput):
   } catch (err) {
     loop.failure = `${host.name} could not run (is it installed and on PATH?): ${String(err)}`
   } finally {
-    await release(pieces, host, loop)
+    await release(feed, pieces, host, loop)
   }
   for (const chunk of closing(host, loop)) yield chunk
   return yield* conclude(host, loop)

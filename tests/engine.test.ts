@@ -29,6 +29,7 @@ function host(
       closed.push(stopped)
     },
     interrupt: () => undefined,
+    askStop: async () => false,
     steersLeft: () => [],
     undelivered: () => undefined,
     nearest: () => [],

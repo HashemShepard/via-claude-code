@@ -117,6 +117,7 @@ let cancel = async () => {}
 let close: () => Promise<Closed> = async () => 'unoffered'
 let closeSessionId: string | undefined
 const stop = async (code: number, warn = false) => {
+  agent.removeAllListeners('exit')
   let closed: Closed | undefined
   let timedOut = false
   const ended = async () => {
@@ -133,7 +134,6 @@ const stop = async (code: number, warn = false) => {
     ),
   ])
   if (warn) warnClose(out, closeSessionId, closed, timedOut)
-  if (warn) agent.removeAllListeners('exit')
   const listed = warn && agent.pid !== undefined ? descendants(agent.pid) : []
   if (agent.pid !== undefined) platform.killTree(agent.pid)
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed)
@@ -192,6 +192,8 @@ const routeInbox = (value: InboxLine, handlers: Inbox): void => {
   } else if ('answer' in value) {
     asked.get(value.answer)?.(value.optionId)
     asked.delete(value.answer)
+  } else if ('stop' in value) {
+    void stop(0)
   } else {
     for (const [id, answerIt] of asked) {
       answerIt(null)

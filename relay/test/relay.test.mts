@@ -597,8 +597,8 @@ test('an inbox line that is no JSON, or no inbox line, is skipped and said on st
     run.stderr.split('\n').filter((line) => line.includes('inbox line')),
     [
       'acp relay: skipped inbox line 1: not JSON',
-      'acp relay: skipped inbox line 2: not a steer, an interrupt or an answer',
-      'acp relay: skipped inbox line 3: not a steer, an interrupt or an answer',
+      'acp relay: skipped inbox line 2: not a steer, an interrupt, an answer or a stop',
+      'acp relay: skipped inbox line 3: not a steer, an interrupt, an answer or a stop',
     ],
   )
 })

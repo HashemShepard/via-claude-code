@@ -15881,7 +15881,8 @@ var INBOX = union([
   string2(),
   object({ question: string2(), answer: REPLY }),
   object({ answer: string2(), optionId: string2().nullable().default(null) }),
-  object({ interrupt: string2() })
+  object({ interrupt: string2() }),
+  object({ stop: literal(true) })
 ]);
 var inboxLine = (text) => {
   let value;
@@ -15891,7 +15892,7 @@ var inboxLine = (text) => {
     return { skipped: "not JSON" };
   }
   const parsed = INBOX.safeParse(value);
-  return parsed.success ? { line: parsed.data } : { skipped: "not a steer, an interrupt or an answer" };
+  return parsed.success ? { line: parsed.data } : { skipped: "not a steer, an interrupt, an answer or a stop" };
 };
 
 // relay/src/saved.mts
@@ -16026,6 +16027,7 @@ var cancel = async () => {
 var close = async () => "unoffered";
 var closeSessionId;
 var stop = async (code, warn = false) => {
+  agent.removeAllListeners("exit");
   let closed;
   let timedOut = false;
   const ended = async () => {
@@ -16042,7 +16044,6 @@ var stop = async (code, warn = false) => {
     )
   ]);
   if (warn) warnClose(out, closeSessionId, closed, timedOut);
-  if (warn) agent.removeAllListeners("exit");
   const listed = warn && agent.pid !== void 0 ? descendants(agent.pid) : [];
   if (agent.pid !== void 0) platform.killTree(agent.pid);
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed);
@@ -16097,6 +16098,8 @@ var routeInbox = (value, handlers) => {
   } else if ("answer" in value) {
     asked2.get(value.answer)?.(value.optionId);
     asked2.delete(value.answer);
+  } else if ("stop" in value) {
+    void stop(0);
   } else {
     for (const [id, answerIt] of asked2) {
       answerIt(null);

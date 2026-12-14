@@ -26,6 +26,7 @@ import {
   split,
   type TestOn,
   testWorld,
+  type Write,
 } from './helpers'
 
 const say = (messageId: string, text: string) => ({
@@ -60,6 +61,42 @@ test('a pi run past the default 30 minutes is stopped with its partial answer, u
     cache_creation_input_tokens: 0,
   })
   expect(chunks.some((chunk) => chunk.kind === 'text' && chunk.text.includes('pi ran past 30 minutes and was stopped.'))).toBe(true)
+})
+
+const INBOX = `${DATA}/inbox/pi-a1.jsonl`
+const STOP_LINE = `${JSON.stringify({ stop: true })}\n`
+
+test('on Windows a run stopped at its limit asks the relay to stop through its inbox, and ends it 3 s later', async ($, on) => {
+  const clock = mock.clock(on)
+  const spawns: Spawn[] = []
+  const writes: Write[] = []
+  hang(on, spawns, writes, { ...ENV, OS: 'Windows_NT' })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  let finished = false
+  const pending = runTurn($).then((outcome) => {
+    finished = true
+    return outcome
+  })
+  await clock.settle()
+  await clock.advance(30 * 60 * 1000)
+  expect(writes.filter((write) => write.path === INBOX).map((write) => write.text)).toEqual(['', STOP_LINE])
+  expect(finished).toBe(false)
+  await clock.advance(3000)
+  const { result } = await pending
+  expect(result.answer).toContain('pi ran past 30 minutes and was stopped.')
+})
+
+test('elsewhere a run stopped at its limit is ended at once, with no stop line', async ($, on) => {
+  const clock = mock.clock(on)
+  const spawns: Spawn[] = []
+  const writes: Write[] = []
+  hang(on, spawns, writes)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = runTurn($)
+  await clock.settle()
+  await clock.advance(30 * 60 * 1000)
+  await pending
+  expect(writes.some((write) => write.text.includes('"stop"'))).toBe(false)
 })
 
 test('a timeoutMinutes setting stops a silent pi at its own limit', { options: { timeoutMinutes: 5 } }, async ($, on) => {

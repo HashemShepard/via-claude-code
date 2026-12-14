@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { answer, notifications, type Printed, relayEvent, runRelay, sandbox, startRelay } from '../support/relay-run.mts'
+import { answer, notifications, type Printed, relayEvent, runRelay, sandbox, send, startRelay } from '../support/relay-run.mts'
 
 const agent = ['node', fileURLToPath(new URL('../fake-agent.mts', import.meta.url))]
 const fake = (env: Record<string, string>) => runRelay({ agent, prompt: 'hi', cwd: sandbox().work, env })
@@ -134,3 +134,20 @@ test(
     ])
   },
 )
+
+test('a stop line in the inbox cancels the turn and closes the session, then the relay exits 0, on every OS', async () => {
+  const box = sandbox()
+  const log = logFile()
+  const run = startRelay({
+    agent,
+    prompt: 'hi',
+    cwd: box.work,
+    env: { FAKE_CLOSE: '1', FAKE_HANG: 'stubborn', FAKE_LOG: log, RELAY_INBOX: box.inbox },
+  })
+  await run.until((line) => answer([line]) === 'holding')
+  send(box.inbox, { stop: true })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.doesNotMatch(run.stderr, /stopped after/)
+  assert.deepEqual(logged(log), ['prompt', 'cancel', 'close'])
+  assert.equal(relayEvent(run.events, 'done'), undefined)
+})

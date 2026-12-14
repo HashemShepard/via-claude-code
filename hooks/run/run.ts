@@ -1,7 +1,7 @@
 import type { EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
 import type { Choice } from '../../types'
 import type { Adapter, Mode } from '../harness/adapter'
-import type { RelayEnv } from '../harness/core/wire-relay'
+import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { nearestModels } from '../harness/prompt'
 import { closeChildren, route } from '../nested/core/children'
 import type { Inbox } from '../questions/steer'
@@ -11,6 +11,15 @@ import type { World } from '../world'
 import { engine, type RunResult } from './core/engine'
 import type { Mark } from './core/steps'
 
+async function askStop($: Pick<EngineInterface, 'env' | 'fs'>, inbox: Inbox | undefined): Promise<boolean> {
+  if (inbox === undefined || (await $.env.get('OS')) !== 'Windows_NT') return false
+  const lines = [...inbox.lines, JSON.stringify({ stop: true } satisfies InboxLine)]
+  inbox.lines = lines
+  return $.fs.write(inbox.path, lines.map((line) => `${line}\n`).join('')).then(
+    () => true,
+    () => false,
+  )
+}
 export const notActive = (name: string) =>
   `The via plugin did not run this task, so ${name} did not answer it. Check the plugin is loaded in /plugin and restart Claude Code.`
 export const cutOff = (name: string) =>
@@ -88,6 +97,7 @@ export async function* run(
         if (inbox) await closeInbox($, inbox, agentId, world.inboxes)
       },
       interrupt: () => inbox?.interrupt,
+      askStop: () => askStop($, inbox),
       steersLeft: (steered) => undeliveredSteers(inbox, steered),
       undelivered: (steered) => undeliveredNotice(inbox, steered, adapter.name),
       nearest: (model) => nearestModels(model, models),
