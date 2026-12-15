@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.14.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.13.0...via-v0.14.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **via:** a pi agent with no stored session starts a new one
+* **via:** the agents list shows Claude Code's agents, not via's store
+* **via:** a via agent is sized like any model Claude Code doesn't know (1M tokens, 200k with CLAUDE_CODE_DISABLE_1M_CONTEXT=1) unless raiseContextWindow is on.
+
+### Features
+
+* **via:** add MiniMax Code (mcode) harness adapter ([#142](https://github.com/SeanLF/via-claude-code/issues/142)) ([85ac6e4](https://github.com/SeanLF/via-claude-code/commit/85ac6e4031e93100c20268487033098b3ab6eeb5))
+* **via:** steers, answers and stops reach a harness run at once over its stdin, not through a polled file ([a785d31](https://github.com/SeanLF/via-claude-code/commit/a785d31c965437209f10f645d19b34754f48fc4b)), refs [#141](https://github.com/SeanLF/via-claude-code/issues/141)
+* **via:** the agents list shows Claude Code's agents, not via's store ([57d770c](https://github.com/SeanLF/via-claude-code/commit/57d770c6f70b339371c0e55f06576da9ef828e83)), refs [#118](https://github.com/SeanLF/via-claude-code/issues/118)
+
+
+### Bug Fixes
+
+* **relay:** a question the agent left open keeps the run going until it is answered ([edbb303](https://github.com/SeanLF/via-claude-code/commit/edbb3036f416bc6cb277942fdf08cea4113f4771)), refs [#130](https://github.com/SeanLF/via-claude-code/issues/130) [#131](https://github.com/SeanLF/via-claude-code/issues/131)
+* **via:** a clock that can't be read fails the quiet wait, and its tests run at the step boundary ([cac6eea](https://github.com/SeanLF/via-claude-code/commit/cac6eeaa19d274b04a0297527b6ff5bb3f9af197))
+* **via:** a denied hand-off cancels its question only for the call that was denied ([6f6ffe1](https://github.com/SeanLF/via-claude-code/commit/6f6ffe1c4b3a5c780b1ca1487c77876ec0b0ef3d)), refs [#73](https://github.com/SeanLF/via-claude-code/issues/73)
+* **via:** a hand-off that comes back refused cancels its question at the agent's next step ([7d34f56](https://github.com/SeanLF/via-claude-code/commit/7d34f564dc0093f91d2f2682b6b5d04ee37ae32e)), refs [#73](https://github.com/SeanLF/via-claude-code/issues/73)
+* **via:** a hand-off the person's rule denies cancels its question, so the harness doesn't wait ([9c0fe0e](https://github.com/SeanLF/via-claude-code/commit/9c0fe0e615de557963371d15072fae3e98fcc40b)), refs [#73](https://github.com/SeanLF/via-claude-code/issues/73)
+* **via:** a harness silent for minutes keeps its agent alive with a wait call ([#133](https://github.com/SeanLF/via-claude-code/issues/133)) ([0dbf3d0](https://github.com/SeanLF/via-claude-code/commit/0dbf3d0d2f7a02532baffd5a975e80ae6a66f4ea))
+* **via:** a harness that isn't signed in says so, instead of crashing the relay ([580d607](https://github.com/SeanLF/via-claude-code/commit/580d6073f8b6202d084db82dcf3e7401804c65e2))
+* **via:** a harness's "always allow" reaches you, and your pick reaches the harness ([c156a5a](https://github.com/SeanLF/via-claude-code/commit/c156a5a83ae177bc92b91dbe9aa69287f40ec7b7))
+* **via:** a lead reads via's inputs right the first time ([cbea096](https://github.com/SeanLF/via-claude-code/commit/cbea09612c693f8e274b7850a51c2f00dbcbf00b))
+* **via:** a pi agent with no stored session starts a new one ([a780433](https://github.com/SeanLF/via-claude-code/commit/a7804337db281fae7a4db829763126bd45d0613c)), refs [#118](https://github.com/SeanLF/via-claude-code/issues/118)
+* **via:** a reply to a withdrawn question is refused, not passed to the next ([4dbfd6f](https://github.com/SeanLF/via-claude-code/commit/4dbfd6f6b7fd9523d830eb32bb46c52644a301a2)), refs [#73](https://github.com/SeanLF/via-claude-code/issues/73)
+* **via:** a resumed agent whose record is gone is refused with a reason, not restarted on defaults ([f2c45c7](https://github.com/SeanLF/via-claude-code/commit/f2c45c7124a54697e9fcf20ee7f2d03df33189aa)), refs [#140](https://github.com/SeanLF/via-claude-code/issues/140)
+* **via:** a resumed Codex agent reopens on its chosen model, so Codex no longer warns that it switched ([4da6f7f](https://github.com/SeanLF/via-claude-code/commit/4da6f7f784f329d2f55b543b5d5e9a06288153c9))
+* **via:** a session lets go of a tool call's state when the call ends ([160b7de](https://github.com/SeanLF/via-claude-code/commit/160b7dec6e3bb93cccd3b6520b7b9dd1e4ae6259)), refs [#145](https://github.com/SeanLF/via-claude-code/issues/145)
+* **via:** a step the relay refuses on its own no longer ends a Codex turn ([#143](https://github.com/SeanLF/via-claude-code/issues/143)) ([cd55e5a](https://github.com/SeanLF/via-claude-code/commit/cd55e5a5fc2afeff2ac85cbb45609cfcfd29846a))
+* **via:** a stop reaches the relay even when a steer is written at the same moment or before the relay listens ([b1a055d](https://github.com/SeanLF/via-claude-code/commit/b1a055d7e60cab7cca7ee8660e5c700ab25a759f)), refs [#139](https://github.com/SeanLF/via-claude-code/issues/139)
+* **via:** Codex forget talks ACP v2, as Codex runs do ([db047a7](https://github.com/SeanLF/via-claude-code/commit/db047a78013fb3fa6aba405d7f06b59615f93486)), refs [#145](https://github.com/SeanLF/via-claude-code/issues/145)
+* **via:** codex-acp 2.16.0 reopens a session on its saved model, so via no longer names it ([ec999e3](https://github.com/SeanLF/via-claude-code/commit/ec999e3d921f29762666431b3955c8e2256fd6ef))
+* **via:** forget believes the relay only when it names the session and a known outcome ([5fca2fd](https://github.com/SeanLF/via-claude-code/commit/5fca2fdc30f67ddc03247a2e6c7f05364897392a)), refs [#145](https://github.com/SeanLF/via-claude-code/issues/145)
+* **via:** on Windows a stopped run asks the relay to stop, so it closes the session and the tree ([2d39d57](https://github.com/SeanLF/via-claude-code/commit/2d39d5760436bed9478713101db832aeed152513))
+* **via:** prompt lines ending in CRLF are read, so a CRLF tools: read still makes a run read-only ([2ed040f](https://github.com/SeanLF/via-claude-code/commit/2ed040faacaf06cc3ccecab8e1c57252410bfd52)), refs [#144](https://github.com/SeanLF/via-claude-code/issues/144)
+* **via:** raise the context window for harness models only when asked ([1f71ad5](https://github.com/SeanLF/via-claude-code/commit/1f71ad547df25bbb604752f166c96b5e6acbac3d)), refs [#116](https://github.com/SeanLF/via-claude-code/issues/116)
+* **via:** say when an interrupt cut off what the agent was saying ([313457c](https://github.com/SeanLF/via-claude-code/commit/313457c15e9ff36a0f9160a3df4619cb2aa59b79)), refs [#125](https://github.com/SeanLF/via-claude-code/issues/125)
+* **via:** spawn Windows harnesses through cross-spawn and a shared PATH/PATHEXT lookup ([#137](https://github.com/SeanLF/via-claude-code/issues/137)) ([f667f75](https://github.com/SeanLF/via-claude-code/commit/f667f75debd4bb94cde462d76f4311bb6831ef6e))
+* **via:** stop Windows process trees with taskkill ([#138](https://github.com/SeanLF/via-claude-code/issues/138)) ([fc0c73b](https://github.com/SeanLF/via-claude-code/commit/fc0c73b0dc03e01c64d3ad08a5bdc05d4d083e4e))
+
 ## [0.13.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.12.0...via-v0.13.0) (2026-12-10)
 
 
