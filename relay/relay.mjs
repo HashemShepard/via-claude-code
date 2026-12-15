@@ -11117,6 +11117,35 @@ function pathCandidates(bin2, path3, pathext) {
   return dirs.flatMap((dir) => names.map((name) => joinDir(dir, name)));
 }
 
+// relay/src/processes.mts
+var parsePairs = (listing) => {
+  const parents = /* @__PURE__ */ new Map();
+  for (const line of listing.split("\n")) {
+    const parts = line.trim().split(/\s+/);
+    const child = Number(parts[0]);
+    const parent = Number(parts[1]);
+    if (!Number.isInteger(child) || !Number.isInteger(parent)) continue;
+    parents.set(child, parent);
+  }
+  return parents;
+};
+var descendantsOf = (parents, pid) => {
+  const children = /* @__PURE__ */ new Map();
+  for (const [child, parent] of parents) children.set(parent, [...children.get(parent) ?? [], child]);
+  const found = [];
+  const seen = /* @__PURE__ */ new Set([pid]);
+  const queue = [pid];
+  for (const parent of queue) {
+    for (const child of children.get(parent) ?? []) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      found.push(child);
+      queue.push(child);
+    }
+  }
+  return found;
+};
+
 // relay/src/platform.mts
 var posix = {
   spawnHarness: (bin2, args2) => spawn2(bin2, args2, { stdio: ["pipe", "pipe", "inherit"], detached: true }),
@@ -11163,40 +11192,49 @@ var resolveCommand2 = (bin2) => {
   if (found === void 0) throw new Error(`${bin2} is not on PATH (PATHEXT ${pathext})`);
   return found;
 };
-var win32 = {
-  ...posix,
-  spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true })
+var pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error2) {
+    return error2.code === "EPERM";
+  }
 };
+var defaultRunSync = (command, args2) => spawnSync(command, args2, { encoding: "utf8", windowsHide: true });
+var createWin32 = (host = {}) => {
+  const runSync = host.runSync ?? defaultRunSync;
+  const alive = host.isPidAlive ?? pidAlive;
+  const listsPidAndParent = {
+    command: "powershell.exe",
+    args: [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'
+    ]
+  };
+  return {
+    spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true }),
+    listsPidAndParent,
+    killTree: (pid) => {
+      const result2 = runSync("taskkill", ["/T", "/F", "/PID", String(pid)]);
+      if (result2.error) throw result2.error;
+      if (result2.status !== 0 && result2.status !== 128) {
+        const detail = result2.stderr?.trim() || result2.stdout?.trim() || `exit ${result2.status}`;
+        throw new Error(`taskkill failed for pid ${pid}: ${detail}`);
+      }
+    },
+    treeAlive: (pid) => {
+      if (alive(pid)) return true;
+      const listed = runSync(listsPidAndParent.command, listsPidAndParent.args);
+      if (listed.status !== 0) return false;
+      return descendantsOf(parsePairs(listed.stdout ?? ""), pid).some(alive);
+    },
+    stillRunning: (pids) => pids.filter(alive).sort((a, b) => a - b)
+  };
+};
+var win32 = createWin32();
 var platform = process.platform === "win32" ? win32 : posix;
-
-// relay/src/processes.mts
-var parsePairs = (listing) => {
-  const parents = /* @__PURE__ */ new Map();
-  for (const line of listing.split("\n")) {
-    const parts = line.trim().split(/\s+/);
-    const child = Number(parts[0]);
-    const parent = Number(parts[1]);
-    if (!Number.isInteger(child) || !Number.isInteger(parent)) continue;
-    parents.set(child, parent);
-  }
-  return parents;
-};
-var descendantsOf = (parents, pid) => {
-  const children = /* @__PURE__ */ new Map();
-  for (const [child, parent] of parents) children.set(parent, [...children.get(parent) ?? [], child]);
-  const found = [];
-  const seen = /* @__PURE__ */ new Set([pid]);
-  const queue = [pid];
-  for (const parent of queue) {
-    for (const child of children.get(parent) ?? []) {
-      if (seen.has(child)) continue;
-      seen.add(child);
-      found.push(child);
-      queue.push(child);
-    }
-  }
-  return found;
-};
 
 // relay/src/ending.mts
 var notice = (print, sessionId, title) => {

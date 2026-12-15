@@ -3,6 +3,7 @@ import { statSync } from 'node:fs'
 import type { Readable, Writable } from 'node:stream'
 import { spawn as crossSpawn } from 'cross-spawn'
 import { pathCandidates } from '../../hooks/harness/core/path.ts'
+import { descendantsOf, parsePairs } from './processes.mts'
 
 export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
@@ -61,10 +62,64 @@ const resolveCommand = (bin: string): string => {
   return found
 }
 
-const win32: Platform = {
-  ...posix,
-  spawnHarness: (bin, args) =>
-    crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+const pidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
 }
+
+export type RunSyncResult = {
+  readonly status: number | null
+  readonly stdout?: string | null
+  readonly stderr?: string | null
+  readonly error?: Error
+}
+
+export type Win32Host = {
+  readonly runSync?: (command: string, args: readonly string[]) => RunSyncResult
+  readonly isPidAlive?: (pid: number) => boolean
+}
+
+const defaultRunSync = (command: string, args: readonly string[]): RunSyncResult =>
+  spawnSync(command, args, { encoding: 'utf8', windowsHide: true })
+
+export const createWin32 = (host: Win32Host = {}): Platform => {
+  const runSync = host.runSync ?? defaultRunSync
+  const alive = host.isPidAlive ?? pidAlive
+  const listsPidAndParent = {
+    command: 'powershell.exe',
+    args: [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
+    ],
+  } as const
+  return {
+    spawnHarness: (bin, args) =>
+      crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+    listsPidAndParent,
+    killTree: (pid) => {
+      const result = runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
+      if (result.error) throw result.error
+      if (result.status !== 0 && result.status !== 128) {
+        const detail = result.stderr?.trim() || result.stdout?.trim() || `exit ${result.status}`
+        throw new Error(`taskkill failed for pid ${pid}: ${detail}`)
+      }
+    },
+    treeAlive: (pid) => {
+      if (alive(pid)) return true
+      const listed = runSync(listsPidAndParent.command, listsPidAndParent.args)
+      if (listed.status !== 0) return false
+      return descendantsOf(parsePairs(listed.stdout ?? ''), pid).some(alive)
+    },
+    stillRunning: (pids) => pids.filter(alive).sort((a, b) => a - b),
+  }
+}
+
+const win32: Platform = createWin32()
 
 export const platform: Platform = process.platform === 'win32' ? win32 : posix
