@@ -96,24 +96,19 @@ test('a follow-up resumes the session, and Codex sends the model the earlier tur
   assert.match(said(1, 'user').join(), /What did you reply\?/)
 })
 
-test('a session resumed with its model in CODEX_CONFIG reopens on that model, so Codex warns of no switch', { skip }, async () => {
+test('a resumed session reopens on the model it was saved with, so Codex warns of no switch', { skip }, async () => {
   const b = box()
   const chosen = otherModel(b.env)
-  const model = { RELAY_MODEL: chosen }
   const switched = (events: Printed[]) =>
     updates(events).flatMap((u) => (u.sessionUpdate === 'notice' && /recorded with model/.test(String(u.title)) ? [u.title] : []))
-  fake.enqueue(textResponse('PONG'), textResponse('AGAIN'), textResponse('ONCE MORE'))
-  const first = await codex(b, 'Reply with only the word PONG.', model)
+  fake.enqueue(textResponse('PONG'), textResponse('AGAIN'))
+  const first = await codex(b, 'Reply with only the word PONG.', { RELAY_MODEL: chosen })
   assert.equal(first.status, 0, first.stderr)
-  const resumed = { ...model, RELAY_SESSION: sessionOf(first.events) }
-  const bare = await codex(b, 'Again.', resumed)
-  assert.equal(bare.status, 0, bare.stderr)
-  assert.equal(switched(bare.events).length, 1)
-  const named = await codex(b, 'Once more.', { ...resumed, CODEX_CONFIG: JSON.stringify({ model: chosen }) })
-  assert.equal(named.status, 0, named.stderr)
-  assert.deepEqual(switched(named.events), [])
-  assert.equal(relayEvent(named.events, 'model')?.name, chosen)
-  assert.equal(answer(named.events), 'ONCE MORE')
+  const again = await codex(b, 'Again.', { RELAY_MODEL: chosen, RELAY_SESSION: sessionOf(first.events) })
+  assert.equal(again.status, 0, again.stderr)
+  assert.deepEqual(switched(again.events), [])
+  assert.equal(relayEvent(again.events, 'model')?.name, chosen)
+  assert.equal(answer(again.events), 'AGAIN')
 })
 
 test('an interrupt cancels the turn and runs its text next, in the same session', { skip }, async () => {

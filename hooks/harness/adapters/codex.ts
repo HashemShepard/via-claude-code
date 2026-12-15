@@ -25,12 +25,6 @@ export function codexMode(choice: Choice, mode: Mode): AcpMode {
   return acpMode(CODEX, choice.tools === 'read', mode)
 }
 
-function reopenedOn(guard: Readonly<Record<string, string>> | undefined, model: string | undefined) {
-  if (model === undefined) return guard
-  const config: unknown = guard?.CODEX_CONFIG ? JSON.parse(guard.CODEX_CONFIG) : {}
-  return { ...guard, CODEX_CONFIG: JSON.stringify({ ...(isRecord(config) ? config : {}), model }) }
-}
-
 export const codex = {
   name: 'codex',
   bin: 'codex',
@@ -85,7 +79,7 @@ export const codex = {
       }
     },
   },
-  start: ({ choice, prompt, session, root, steering, files, guard, mode, installed, models = [] }) => {
+  start: ({ choice, prompt, session, root, steering, files, guard, mode, installed }) => {
     const readOnly = choice.tools === 'read'
     if (readOnly && guard === undefined) throw new Error('codex cannot prove read-only without its MCP guard')
     if (installed === undefined) throw new Error('codex-acp is not installed')
@@ -101,7 +95,7 @@ export const codex = {
       thinking: choice.thinking,
       options: choice.config,
       command: ['node', installed],
-      env: reopenedOn(readOnly ? guard : undefined, session && models.includes(choice.model ?? '') ? choice.model : undefined),
+      env: readOnly ? guard : undefined,
     })
   },
   reopen: { argv: (session) => ['codex', 'resume', session], midRun: true },
