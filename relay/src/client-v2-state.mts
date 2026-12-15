@@ -20,6 +20,10 @@ export type State = {
   finish: (idle: acp.IdleStateUpdate) => void
   readonly queue: string[]
   images: boolean
+  readonly refused: string[]
+  goneOn: number
+  stopping: boolean
+  held: acp.UpdateSessionNotification | undefined
 }
 export type Link = { readonly ctx: acp.ClientContext; readonly shell: Shell; readonly st: State; readonly id: string }
 
@@ -41,10 +45,26 @@ export const newState = (): State => ({
   finish: () => {},
   queue: [],
   images: false,
+  refused: [],
+  goneOn: 0,
+  stopping: false,
+  held: undefined,
 })
+
+const MAX_GO_ONS = 3
+
+export const goesOn = (st: State, stopReason: string | null | undefined): boolean =>
+  stopReason === 'cancelled' && st.refused.length > 0 && st.goneOn < MAX_GO_ONS && st.interrupt === undefined && !st.stopping
+
+const heldBack = (st: State, notification: acp.UpdateSessionNotification): boolean => {
+  const { update } = notification
+  if (notification.sessionId !== st.sessionId || !st.working) return false
+  return acp.SessionUpdate.isStateUpdate(update) && acp.StateUpdate.isIdle(update) && goesOn(st, update.stopReason)
+}
 
 export const cancelling = (st: State): void => {
   for (const sent of st.inFlight) sent.cancelled = true
+  st.refused.length = 0
 }
 
 const markVersion = (st: State, message: acp.AnyMessage): void => {
@@ -105,8 +125,26 @@ const trackState = (st: State, update: acp.SessionUpdate): void => {
   }
 }
 
+const startsTurn = (st: State, notification: acp.UpdateSessionNotification): boolean => {
+  const { update } = notification
+  return (
+    notification.sessionId === st.sessionId &&
+    acp.SessionUpdate.isStateUpdate(update) &&
+    (acp.StateUpdate.isRunning(update) || acp.StateUpdate.isRequiresAction(update))
+  )
+}
+
+export const releaseHeld = (shell: Shell, st: State): void => {
+  if (st.held === undefined) return
+  shell.out(st.held)
+  st.held = undefined
+}
+
 export const onUpdate = (shell: Shell, st: State, notification: acp.UpdateSessionNotification): void => {
-  shell.out(st.sentPrompt ? { ...notification, update: shell.savedUpdate(notification.update) } : notification)
+  const line = st.sentPrompt ? { ...notification, update: shell.savedUpdate(notification.update) } : notification
+  if (startsTurn(st, notification)) releaseHeld(shell, st)
+  if (heldBack(st, notification)) st.held = line
+  else shell.out(line)
   if (notification.sessionId !== st.sessionId) return
   trackUserMessage(st, notification.update)
   trackToolCall(shell, notification.sessionId, notification.update)

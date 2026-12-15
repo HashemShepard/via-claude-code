@@ -18,6 +18,7 @@ import {
   runRelay,
   sandbox,
   startRelay,
+  stopReasons,
   updates,
 } from './support/relay-run.mts'
 
@@ -530,6 +531,85 @@ test('RELAY_POLICY applies to a v2 permission request as to a v1 one', async () 
     assert.equal(run.status, 0, run.stderr)
     assert.equal(answer(run.events), chose)
   }
+})
+
+for (const [policy, steer] of [
+  ['deny', 'steering'],
+  ['ask', undefined],
+] as const)
+  test(`a request the relay refuses itself (${policy}${steer ? '' : ', no one to ask'}) that ends the turn sends the agent on: Claude sees one turn, and no steer`, async () => {
+    const log = logFile()
+    const run = await v2({ FAKE_LOG: log, FAKE_TURN: 'escalate', RELAY_POLICY: policy, ...(steer ? { RELAY_STEER: steer } : {}) })
+    assert.equal(run.status, 0, run.stderr)
+    const prompts = logged(log).filter((line) => line.startsWith('prompt '))
+    assert.equal(prompts.length, 2)
+    assert.equal(prompts[0], 'prompt hi')
+    assert.match(prompts[1] ?? '', /refused: gh pr diff 7\. .*Do not ask for it again\. .*final answer/)
+    assert.ok(logged(log).includes('picked cancel'))
+    assert.deepEqual(stopReasons(run.events), ['end_turn'])
+    assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: 'end_turn' })
+    assert.equal(relayEventsNamed(run.events, 'steered').length, 1)
+    assert.match(answer(run.events), /^I will check it\.echo Your request/)
+  })
+
+test('the relay sends an agent on after its own refusals at most three times, then the run ends as the agent left it', async () => {
+  const log = logFile()
+  const run = await v2({ FAKE_LOG: log, FAKE_TURN: 'escalate', FAKE_ESCALATIONS: '9', RELAY_POLICY: 'deny' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(logged(log).filter((line) => line.startsWith('prompt ')).length, 4)
+  assert.deepEqual(stopReasons(run.events), ['cancelled'])
+  assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: 'cancelled' })
+})
+
+test("a refusal that lands while the run is stopping doesn't send the agent on", async () => {
+  const log = logFile()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: sandbox().work,
+    env: { RELAY_ACP: '2', FAKE_LOG: log, FAKE_TURN: 'escalate-on-cancel', RELAY_POLICY: 'deny' },
+  })
+  await run.until((line) => answer([line]) === 'holding')
+  run.send({ stop: true })
+  await run.exited
+  assert.ok(logged(log).includes('picked cancel'))
+  assert.deepEqual(
+    logged(log).filter((line) => line.startsWith('prompt ')),
+    ['prompt hi'],
+  )
+})
+
+test("a stop after the relay held back a refused turn's idle still prints that idle", async () => {
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: sandbox().work,
+    env: { RELAY_ACP: '2', FAKE_TURN: 'escalate', FAKE_LATE: '1', FAKE_HOLD_RESPONSE: '1', RELAY_POLICY: 'deny' },
+  })
+  await run.until((line) => JSON.stringify(line).includes('holding the response'))
+  run.send({ stop: true })
+  await run.exited
+  assert.deepEqual(stopReasons(run.events), ['cancelled'])
+})
+
+test("a refusal the person chose ends the turn as it did: the relay doesn't send the agent on", async () => {
+  const log = logFile()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: sandbox().work,
+    env: { RELAY_ACP: '2', FAKE_LOG: log, FAKE_TURN: 'escalate', RELAY_POLICY: 'ask', RELAY_STEER: 'steering' },
+  })
+  await run.until((line) => relayEvent([line], 'ask') !== undefined)
+  const ask = relayEvent(run.events, 'ask')
+  assert.ok(ask)
+  run.send({ answer: ask.id, optionId: 'cancel' })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.deepEqual(
+    logged(log).filter((line) => line.startsWith('prompt ')),
+    ['prompt hi'],
+  )
+  assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: 'cancelled' })
 })
 
 test("an image in a v2 agent message is saved to RELAY_FILES, and printed with the file's path in place of its bytes", async () => {

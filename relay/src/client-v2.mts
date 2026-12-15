@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import { configure, readTuning } from './client-v2-config.mts'
-import { cancelling, type Link, newState, onUpdate, type State, watchedStream } from './client-v2-state.mts'
+import { cancelling, type Link, newState, onUpdate, releaseHeld, type State, watchedStream } from './client-v2-state.mts'
 import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel } from './options.mts'
 import { forgetSession, openSession, pause } from './session.mts'
-import type { AskedCall, Driver, Shell } from './shell.mts'
+import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
 
@@ -82,6 +82,8 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId
   st.sessionId = id
   shell.onCancel(async () => {
+    st.stopping = true
+    releaseHeld(shell, st)
     cancelling(st)
     await ctx.notify(acp.methods.agent.session.cancel, { sessionId: id })
     await pause(500)
@@ -136,11 +138,21 @@ const elicitOpen = async (
   }
 }
 
+const askPermission = async (shell: Shell, st: State, request: acp.RequestPermissionRequest): Promise<Picked> => {
+  const call = asked(request)
+  const picked = await shell.ask(call, request.options)
+  const chosen = picked.outcome.outcome === 'selected' ? picked.outcome.optionId : undefined
+  const allowed = request.options.some((option) => option.optionId === chosen && option.kind.startsWith('allow'))
+  if (shell.refusesAsks && !allowed && request.sessionId === st.sessionId)
+    st.refused.push(call.title || call.fallbackTitle || 'a permission request')
+  return picked
+}
+
 export const connectV2: Driver = async (shell) => {
   const st = newState()
   const ended = await acp
     .client({ name: 'via' })
-    .onRequest(acp.methods.client.session.requestPermission, (ctx) => shell.ask(asked(ctx.params), ctx.params.options))
+    .onRequest(acp.methods.client.session.requestPermission, (ctx) => askPermission(shell, st, ctx.params))
     .onRequest(acp.methods.client.elicitation.create, (ctx) => elicitOpen(shell, st, ctx.params, ctx.signal))
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(shell, st, ctx.params))
     .connectWith(watchedStream(shell, st), (ctx) => drive(ctx, shell, st))

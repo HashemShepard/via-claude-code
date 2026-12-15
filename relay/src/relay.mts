@@ -203,9 +203,10 @@ const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; meth
   return { dialog: raw.method, ...(message ? { message } : {}) }
 }
 
+const refusesAsks = policy === 'deny' || (policy === 'ask' && !env.RELAY_STEER)
 const ask = (call: AskedCall, options: readonly AskOption[]): Picked | Promise<Picked> => {
   if (policy === 'allow') return choose(options, 'allow_once')
-  if (policy === 'deny' || !env.RELAY_STEER) return choose(options, 'reject_once')
+  if (refusesAsks) return choose(options, 'reject_once')
   const id = `${RUN}-${++asks}`
   const known = call.sessionId === undefined ? undefined : toolCalls.known(call.sessionId, call.toolCallId)
   const raw = (call.rawInput ?? known?.rawInput) as { command?: unknown; message?: unknown; method?: unknown } | undefined
@@ -254,6 +255,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   savedUpdate: (update) => savedUpdate(saver, update),
   rememberToolCall: (sessionId, call) => toolCalls.remember(sessionId, call),
   ask,
+  refusesAsks,
   elicit,
   listen,
   onCancel: (next) => {

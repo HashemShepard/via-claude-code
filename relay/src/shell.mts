@@ -31,6 +31,7 @@ export type Shell = {
   readonly savedUpdate: (update: v2.SessionUpdate) => v2.SessionUpdate
   readonly rememberToolCall: (sessionId: string, call: SeenToolCall) => void
   readonly ask: (call: AskedCall, options: readonly AskOption[]) => Picked | Promise<Picked>
+  readonly refusesAsks: boolean
   readonly elicit: (request: Elicitation, signal: AbortSignal) => QuestionReply | Promise<QuestionReply>
   readonly listen: (inbox: Inbox) => void
   readonly onCancel: (cancel: () => Promise<void>) => void

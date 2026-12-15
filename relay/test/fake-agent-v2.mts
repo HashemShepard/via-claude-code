@@ -296,6 +296,42 @@ await acp
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE })
         return
       }
+      if (turn === 'escalate-on-cancel' && messages === 1) {
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'holding' } })
+        await once(cancels, 'cancel')
+        const chose = await ctx.client.request(acp.methods.client.session.requestPermission, {
+          sessionId: SESSION,
+          title: 'gh pr diff 7',
+          options: [
+            { optionId: 'allow_once', name: 'Yes, proceed', kind: 'allow_once' },
+            { optionId: 'cancel', name: 'No, and tell the agent what to do differently', kind: 'reject_once' },
+          ],
+        })
+        log(`picked ${chose.outcome.outcome === 'selected' && 'optionId' in chose.outcome ? chose.outcome.optionId : 'cancelled'}`)
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled', usage: USAGE })
+        return
+      }
+      if (turn === 'escalate' && messages <= Number(process.env.FAKE_ESCALATIONS ?? '1')) {
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: `a${messages}`, content: { type: 'text', text: 'I will check it.' } })
+        const chose = await ctx.client.request(acp.methods.client.session.requestPermission, {
+          sessionId: SESSION,
+          title: 'gh pr diff 7',
+          options: [
+            { optionId: 'allow_once', name: 'Yes, proceed', kind: 'allow_once' },
+            { optionId: 'cancel', name: 'No, and tell the agent what to do differently', kind: 'reject_once' },
+          ],
+        })
+        const picked = chose.outcome.outcome === 'selected' && 'optionId' in chose.outcome ? chose.outcome.optionId : 'cancelled'
+        log(`picked ${picked}`)
+        if (picked !== 'allow_once') {
+          await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled', usage: USAGE })
+          if (process.env.FAKE_HOLD_RESPONSE === '1') {
+            await say({ sessionUpdate: 'notice', severity: 'info', title: 'holding the response' })
+            await once(cancels, 'cancel')
+          }
+          return
+        }
+      }
       if (turn === 'ask') {
         const subject = process.env.FAKE_SUBJECT
         if (subject === 'tool_call_other_session')
