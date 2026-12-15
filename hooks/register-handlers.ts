@@ -7,7 +7,7 @@ import { cachedModels, refreshModels } from './harness/models'
 import { descriptionOf } from './harness/prompt'
 import { waitChild } from './nested/core/children'
 import { answerQuestion } from './questions/answer-question'
-import { awayWait, sendMessage, showQuestions } from './questions/steer'
+import { awayWait, cancelHanded, sendMessage, showQuestions } from './questions/steer'
 import { answerCall } from './run/core/answer-call'
 import { CHILD_CALL, endJob, SEND_CALL, STEP_CALL, waitStep } from './run/core/steps'
 import { respond, textChunks } from './run/handback'
@@ -112,9 +112,10 @@ export function onChecks(on: On, world: World, step: string): void {
     const own = event.tool_use_id?.startsWith(STEP_CALL) === true && (event.input as { kind?: unknown } | undefined)?.kind === 'question'
     return own && modeAsks(verdict) ? { decision: 'allow', reason: "via's own call, asking you the harness's question" } : verdict
   })
-  on('tool.check', { tool: 'SendMessage' }, async (_, event, next) => {
+  on('tool.check', { tool: 'SendMessage' }, async ($, event, next) => {
     const verdict = await next(event)
     const own = event.agentId !== undefined && world.records.has(event.agentId) && event.tool_use_id?.startsWith(SEND_CALL) === true
+    if (own && verdict.decision === 'deny') await cancelHanded($, world, event.agentId)
     return own && modeAsks(verdict) ? { decision: 'allow', reason: "via's own call, handing its harness's question to you" } : verdict
   })
 }

@@ -8,7 +8,7 @@ import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { readReply } from './core/answers'
 import { permissionOf, permissionText } from './permission'
-import { type Reply, saidOf } from './person'
+import { CANCEL, type Reply, saidOf } from './person'
 import type { Asking, Handed, Inbox } from './state'
 
 const INTERRUPT = /^interrupt:[ \t]*/i
@@ -215,4 +215,15 @@ async function answerHanded($: Pick<EngineInterface, 'process'>, handback: Handb
   dropHanded(w, w.jobs.get(agentId), agentId, h.id)
   await answered($, { inboxes: w.inboxes, agentId, inbox: h.inbox, line: { question: h.id, answer: reply } })
   return { result: { success: true, message: `${saidOf(reply)} for ${h.harness}, which goes on.` } }
+}
+
+export async function cancelHanded(
+  $: Pick<EngineInterface, 'process'>,
+  world: Pick<World, 'inboxes' | 'handed' | 'jobs'>,
+  agentId: string,
+) {
+  const head = world.handed.get(agentId)?.[0]
+  if (head === undefined) return
+  dropHanded(world, world.jobs.get(agentId), agentId, head.id)
+  await answered($, { inboxes: world.inboxes, agentId, inbox: head.inbox, line: { question: head.id, answer: CANCEL } })
 }

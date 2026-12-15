@@ -1319,6 +1319,90 @@ test('a late reply to a withdrawn handed question is refused, and the next quest
   expect(result.answer).toContain('REDIRECTED')
 })
 
+type Verdict = { decision: 'allow' | 'ask' | 'deny'; rule?: string; reason?: string }
+const cancelOf = (question: string) => JSON.stringify({ question, answer: { action: 'cancel' } })
+
+test("a hand-off the person's rule denies cancels its question at once, and the deny stands as it came", async ($, on) => {
+  const writes: Write[] = []
+  const dialog = { shown: [] as Dialog[], answer: picked('Let Claude answer') }
+  arrange(on, [], { stdout: lines([...CAPTURED.slice(0, 3), CODEX_FORM, ...CAPTURED.slice(10)]) }, { writes, dialog })
+  let verdict: Verdict = { decision: 'allow' }
+  on('tool.check', () => verdict)
+  await spawn($, on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const first = await runTurn($)
+  verdict = { decision: 'deny', rule: 'SendMessage', reason: 'Permission to use SendMessage has been denied.' }
+  const [{ id, ...input } = { id: '' }] = sent(first.chunks)
+  expect(id).toMatch(/^toolu_via_send_/)
+  expect(noQuestionAnswered(writes)).toBe(true)
+  const checked = await $.tool.check({ tool: 'SendMessage', input, tool_use_id: id, agentId: 'a1' } as never)
+  expect(checked).toEqual(verdict)
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
+  const { result } = await runOn($, first.result.index + 1)
+  expect(result.answer).toContain('REDIRECTED')
+})
+
+test('a denied hand-off cancels only its own question: the one handed behind it is then sent to the main agent', async ($, on) => {
+  const writes: Write[] = []
+  const props = CODEX_FORM.requestedSchema.properties
+  const later = {
+    ...CODEX_FORM,
+    id: '7-k1-q2',
+    requestedSchema: { ...CODEX_FORM.requestedSchema, properties: { ...props, question_0: { ...props.question_0, title: long(2) } } },
+  }
+  let open!: () => void
+  const until = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  const pause = { first: lines([...CAPTURED.slice(0, 3), CODEX_FORM, later]), until }
+  const { clock } = arrange(on, [], { stdout: lines(CAPTURED.slice(10)) }, { writes, unheld: true, pause })
+  let verdict: Verdict = { decision: 'allow' }
+  on('tool.check', () => verdict)
+  const deny = ({ id, ...input }: ReturnType<typeof sent>[number]) =>
+    $.tool.check({ tool: 'SendMessage', input, tool_use_id: id, agentId: 'a1' } as never)
+  await spawn($, on, true, true)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const first = await runTurn($)
+  const [one] = sent(first.chunks)
+  expect(one?.message).toBe(handoff('no one can be asked in this session'))
+  const rest = runOn($, first.result.index + 1)
+  await clock.settle()
+  verdict = { decision: 'deny' }
+  if (one !== undefined) await deny(one)
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
+  await clock.advance(10_000)
+  const second = await rest
+  expect(second.calls).toContainEqual({
+    result: 'Handed to the main agent, after the question it was already asked: no one can be asked in this session.',
+  })
+  const [two] = sent(second.chunks)
+  expect(two?.message).toBe(handoff('no one can be asked in this session', 'q2').replace(long(1), long(2)))
+  if (two !== undefined) await deny(two)
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1'), cancelOf('7-k1-q2')])
+  open()
+  const { result } = await runOn($, second.result.index + 1)
+  expect(result.answer).toContain('REDIRECTED')
+})
+
+test("a deny of a SendMessage via didn't make cancels nothing: only its own hand-off call's deny does", async ($, on) => {
+  const writes: Write[] = []
+  const dialog = { shown: [] as Dialog[], answer: picked('Let Claude answer') }
+  arrange(on, [], { stdout: lines([...CAPTURED.slice(0, 3), CODEX_FORM, ...CAPTURED.slice(10)]) }, { writes, dialog })
+  let verdict: Verdict = { decision: 'allow' }
+  on('tool.check', () => verdict)
+  await spawn($, on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const first = await runTurn($)
+  verdict = { decision: 'deny' }
+  const [{ id, ...input } = { id: '' }] = sent(first.chunks)
+  const check = (tool_use_id: string) => $.tool.check({ tool: 'SendMessage', input, tool_use_id, agentId: 'a1' } as never)
+  expect((await check('toolu_forged')).decision).toBe('deny')
+  expect(noQuestionAnswered(writes)).toBe(true)
+  expect((await check(id)).decision).toBe('deny')
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
+  await runOn($, first.result.index + 1)
+})
+
 test("via settles only the mode's ask on its own question call: a deny, a rule's ask, or another call's still stands", async ($, on) => {
   const step = { called: [] as Record<string, unknown>[], result: replied({ action: 'decline' }) }
   arrange(on, [], { stdout: lines([...CAPTURED.slice(0, 3), QUESTION, ...CAPTURED.slice(10)]) }, { step })
