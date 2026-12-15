@@ -2,7 +2,7 @@ import type { TurnStepChunk, TurnStepResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { childRun } from '../hooks/nested/children'
 import { type Children, route } from '../hooks/nested/core/children'
-import type { Mark } from '../hooks/run/core/steps'
+import type { Mark } from '../hooks/run/core/jobs'
 
 const world = (): Children => ({ channels: new Map(), nested: new Map(), parents: new Map() })
 

@@ -1,15 +1,15 @@
 import type { EngineInterface, MatchedHook, Timer } from 'claude-code'
 import type { Ask, Question } from '../harness/adapter'
 import type { InboxLine } from '../harness/core/wire-relay'
-import { dropHanded, jobRunning, owe, questionClosed, type Send } from '../run/core/steps'
+import type { Send } from '../run/core/jobs'
+import { dropHanded, jobRunning, owe, questionClosed } from '../run/core/steps'
 import { dataDir } from '../shared/data'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
-import { type Asked, handoffText, planOf, readReply, type Shown, wholeQuestions } from './core/questions'
+import { handoffText, planOf, readReply, wholeQuestions } from './core/questions'
 import { permissionOf, permissionText } from './permission'
 import { CANCEL, fromPerson, type Hand, type Outcome, type Reply, replyOf, saidOf } from './person'
-
-export type Inbox = { name: string; path: string; files: string; lines: string[]; interrupt?: string }
+import type { Asking, Handed, Inbox } from './state'
 
 const INTERRUPT = /^interrupt:[ \t]*/i
 
@@ -155,32 +155,6 @@ async function answered($: Pick<EngineInterface, 'fs'>, answer: Answered) {
 }
 
 const CLOSED = 'No longer needed: the harness moved on before you answered.'
-
-export type Pending = {
-  id: number
-  questions: Shown[]
-  stop: AbortSignal
-  taken?: true
-  result?: { answers: Readonly<Record<string, unknown>> } | { away: number }
-  done: Promise<void>
-}
-export type Asking = {
-  asking: Map<number, Pending>
-  asked: number
-  interactive: boolean
-  background: Set<string>
-  tagCounts?: Map<string, number>
-}
-export type Handed = {
-  id: string
-  tag: string
-  inbox: Inbox
-  harness: string
-  handed: Asked[]
-  content: Record<string, unknown>
-  send: Send
-  sent?: true
-}
 
 const AWAY: Readonly<Record<string, number>> = { '60s': 60_000, '5m': 300_000, '10m': 600_000 }
 async function awayAfter($: Pick<EngineInterface, 'settings'>): Promise<number | undefined> {

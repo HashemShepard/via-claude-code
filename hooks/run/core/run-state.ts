@@ -1,7 +1,7 @@
 import type { Ask, Norm } from '../../harness/core/norm'
+import type { Mark } from './jobs'
 import type { Totals } from './report'
 import type { StepChunk, StepUsage } from './step'
-import type { Mark } from './steps'
 import { StepWriter } from './writer'
 
 export type RunState = {

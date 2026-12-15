@@ -1,6 +1,7 @@
 import type { Norm } from '../../harness/core/norm'
+import type { Mark } from '../../run/core/jobs'
 import type { Timer } from '../../run/core/step'
-import { CHILD_CALL, type Mark } from '../../run/core/steps'
+import { CHILD_CALL } from '../../run/core/steps'
 
 type Queued =
   Norm | { readonly k: 'end'; readonly failure?: string; readonly cancelled?: boolean } | { readonly k: 'spawn'; readonly child: string }

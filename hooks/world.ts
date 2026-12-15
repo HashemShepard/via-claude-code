@@ -2,8 +2,8 @@ import type { Records } from './agents/record'
 import type { Adapter } from './harness/adapter'
 import type { Installs } from './harness/install'
 import type { Children } from './nested/core/children'
-import type { Asking, Handed, Inbox } from './questions/steer'
-import type { Steps } from './run/core/steps'
+import type { Asking, Handed, Inbox } from './questions/state'
+import type { Steps } from './run/core/jobs'
 
 export type Turn = { prompt: string; done?: true; wake?: true }
 

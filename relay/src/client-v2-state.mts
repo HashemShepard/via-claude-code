@@ -1,5 +1,5 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import type { Shell } from './relay.mts'
+import type { Shell } from './shell.mts'
 
 type Cancellable = { readonly terminal: Set<string>; readonly toolCall: Set<string> }
 export type State = {

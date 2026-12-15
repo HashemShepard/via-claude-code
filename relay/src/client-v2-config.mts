@@ -2,7 +2,7 @@ import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type { Link } from './client-v2-state.mts'
 import { env } from './env.mts'
 import { checkSelect, envObject, isReserved, modelSuffix, noOption, refusedOption, type Surface, tune, type Wanted } from './options.mts'
-import type { Shell } from './relay.mts'
+import type { Shell } from './shell.mts'
 
 export type Tuning = {
   readonly modeId: string | undefined

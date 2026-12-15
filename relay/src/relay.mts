@@ -2,7 +2,6 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import type * as v1 from '@agentclientprotocol/sdk/unstable'
 import type { AskOption, InboxLine, Policy, QuestionReply, RelayLine, RelayQuestion } from '../../hooks/harness/core/wire-relay.ts'
 import { connectV1 } from './client-v1.mts'
 import { connectV2 } from './client-v2.mts'
@@ -12,44 +11,10 @@ import { attached } from './images.mts'
 import { inboxLine } from './inbox-line.mts'
 import { platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
+import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
 import { toolCallMemory } from './tool-calls.mts'
 
 type Answer = (optionId: string | null) => void
-export type AskedCall = {
-  readonly sessionId?: string
-  readonly toolCallId?: string
-  readonly title?: string | null
-  readonly fallbackTitle?: string | null
-  readonly kind?: string | null
-  readonly rawInput?: unknown
-}
-export type SeenToolCall = AskedCall & { readonly toolCallId: string; readonly status?: string | null }
-export type Picked = { outcome: { outcome: 'selected'; optionId: string } | { outcome: 'cancelled' } }
-export type Elicitation = v1.CreateElicitationRequest | v2.CreateElicitationRequest
-export type Closed = 'closed' | 'failed' | 'unoffered' | 'timeout'
-export type ImageBlock = { type: 'image'; mimeType: string; data: string }
-export type Inbox = { readonly steer: (text: string) => void; readonly interrupt: (text: string) => void }
-export type Shell = {
-  readonly input: ReadableStream<Uint8Array>
-  readonly output: WritableStream<Uint8Array>
-  readonly prompt: string
-  readonly cwd: string
-  readonly forget: string | undefined
-  readonly out: (event: RelayLine | v2.UpdateSessionNotification) => void
-  readonly fail: (message: string) => never
-  readonly end: (message: string) => never
-  readonly reason: (error: unknown) => string
-  readonly stop: (code: number, warn?: boolean) => Promise<void>
-  readonly attached: (text: string) => ImageBlock[]
-  readonly savedUpdate: (update: v2.SessionUpdate) => v2.SessionUpdate
-  readonly rememberToolCall: (sessionId: string, call: SeenToolCall) => void
-  readonly ask: (call: AskedCall, options: readonly AskOption[]) => Picked | Promise<Picked>
-  readonly elicit: (request: Elicitation, signal: AbortSignal) => QuestionReply | Promise<QuestionReply>
-  readonly listen: (inbox: Inbox) => void
-  readonly onCancel: (cancel: () => Promise<void>) => void
-  readonly onClose: (close: () => Promise<Closed>, sessionId: string) => void
-}
-export type Driver = (shell: Shell) => Promise<{ readonly stopReason: string | null; readonly failed?: boolean }>
 
 const tracePath = env.RELAY_TRACE
 if (tracePath) {

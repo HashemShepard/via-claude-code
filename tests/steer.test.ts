@@ -2,7 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import type { Ask } from '../hooks/harness/adapter'
 import type { Asked } from '../hooks/questions/core/questions'
-import { type Asking, answerAsk, type Handed, type Inbox, type Pending, sendMessage, showQuestions } from '../hooks/questions/steer'
+import type { Asking, Handed, Inbox, Pending } from '../hooks/questions/state'
+import { answerAsk, sendMessage, showQuestions } from '../hooks/questions/steer'
 
 import {
   agentInfo,

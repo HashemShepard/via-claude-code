@@ -1,8 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
 import { type EngineHost, engine, type RunResult } from '../hooks/run/core/engine'
+import type { Mark } from '../hooks/run/core/jobs'
 import type { Exit, Feed, Piece, StepChunk } from '../hooks/run/core/step'
-import type { Mark } from '../hooks/run/core/steps'
 
 function feedOf(pieces: readonly Piece[], exit: Exit): Feed {
   async function* lines(): AsyncGenerator<Piece, Exit> {

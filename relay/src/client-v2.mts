@@ -6,8 +6,8 @@ import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel } from './options.mts'
-import type { AskedCall, Driver, Shell } from './relay.mts'
 import { forgetSession, openSession, pause } from './session.mts'
+import type { AskedCall, Driver, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
 

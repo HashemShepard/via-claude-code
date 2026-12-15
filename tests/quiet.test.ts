@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { Item } from '../hooks/run/core/pull'
+import type { Item, Steps } from '../hooks/run/core/jobs'
 import { QUIET_MS, QUIET_ON, QUIET_TITLE, quietHeld } from '../hooks/run/core/quiet'
 import type { StepResult } from '../hooks/run/core/step'
 import * as steps from '../hooks/run/core/steps'
@@ -18,7 +18,7 @@ function gate(): Gate {
 
 function fixture(run: () => AsyncGenerator<Item, StepResult>) {
   const job = steps.startJob('t1', run)
-  const world: steps.Steps = { tool: TOOL, spawns: new Map(), jobs: new Map([['fixture', job]]), calls: new Map(), handed: new Map() }
+  const world: Steps = { tool: TOOL, spawns: new Map(), jobs: new Map([['fixture', job]]), calls: new Map(), handed: new Map() }
   return { job, world }
 }
 

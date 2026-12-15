@@ -1,7 +1,7 @@
+import type { Job, Mark } from './jobs'
 import { type Clock, clockOf, fail, over, pulled } from './pull'
 import { advance, oweNow } from './reading'
 import type { StepChunk } from './step'
-import type { Job, Mark } from './steps'
 
 export const QUIET_MS = 4 * 60_000
 export const QUIET_CALL = 'via-quiet-'

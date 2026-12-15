@@ -1,4 +1,4 @@
-import type { Question } from '../../harness/core/norm'
+import type { Item, Job, Mark, Send, Steps } from './jobs'
 import {
   type Clock,
   clockOf,
@@ -7,8 +7,6 @@ import {
   endedBefore,
   endOf,
   fail,
-  type Item,
-  type Life,
   lend,
   next,
   over,
@@ -20,28 +18,8 @@ import {
   type Turn,
 } from './pull'
 import { holdQuiet, idle, QUIET_CALL, type Quiet } from './quiet'
-import { oweNow, type Reading, reading, take } from './reading'
+import { oweNow, reading, take } from './reading'
 import { NO_OUTPUT, type StepChunk, type StepResult, type StepUsage, type Timer } from './step'
-
-export type Mark =
-  | { kind: 'call-start'; id: string; input: CallInput; usage: StepUsage | null }
-  | { kind: 'call-end'; id: string; output: string; failed: boolean }
-  | { kind: 'question-closed'; id: string }
-  | { kind: 'spawn'; child: string; type: string; title: string; prompt?: string }
-  | { kind: 'send'; to: string; summary: string; message: string; question?: string }
-export type Send = Extract<Mark, { kind: 'send' }>
-export type CallInput = { kind: string; title: string; path?: string; question?: Question }
-
-export type Job = {
-  readonly turnId: string
-  readonly gen: AsyncGenerator<Item, StepResult>
-  readonly abort: AbortController
-  readonly log: Item[]
-  reading: Reading<Mark>
-  life: Life
-  count: number
-  pulling?: Promise<void>
-}
 
 export function startJob(turnId: string, run: (signal: AbortSignal) => AsyncGenerator<Item, StepResult>): Job {
   const abort = new AbortController()
@@ -58,15 +36,6 @@ export function jobRunning(job: Job): boolean {
 
 export function owe(job: Job, ...marks: Mark[]): void {
   job.reading = oweNow(job.reading, marks)
-}
-
-type Line = { id: string; send: Send; sent?: true }
-export type Steps<Handed extends Line = Line> = {
-  tool: string
-  spawns: Map<string, string>
-  jobs: Map<string, Job>
-  calls: Map<string, { agentId: string; id: string; input?: CallInput; question?: true }>
-  handed: Map<string, Handed[]>
 }
 
 export function dropHanded(world: Pick<Steps, 'handed'>, job: Job | undefined, agentId: string, id: string): void {

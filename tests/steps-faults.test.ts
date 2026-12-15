@@ -1,5 +1,6 @@
 import type { TurnStepResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import type { Job, Steps } from '../hooks/run/core/jobs'
 import * as steps from '../hooks/run/core/steps'
 
 async function finish(stream: ReturnType<typeof steps.pump>): Promise<TurnStepResult> {
@@ -16,7 +17,7 @@ test('a read that threw ends its step with an explicit answer, and is not kept',
       throw new Error('producer failed')
     })(),
   )
-  const world: steps.Steps = {
+  const world: Steps = {
     tool: 'mcp__plugin_via_step__step',
     spawns: new Map(),
     jobs: new Map([['fixture', job]]),
@@ -40,7 +41,7 @@ test('a tool call waits on a silent harness through the bounded wait, and a fail
       return { turnId: 't1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: null }
     })(),
   )
-  const world: steps.Steps = {
+  const world: Steps = {
     tool: 'mcp__plugin_via_step__step',
     spawns: new Map(),
     jobs: new Map([['fixture', job]]),
@@ -70,7 +71,7 @@ test('a tool call whose clock cannot be read ends its step as a failed wait does
       return { turnId: 't1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: null }
     })(),
   )
-  const world: steps.Steps = {
+  const world: Steps = {
     tool: 'mcp__plugin_via_step__step',
     spawns: new Map(),
     jobs: new Map([['fixture', job]]),
@@ -87,7 +88,7 @@ test('a tool call whose clock cannot be read ends its step as a failed wait does
   expect(steps.jobRunning(job)).toBe(false)
 })
 
-const fixture = (job: steps.Job, calls: steps.Steps['calls'] = new Map()): steps.Steps => ({
+const fixture = (job: Job, calls: Steps['calls'] = new Map()): Steps => ({
   tool: 'mcp__plugin_via_step__step',
   spawns: new Map(),
   jobs: new Map([['fixture', job]]),

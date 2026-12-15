@@ -1,5 +1,5 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
-import type { ImageBlock } from './relay.mts'
+import type { ImageBlock } from './shell.mts'
 
 const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png',

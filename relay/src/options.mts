@@ -1,5 +1,5 @@
 import { env } from './env.mts'
-import type { Shell } from './relay.mts'
+import type { Shell } from './shell.mts'
 
 type Fail = Shell['fail']
 type Choice = { readonly value: string }

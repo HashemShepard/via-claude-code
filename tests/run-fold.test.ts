@@ -1,8 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
+import type { Mark } from '../hooks/run/core/jobs'
 import { closeOpen, runState, take } from '../hooks/run/core/run-state'
 import type { StepChunk } from '../hooks/run/core/step'
-import type { Mark } from '../hooks/run/core/steps'
 
 function random(seed: number): () => number {
   let s = seed >>> 0

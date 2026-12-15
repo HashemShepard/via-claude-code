@@ -1,5 +1,5 @@
+import type { CallInput, Mark } from './jobs'
 import type { StepChunk, StepUsage } from './step'
-import type { CallInput, Mark } from './steps'
 
 export class StepWriter {
   index: number

@@ -13,8 +13,8 @@ import {
   tune,
   type Wanted,
 } from './options.mts'
-import type { Closed, Driver, Shell } from './relay.mts'
 import { type Banners, dropBanner, forgetSession, noteBanner, openSession, pause, rpcCode } from './session.mts'
+import type { Closed, Driver, Shell } from './shell.mts'
 import { type Translator, translator } from './v1.mts'
 
 const CAPABILITIES: acp.ClientCapabilities = {

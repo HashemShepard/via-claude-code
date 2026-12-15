@@ -4,12 +4,12 @@ import type { Adapter, Mode } from '../harness/adapter'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { nearestModels } from '../harness/prompt'
 import { closeChildren, route } from '../nested/core/children'
-import type { Inbox } from '../questions/steer'
+import type { Inbox } from '../questions/state'
 import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'
 import { dataDir } from '../shared/data'
 import type { World } from '../world'
 import { engine, type RunResult } from './core/engine'
-import type { Mark } from './core/steps'
+import type { Mark } from './core/jobs'
 
 async function askStop($: Pick<EngineInterface, 'env' | 'fs'>, inbox: Inbox | undefined): Promise<boolean> {
   if (inbox === undefined || (await $.env.get('OS')) !== 'Windows_NT') return false

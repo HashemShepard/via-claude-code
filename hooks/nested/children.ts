@@ -1,5 +1,5 @@
 import type { TurnStepChunk, TurnStepResult } from 'claude-code'
-import type { Mark } from '../run/core/steps'
+import type { Mark } from '../run/core/jobs'
 import { answeredBy, each, StepWriter } from '../run/core/writer'
 import { deliver, respond } from '../run/handback'
 import { type Channel, type Children, spawnMark } from './core/children'

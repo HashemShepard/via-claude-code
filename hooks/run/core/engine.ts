@@ -1,8 +1,8 @@
 import type { Ask, Norm } from '../../harness/core/norm'
+import type { Mark } from './jobs'
 import { finish } from './report'
 import { closeOpen, type RunPorts, type RunState, runState, take } from './run-state'
 import type { Exit, Feed, Piece, StepChunk, StepUsage, Timer } from './step'
-import type { Mark } from './steps'
 
 const ANSI = /\u001b\[[0-9;]*m/g
 const MISSING_MODEL = /refused model|model.*not found|not found.*model|unknown model|invalid model|no such model|model.*does not exist/i

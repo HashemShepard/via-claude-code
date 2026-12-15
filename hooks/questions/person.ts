@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 import { type Asked, LET_CLAUDE, type Plan, type Read, readAnswers, type Shown, shownOf } from './core/questions'
-import type { Asking, Pending } from './steer'
+import type { Asking, Pending } from './state'
 
 export type Reply = { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' } | { action: 'cancel' }
 export const CANCEL: Reply = { action: 'cancel' }
