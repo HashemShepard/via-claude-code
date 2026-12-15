@@ -104,7 +104,7 @@ Each loads its own user config and instructions files (agy reads your global `AG
 
 In `/config`, or `pluginConfigs` in `settings.json`:
 
-- `timeoutMinutes` (default 30): a longer run is stopped; its partial output is kept.
+- `timeoutMinutes` (default 30): a longer run is stopped; its partial output is kept. It's also the only limit on a harness that goes silent: a stretch with nothing to show reads as a wait call, so Claude Code's 10-minute stall check doesn't stop it, and a hung request runs until this limit. Stop the agent yourself if its wait calls don't end.
 - `defaultModel`: pi's model when the prompt has no `model:` line.
 - `codexAcp` (default `pinned`): `pinned` installs Codex's adapter from the lockfile `via` ships, hash-checked, no install scripts. `latest` installs the newest once per Claude Code session.
 - `raiseContextWindow` (default off): Claude Code doesn't know a harness model's context size. It assumes 1M tokens (200k with `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`) and stops a `via` agent there. On, while the main model is a Claude model, `via` raises `CLAUDE_CODE_MAX_CONTEXT_TOKENS` for the session, which also resizes every other model Claude Code doesn't know. It reads the main session's window and takes the value back if that window moved, as with a gateway's `claude-sonnet-latest`, or can't be read, and checks again after `/model` and before each of your turns. A value you set is left alone, unless it is exactly `1000000000`, the value `via` itself sets. Off, `via` only clears that value, left over from before the setting was off, at session start, after `/model` and before each of your turns.
