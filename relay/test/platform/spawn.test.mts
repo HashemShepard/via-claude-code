@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { relayEvent, runRelay, sandbox } from '../support/relay-run.mts'
 
-const onlyWindows = { skip: process.platform !== 'win32' && 'Windows only' }
+const onWindows = process.platform === 'win32' ? test : () => {}
 const fakeAgentUrl = pathToFileURL(fileURLToPath(new URL('../fake-agent.mts', import.meta.url))).href
 
-test('a .cmd shim reading "%~1" receives an argument with spaces and an & intact', onlyWindows, async () => {
+onWindows('a .cmd shim reading "%~1" receives an argument with spaces and an & intact', async () => {
   const box = sandbox()
   const binDir = join(box.root, 'my bin')
   mkdirSync(binDir)
@@ -36,4 +36,19 @@ test('a .cmd shim reading "%~1" receives an argument with spaces and an & intact
   assert.equal(run.status, 0, run.stderr)
   assert.equal(relayEvent(run.events, 'done')?.stopReason, 'end_turn')
   assert.deepEqual(JSON.parse(readFileSync(received, 'utf8')), [arg])
+})
+
+onWindows("a harness that isn't on PATH fails to start, and a shim of its name in the working folder doesn't run", async () => {
+  const box = sandbox()
+  const ran = join(box.root, 'ran')
+  writeFileSync(join(box.work, 'not-a-harness.cmd'), `@echo off\r\necho ran> "${ran}"\r\n`)
+  const run = await runRelay({
+    agent: ['not-a-harness'],
+    prompt: 'hi',
+    cwd: box.work,
+    env: { PATHEXT: process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD' },
+  })
+  assert.notEqual(run.status, 0)
+  assert.match(run.stderr, /could not start not-a-harness: not-a-harness is not on PATH/)
+  assert.equal(existsSync(ran), false)
 })

@@ -11086,7 +11086,6 @@ function spawn(command, args2, options) {
 // hooks/harness/core/path.ts
 var DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 var FALLBACK_EXTENSIONS = [".com", ".exe", ".bat", ".cmd"];
-var DRIVE_PATH = /^[a-zA-Z]:[\\/]/;
 var HAS_PATH_PREFIX = /^[a-zA-Z]:|[\\/]/;
 var KNOWN_EXTENSION = /\.(com|exe|bat|cmd)$/i;
 var windowsExtensions = (pathext) => {
@@ -11106,7 +11105,7 @@ var windowsNames = (bin2, extensions) => {
 };
 var joinDir = (dir, name) => dir.endsWith("/") || dir.endsWith("\\") ? `${dir}${name}` : `${dir}${dir.includes("\\") ? "\\" : "/"}${name}`;
 function pathCandidates(bin2, path3, pathext) {
-  const isWindows = pathext !== void 0 || path3.includes(";") || DRIVE_PATH.test(path3.trim().replace(/^"/, "")) || /^[a-zA-Z]:|\\/.test(bin2);
+  const isWindows = pathext !== void 0 || path3.includes(";") || /^[a-zA-Z]:|\\/.test(bin2);
   if (!isWindows) {
     return path3.split(":").filter(Boolean).flatMap((dir) => [bin2, `${bin2}.exe`].map((name) => `${dir}/${name}`));
   }
@@ -11159,7 +11158,9 @@ var isFile = (file) => {
 var resolveCommand2 = (bin2) => {
   const path3 = process.env.PATH ?? process.env.Path ?? "";
   const pathext = process.env.PATHEXT ?? process.env.PathExt ?? ".COM;.EXE;.BAT;.CMD";
-  return pathCandidates(bin2, path3, pathext).find(isFile) ?? bin2;
+  const found = pathCandidates(bin2, path3, pathext).find(isFile);
+  if (found === void 0) throw new Error(`${bin2} is not on PATH (PATHEXT ${pathext})`);
+  return found;
 };
 var win32 = {
   ...posix,
@@ -16414,7 +16415,13 @@ var stdin = forget ? void 0 : stdinLines();
 var requested = stdin === void 0 ? "" : requestLine(await stdin.request ?? "");
 var prompt = requested ?? fail("stdin must start with the request, one JSON string on its own line");
 trace("prompt", prompt);
-var agent = platform.spawnHarness(bin, args);
+var agent = (() => {
+  try {
+    return platform.spawnHarness(bin, args);
+  } catch (error2) {
+    return fail(`could not start ${bin}: ${reason(error2)}`);
+  }
+})();
 agentPid = agent.pid;
 agent.on("error", (error2) => fail(`could not start ${bin}: ${error2.message}`));
 var cancel = async () => {

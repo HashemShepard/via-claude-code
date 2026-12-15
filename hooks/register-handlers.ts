@@ -41,7 +41,7 @@ export async function clearRaised($: Pick<EngineInterface, 'env'>): Promise<void
 
 async function onPath($: Pick<EngineInterface, 'env' | 'fs'>, bin: string): Promise<boolean> {
   const found = await Promise.all(
-    pathCandidates(bin, (await $.env.get('PATH')) ?? '').map((candidate) =>
+    pathCandidates(bin, (await $.env.get('PATH')) ?? '', await $.env.get('PATHEXT')).map((candidate) =>
       $.fs.stat(candidate).then(
         (s) => s.kind === 'file',
         () => false,

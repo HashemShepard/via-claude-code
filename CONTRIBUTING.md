@@ -32,7 +32,7 @@
 - A core imports its own files, `shared/json` and `shared/text`, and the cores upstream of it: `run` and `questions` read `harness`; `nested` reads `harness` and `run`. A contract or shared helper imports nothing.
 - The harness contract and `spec.ts` import the harness core, shared helpers, `types/` and Claude Code's types. An adapter imports the harness core, the harness contract, shared helpers and `types/`, never another adapter or a client file.
 - `run/render.ts` draws steps: it imports the run core, shared helpers and Claude Code's types only.
-- Any other client imports any core or client, but not the relay or the step server, which run in their own processes. `relay/src` reads only `harness/core/wire-relay.ts`; `mcp/` imports none of via's code.
+- Any other client imports any core or client, but not the relay or the step server, which run in their own processes. `relay/src` reads only `harness/core/wire-relay.ts`, and `harness/core/path.ts`, the PATH lookup it shares with the hooks; `mcp/` imports none of via's code.
 - The core speaks its own step and feed types (`run/core/step.ts`); `tests/host-types.test.ts` keeps them and Claude Code's assignable, checked by `pnpm validate`.
 - What crosses a process boundary is a contract: the relay's lines and the lines on its stdin (`wire-relay.ts`; the relay checks each with zod), ACP (`checks/sdk.ts`, run by `pnpm check:types`, checks `harness/core/wire.ts` against the ACP SDK; the SDK checks what an agent sends against its own schemas), and Claude Code's step types. The hooks read the relay's lines through `Unchecked<>`, each field `unknown` until read: the plugin has no runtime dependencies (`package.json` lists none), so no schema library.
 

@@ -562,8 +562,14 @@
                 },
                 "patterns": [
                   {
-                    "group": ["../../**", "./../../**", "!../../hooks/harness/core/wire-relay.ts", "./**/../**"],
-                    "message": "The relay is its own process: of via's code it reads only the lines it prints and reads (hooks/harness/core/wire-relay.ts)."
+                    "group": [
+                      "../../**",
+                      "./../../**",
+                      "!../../hooks/harness/core/wire-relay.ts",
+                      "!../../hooks/harness/core/path.ts",
+                      "./**/../**"
+                    ],
+                    "message": "The relay is its own process: of via's code it reads only the lines it prints and reads (hooks/harness/core/wire-relay.ts) and the PATH lookup it shares with the hooks (hooks/harness/core/path.ts)."
                   },
                   {
                     "group": ["claude-code/*"],
