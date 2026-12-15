@@ -457,6 +457,58 @@ test("a resumed agent keeps its session and model: a resume's spawn is the same 
   expect(spawns[1]?.env?.RELAY_MODEL).toBe('gpt-6-luna')
 })
 
+test('a follow-up names its chosen model to Codex as config, so the session reopens on it; a new session does not', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns)
+  on('store.get', { key: 'models.codex' }, () => ({ value: ['gpt-6.1-sol', 'gpt-6.3-astra'] }))
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'model: gpt-6.3-astra\ngo' })
+  await runTurn($)
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'and again' })
+  await runTurn($, { ...STEP, turnId: 't2', messageCount: 2 })
+  expect(spawns[0]?.env?.CODEX_CONFIG).toBeUndefined()
+  expect(spawns[1]?.env).toMatchObject({ RELAY_SESSION: SID, RELAY_MODEL: 'gpt-6.3-astra' })
+  expect(JSON.parse(spawns[1]?.env?.CODEX_CONFIG ?? '{}')).toEqual({ model: 'gpt-6.3-astra' })
+})
+
+test('a follow-up whose model the catalogue lacks leaves the model to the relay', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns)
+  on('store.get', { key: 'models.codex' }, () => ({ value: ['gpt-6.1-sol', 'gpt-6.3-astra'] }))
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'model: gpt-6.2-sool\ngo' })
+  await runTurn($)
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'and again' })
+  await runTurn($, { ...STEP, turnId: 't2', messageCount: 2 })
+  expect(spawns[1]?.env).toMatchObject({ RELAY_SESSION: SID, RELAY_MODEL: 'gpt-6.2-sool' })
+  expect(spawns[1]?.env?.CODEX_CONFIG).toBeUndefined()
+})
+
+test('a follow-up with no model catalogue leaves the model to the relay', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'model: gpt-6.3-astra\ngo' })
+  await runTurn($)
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'and again' })
+  await runTurn($, { ...STEP, turnId: 't2', messageCount: 2 })
+  expect(spawns[1]?.env).toMatchObject({ RELAY_SESSION: SID, RELAY_MODEL: 'gpt-6.3-astra' })
+  expect(spawns[1]?.env?.CODEX_CONFIG).toBeUndefined()
+})
+
+test("a read-only follow-up names its chosen model alongside the MCP guard's config", async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns, undefined, { mcp: { exitCode: 0, stdout: JSON.stringify([{ name: 'node_repl' }]) } })
+  on('store.get', { key: 'models.codex' }, () => ({ value: ['gpt-6.1-sol', 'gpt-6.3-astra'] }))
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'model: gpt-6.3-astra\ntools: read\nlook' })
+  await runTurn($)
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'and the tests' })
+  await runTurn($, { ...STEP, turnId: 't2', messageCount: 2 })
+  expect(JSON.parse(spawns[0]?.env?.CODEX_CONFIG ?? '{}')).not.toHaveProperty('model')
+  expect(JSON.parse(spawns[1]?.env?.CODEX_CONFIG ?? '{}')).toEqual({
+    mcp_servers: { node_repl: { enabled: false } },
+    features: { plugins: false },
+    model: 'gpt-6.3-astra',
+  })
+})
+
 test("read-only and bypass set codex's sandbox; plan adds codex's plan mode; auto is codex's auto review, which approves its own escalations as Claude's auto mode does; dontAsk denies; the rest ask the person", () => {
   expect(codexMode({}, 'default')).toEqual({ agentMode: 'workspace-write', policy: 'ask' })
   expect(codexMode({}, 'acceptEdits')).toEqual({ agentMode: 'workspace-write', policy: 'ask' })

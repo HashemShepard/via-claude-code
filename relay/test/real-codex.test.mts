@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { SessionUpdate } from '@agentclientprotocol/sdk/experimental/v2/unstable'
+import { codexAcp, codexBox, otherModel, skip } from './support/codex-box.mts'
 import {
   execCommandResponse,
   type FakeModel,
@@ -19,12 +19,11 @@ import {
   answer,
   created,
   get,
-  installed,
   notifications,
   outline,
+  type Printed,
   relayEvent,
   runRelay,
-  sandbox,
   send,
   sessionOf,
   sleeping,
@@ -35,21 +34,6 @@ import {
   updates,
 } from './support/relay-run.mts'
 
-const lock = JSON.parse(readFileSync(new URL('../codex-acp/package-lock.json', import.meta.url), 'utf8')) as {
-  packages: Record<string, { version?: string }>
-}
-const pinned = lock.packages['node_modules/@agentclientprotocol/codex-acp']?.version
-const local = join(homedir(), `.claude/plugins/data/via-inline/acp/codex-acp-${pinned}`)
-const codexAcp = process.env.CODEX_ACP ?? join(local, 'node_modules/@agentclientprotocol/codex-acp/dist/index.js')
-const unset = process.env.CODEX_ACP === undefined && !existsSync(join(local, 'installed'))
-const skip = !installed('codex')
-  ? 'codex is not on PATH'
-  : unset
-    ? `set CODEX_ACP, or let a --plugin-dir via run install codex-acp ${pinned} (no finished install at ${local})`
-    : !existsSync(codexAcp)
-      ? `codex-acp is not at ${codexAcp}`
-      : false
-
 let fake: FakeModel
 beforeEach(async () => {
   fake = await startFakeModel()
@@ -58,28 +42,7 @@ afterEach(async () => {
   await fake.close()
 })
 
-const box = (features: string[] = []) => {
-  const b = sandbox()
-  const codexHome = join(b.root, 'codex-home')
-  mkdirSync(codexHome)
-  writeFileSync(
-    join(codexHome, 'config.toml'),
-    [
-      'model = "gpt-5.5"',
-      'model_provider = "fake"',
-      'web_search = "disabled"',
-      '[model_providers.fake]',
-      'name = "fake"',
-      `base_url = "${fake.baseUrl}"`,
-      'wire_api = "responses"',
-      '[features]',
-      'plugins = false',
-      ...features,
-      '',
-    ].join('\n'),
-  )
-  return { ...b, env: { HOME: b.home, CODEX_HOME: codexHome, CODEX_PATH: 'codex', RELAY_TITLE: 'Relay test', RELAY_ACP: '2' } }
-}
+const box = (features: string[] = []) => codexBox(fake.baseUrl, features)
 type Box = ReturnType<typeof box>
 
 const codex = (b: Box, prompt: string, env: Record<string, string> = {}) =>
@@ -132,6 +95,26 @@ test('a follow-up resumes the session, and Codex sends the model the earlier tur
   assert.match(said(1, 'user').join(), /Reply with only the word PONG\./)
   assert.match(said(1, 'assistant').join(), /PONG/)
   assert.match(said(1, 'user').join(), /What did you reply\?/)
+})
+
+test('a session resumed with its model in CODEX_CONFIG reopens on that model, so Codex warns of no switch', { skip }, async () => {
+  const b = box()
+  const chosen = otherModel(b.env)
+  const model = { RELAY_MODEL: chosen }
+  const switched = (events: Printed[]) =>
+    updates(events).flatMap((u) => (u.sessionUpdate === 'notice' && /recorded with model/.test(String(u.title)) ? [u.title] : []))
+  fake.enqueue(textResponse('PONG'), textResponse('AGAIN'), textResponse('ONCE MORE'))
+  const first = await codex(b, 'Reply with only the word PONG.', model)
+  assert.equal(first.status, 0, first.stderr)
+  const resumed = { ...model, RELAY_SESSION: sessionOf(first.events) }
+  const bare = await codex(b, 'Again.', resumed)
+  assert.equal(bare.status, 0, bare.stderr)
+  assert.equal(switched(bare.events).length, 1)
+  const named = await codex(b, 'Once more.', { ...resumed, CODEX_CONFIG: JSON.stringify({ model: chosen }) })
+  assert.equal(named.status, 0, named.stderr)
+  assert.deepEqual(switched(named.events), [])
+  assert.equal(relayEvent(named.events, 'model')?.name, chosen)
+  assert.equal(answer(named.events), 'ONCE MORE')
 })
 
 test('an interrupt cancels the turn and runs its text next, in the same session', { skip }, async () => {

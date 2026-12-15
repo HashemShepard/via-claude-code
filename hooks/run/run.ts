@@ -81,6 +81,7 @@ export async function* run(
     guard,
     mode,
     installed,
+    models,
   })
   const type = `${$.plugin.name}:${adapter.name}`
   const feed = $.process.spawn(await relayed($, world, agentId, request))
