@@ -1,0 +1,22 @@
+import type { EngineInterface } from 'claude-code'
+import type { AgentRecord } from './record'
+
+export type Engine = Pick<EngineInterface, 'store' | 'ui' | 'process' | 'env' | 'fs' | 'plugin' | 'agent' | 'clock'>
+
+export async function markedRunning($: Engine, record: AgentRecord | undefined): Promise<boolean> {
+  return record !== undefined && record.runningUntil !== undefined && (await $.clock.now()) < record.runningUntil
+}
+
+export type Subject = {
+  harness: string
+  nested: boolean
+  title: string
+  cwd?: string
+  running: boolean
+  record: AgentRecord | undefined
+}
+
+export const live = (status: string | undefined) => status === 'running' || status === 'pending' || status === 'paused'
+
+export type Outcome = { result: string; isError?: true }
+export const failed = (result: string): Outcome => ({ result, isError: true })
