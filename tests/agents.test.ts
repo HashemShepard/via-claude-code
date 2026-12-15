@@ -216,12 +216,17 @@ test('a dismissed forget dialog deletes nothing', async ($, on) => {
 
 test('forget is refused, with no dialog, for a harness that offers no delete', async ($, on) => {
   mock.env(on, ENV)
-  const store = stored(on, { g1: { harness: 'agy', session: 'conv-1' }, p1: { harness: 'pi', session: 's1' } })
+  const store = stored(on, {
+    g1: { harness: 'agy', session: 'conv-1' },
+    p1: { harness: 'pi', session: 's1' },
+    m1: { harness: 'mcode', session: 'mvs_1' },
+  })
   const asked = dialog(on, 'Forget it')
   const ran = processes(on)
   for (const [agent, harness] of [
     ['g1', 'agy'],
     ['p1', 'pi'],
+    ['m1', 'mcode'],
   ]) {
     const forgot = await call($, { action: 'forget', agent })
     expect(forgot).toEqual({

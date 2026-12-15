@@ -135,7 +135,11 @@ function modelLines(adapter: HelpAdapter, models: readonly string[]): string[] {
 }
 
 function modeLine(adapter: HelpAdapter): string {
-  return `mode (not a line)   ${adapter.name} runs in the user's Claude Code permission mode. Bypass: no sandbox and no permission prompts. Plan: its own plan mode, or read-only where it has none. Any other mode: its own permissions, and its permission prompts go to the user (don't-ask denies them). Questions ${adapter.name} asks of its own reach the user in every mode.`
+  const plan =
+    adapter.plan !== 'native' && adapter.readOnly === 'none'
+      ? 'Plan: refused (no enforceable read-only mode).'
+      : 'Plan: its own plan mode, or read-only where it has none.'
+  return `mode (not a line)   ${adapter.name} runs in the user's Claude Code permission mode. Bypass: no sandbox and no permission prompts. ${plan} Any other mode: its own permissions, and its permission prompts go to the user (don't-ask denies them). Questions ${adapter.name} asks of its own reach the user in every mode.`
 }
 
 function toolsLine(adapter: HelpAdapter): string {

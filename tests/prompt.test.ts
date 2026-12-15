@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { agy } from '../hooks/harness/adapters/agy'
 import { codex } from '../hooks/harness/adapters/codex'
+import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
@@ -254,7 +255,7 @@ test('help and description say every ACP harness steers mid-run and takes interr
 })
 
 test('the description says via-help is a prompt to send, not a command to run', () => {
-  for (const adapter of [pi, codex, opencode, agy, muse, STUB]) {
+  for (const adapter of [pi, codex, opencode, agy, muse, mcode, STUB]) {
     expect(descriptionOf(adapter, [])).toContain('A prompt of just `via-help` lists every option.')
   }
 })
@@ -428,6 +429,10 @@ test('a description leads with the model line and effort, says once whose mode t
   expect(descriptionOf(muse, [])).not.toContain('effort')
   expect(descriptionOf(agy, [])).not.toContain('tools: read')
   expect(descriptionOf(opencode, [])).toContain('`model: <id>`')
+  expect(descriptionOf(mcode, [])).not.toContain('tools: read')
+  expect(promptOf('tools: read\ngo', mcode).error).toBe(
+    'Invalid mcode prompt line "tools: read": mcode cannot enforce read-only tools, so a tools line is refused.',
+  )
   expect(descriptionOf(pi, [])).toContain('only a read-only `tools:` line changes it')
 })
 
@@ -448,4 +453,10 @@ test('help puts effort and mode before the optional tools line, and marks both a
 
 test('a pi-constructor line is refused as an unknown key, not thrown on', () => {
   expect(promptOf('pi-constructor: x\ngo', pi).error).toContain('"pi-constructor: x": unknown key')
+})
+
+test('help keeps the existing mode wording for other harnesses and states plan refusal when both plan and readOnly are absent', () => {
+  expect(helpOf(codex, [])).toContain('Plan: its own plan mode, or read-only where it has none.')
+  expect(helpOf(pi, [])).toContain('Plan: its own plan mode, or read-only where it has none.')
+  expect(helpOf(mcode, [])).toContain('Plan: refused (no enforceable read-only mode).')
 })

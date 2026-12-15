@@ -64,4 +64,4 @@ export type Adapter = {
 }
 
 export type PromptAdapter = Pick<Adapter, 'name' | 'readOnly' | 'thinking' | 'tools' | 'options'>
-export type HelpAdapter = PromptAdapter & Pick<Adapter, 'bin' | 'about' | 'steer' | 'defaultModel' | 'models'>
+export type HelpAdapter = PromptAdapter & Pick<Adapter, 'bin' | 'about' | 'plan' | 'steer' | 'defaultModel' | 'models'>

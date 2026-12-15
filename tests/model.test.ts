@@ -2,6 +2,7 @@ import type { AgentSpawnInput, SessionMessage } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { agy } from '../hooks/harness/adapters/agy'
 import { codex } from '../hooks/harness/adapters/codex'
+import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
@@ -107,6 +108,29 @@ test('each harness lists its models in its own order, model ids only', () => {
   expect(muse.catalogue.ids('muse-ember-1.1\nmuse-spark-1.3\n')).toEqual(['muse-ember-1.1', 'muse-spark-1.3'])
   expect(muse.catalogue.preferred?.pick('{"model":"muse-spark-1.3"}')).toBe('muse-spark-1.3')
   expect(muse.catalogue.preferred?.pick('not json')).toBeUndefined()
+  const providers = JSON.stringify({
+    minimaxModelSource: 'token_plan',
+    providers: [
+      { providerId: 'minimax_oauth', models: [{ modelId: 'MiniMax-M4' }] },
+      { providerId: 'minimax_api', models: [{ modelId: 'DeepSeek-Flash' }] },
+      { providerId: 'custom_provider:openai', enabled: true, models: [{ modelId: 'alpha' }, { modelId: 'beta' }] },
+      { providerId: 'custom_provider:off', enabled: false, models: [{ modelId: 'gamma' }] },
+    ],
+  })
+  expect(mcode.catalogue.ids(providers)).toEqual([
+    'minimax/MiniMax-M4',
+    'minimax/DeepSeek-Flash',
+    'custom_provider:openai/alpha',
+    'custom_provider:openai/beta',
+  ])
+  expect(mcode.catalogue.ids('not json')).toEqual([])
+  expect(mcode.catalogue.preferred?.pick('defaultModel: minimax/DeepSeek-Flash\nprovider:\n')).toBe('minimax/DeepSeek-Flash')
+  expect(mcode.catalogue.preferred?.pick('defaultModel: "minimax/MiniMax-M4"\n')).toBe('minimax/MiniMax-M4')
+  expect(mcode.catalogue.preferred?.pick("defaultModel: 'minimax/DeepSeek-Flash' # fast\n")).toBe('minimax/DeepSeek-Flash')
+  expect(mcode.catalogue.preferred?.pick('defaultModel: minimax/MiniMax-M4 # default\n')).toBe('minimax/MiniMax-M4')
+  expect(mcode.catalogue.preferred?.pick('provider:\n  defaultModel: minimax/MiniMax-M4\n')).toBeUndefined()
+  expect(mcode.catalogue.preferred?.pick('defaultModel: # unset\n')).toBeUndefined()
+  expect(mcode.catalogue.preferred?.pick('provider:\n')).toBeUndefined()
 })
 
 const SOL = JSON.stringify({ models: [{ slug: 'gpt-6.1-sol', visibility: 'list', priority: 1 }] })
