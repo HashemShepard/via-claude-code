@@ -8,8 +8,8 @@ export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
 export type Platform = {
   spawnHarness(bin: string, args: readonly string[]): Harness
-  readonly listsPidAndParent: { readonly command: string; readonly args: readonly string[] }
-  killTree(pid: number): void
+  readonly listsPidAndParent?: { readonly command: string; readonly args: readonly string[] }
+  killTree(pid: number, exited: boolean): void
   treeAlive(pid: number): boolean
   stillRunning(pids: readonly number[]): number[]
 }
@@ -61,10 +61,44 @@ const resolveCommand = (bin: string): string => {
   return found
 }
 
-const win32: Platform = {
-  ...posix,
-  spawnHarness: (bin, args) =>
-    crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+const pidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
 }
+
+export type RunSyncResult = {
+  readonly status: number | null
+  readonly stdout?: string | null
+  readonly stderr?: string | null
+  readonly error?: Error
+}
+
+export type Win32Host = {
+  readonly runSync?: (command: string, args: readonly string[]) => RunSyncResult
+  readonly isPidAlive?: (pid: number) => boolean
+}
+
+const defaultRunSync = (command: string, args: readonly string[]): RunSyncResult =>
+  spawnSync(command, args, { encoding: 'utf8', windowsHide: true })
+
+export const createWin32 = (host: Win32Host = {}): Platform => {
+  const runSync = host.runSync ?? defaultRunSync
+  const alive = host.isPidAlive ?? pidAlive
+  return {
+    spawnHarness: (bin, args) =>
+      crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+    killTree: (pid, exited) => {
+      if (!exited) runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
+    },
+    treeAlive: alive,
+    stillRunning: (pids) => pids.filter(alive).sort((a, b) => a - b),
+  }
+}
+
+const win32: Platform = createWin32()
 
 export const platform: Platform = process.platform === 'win32' ? win32 : posix

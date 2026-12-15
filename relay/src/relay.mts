@@ -9,7 +9,7 @@ import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
 import { env } from './env.mts'
 import { attached } from './images.mts'
 import { inboxLine, requestLine } from './inbox-line.mts'
-import { platform } from './platform.mts'
+import { type Harness, platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
 import { stdinLines } from './stdin.mts'
@@ -33,10 +33,11 @@ const out = (event: RelayLine | v2.UpdateSessionNotification) => {
   trace('out', event)
   process.stdout.write(`${JSON.stringify(event)}\n`)
 }
-let agentPid: number | undefined
+let started: Harness | undefined
+const exitedOf = (child: Harness): boolean => child.exitCode !== null || child.signalCode !== null
 const end = (message: string): never => {
   process.stderr.write(`acp relay: ${message}\n`)
-  if (agentPid !== undefined) platform.killTree(agentPid)
+  if (started?.pid !== undefined) platform.killTree(started.pid, exitedOf(started))
   process.exit(1)
 }
 const fail = (message: string): never => {
@@ -79,7 +80,7 @@ const agent = (() => {
     return fail(`could not start ${bin}: ${reason(error)}`)
   }
 })()
-agentPid = agent.pid
+started = agent
 agent.on('error', (error) => fail(`could not start ${bin}: ${error.message}`))
 let cancel = async () => {}
 let close: () => Promise<Closed> = async () => 'unoffered'
@@ -103,7 +104,7 @@ const stop = async (code: number, warn = false) => {
   ])
   if (warn) warnClose(out, closeSessionId, closed, timedOut)
   const listed = warn && agent.pid !== undefined ? descendants(agent.pid) : []
-  if (agent.pid !== undefined) platform.killTree(agent.pid)
+  if (agent.pid !== undefined) platform.killTree(agent.pid, exitedOf(agent))
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed)
   if (warn) await flushStdout()
   process.exit(code)

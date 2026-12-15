@@ -9,11 +9,15 @@ const agent = ['node', fileURLToPath(new URL('../fake-agent.mts', import.meta.ur
 const fake = (env: Record<string, string>) => runRelay({ agent, prompt: 'hi', cwd: sandbox().work, env })
 const logFile = () => join(sandbox().root, 'log')
 const logged = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [])
-const untilWindowsRecord = { todo: process.platform === 'win32' && 'relay/src/platform.mts has no Windows record yet (#136)' }
+const posixOnly = {
+  todo:
+    process.platform === 'win32' &&
+    'POSIX behaviour: taskkill /T ends what a process group leaves behind, and SIGTERM ends the relay outright',
+}
 const warnings = (events: readonly Printed[]) =>
   notifications(events).flatMap((notice) => (notice.update.sessionUpdate === 'notice' ? [notice] : []))
 
-test('a normal run with a process the harness started still running after the kill warns with its pid', untilWindowsRecord, async () => {
+test('a normal run with a process the harness started still running after the kill warns with its pid', posixOnly, async () => {
   const log = logFile()
   let leftover: number | undefined
   try {
@@ -43,7 +47,7 @@ test('a normal run with a process the harness started still running after the ki
 
 test(
   'a normal run with a process the harness started in its own session still running after the kill warns with its pid',
-  untilWindowsRecord,
+  posixOnly,
   async () => {
     const log = logFile()
     let leftover: number | undefined
@@ -73,7 +77,7 @@ test(
   },
 )
 
-test('a run stopped by SIGTERM prints no warning', untilWindowsRecord, async () => {
+test('a run stopped by SIGTERM prints no warning', posixOnly, async () => {
   const log = logFile()
   const run = startRelay({ agent, prompt: 'hi', cwd: sandbox().work, env: { FAKE_CLOSE: 'fail', FAKE_HANG: 'stubborn', FAKE_LOG: log } })
   await run.until((line) => answer([line]) === 'holding')

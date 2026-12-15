@@ -11163,10 +11163,28 @@ var resolveCommand2 = (bin2) => {
   if (found === void 0) throw new Error(`${bin2} is not on PATH (PATHEXT ${pathext})`);
   return found;
 };
-var win32 = {
-  ...posix,
-  spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true })
+var pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error2) {
+    return error2.code === "EPERM";
+  }
 };
+var defaultRunSync = (command, args2) => spawnSync(command, args2, { encoding: "utf8", windowsHide: true });
+var createWin32 = (host = {}) => {
+  const runSync = host.runSync ?? defaultRunSync;
+  const alive = host.isPidAlive ?? pidAlive;
+  return {
+    spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true }),
+    killTree: (pid, exited) => {
+      if (!exited) runSync("taskkill", ["/T", "/F", "/PID", String(pid)]);
+    },
+    treeAlive: alive,
+    stillRunning: (pids) => pids.filter(alive).sort((a, b) => a - b)
+  };
+};
+var win32 = createWin32();
 var platform = process.platform === "win32" ? win32 : posix;
 
 // relay/src/processes.mts
@@ -11217,8 +11235,9 @@ var warnClose = (print, sessionId, closed, timedOut) => {
   notice(print, sessionId, title);
 };
 var descendants = (pid) => {
+  if (platform.listsPidAndParent === void 0) return [];
   const { command, args: args2 } = platform.listsPidAndParent;
-  const listing = spawnSync2(command, args2, { encoding: "utf8" });
+  const listing = spawnSync2(command, args2, { encoding: "utf8", timeout: 1e4, windowsHide: true });
   if (listing.status !== 0) return [];
   return descendantsOf(parsePairs(listing.stdout), pid);
 };
@@ -16365,7 +16384,7 @@ import { createInterface } from "node:readline";
 var stdinLines = () => {
   const reader = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   const waiting = [];
-  let started = false;
+  let started2 = false;
   let later = 0;
   let take;
   let first = () => {
@@ -16374,8 +16393,8 @@ var stdinLines = () => {
     first = resolve;
   });
   reader.on("line", (raw) => {
-    if (!started) {
-      started = true;
+    if (!started2) {
+      started2 = true;
       first(raw);
     } else if (take === void 0) waiting.push(raw);
     else take(raw, ++later);
@@ -16435,11 +16454,12 @@ var out = (event) => {
   process.stdout.write(`${JSON.stringify(event)}
 `);
 };
-var agentPid;
+var started;
+var exitedOf = (child) => child.exitCode !== null || child.signalCode !== null;
 var end = (message) => {
   process.stderr.write(`acp relay: ${message}
 `);
-  if (agentPid !== void 0) platform.killTree(agentPid);
+  if (started?.pid !== void 0) platform.killTree(started.pid, exitedOf(started));
   process.exit(1);
 };
 var fail = (message) => {
@@ -16472,7 +16492,7 @@ var agent = (() => {
     return fail(`could not start ${bin}: ${reason(error2)}`);
   }
 })();
-agentPid = agent.pid;
+started = agent;
 agent.on("error", (error2) => fail(`could not start ${bin}: ${error2.message}`));
 var cancel = async () => {
 };
@@ -16497,7 +16517,7 @@ var stop = async (code, warn = false) => {
   ]);
   if (warn) warnClose(out, closeSessionId, closed, timedOut);
   const listed = warn && agent.pid !== void 0 ? descendants(agent.pid) : [];
-  if (agent.pid !== void 0) platform.killTree(agent.pid);
+  if (agent.pid !== void 0) platform.killTree(agent.pid, exitedOf(agent));
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed);
   if (warn) await flushStdout();
   process.exit(code);
