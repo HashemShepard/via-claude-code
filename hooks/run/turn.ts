@@ -12,6 +12,7 @@ import { differs, mergedOf } from './choice'
 import type { Job, Mark } from './core/jobs'
 import { endJob, jobResult, pump, startJob } from './core/steps'
 import { deliver, HANDBACK_TOOL, handbackAsked, respond, textChunks } from './handback'
+import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
 import { cutOff, type RunResult, run } from './run'
 
 type StepHook = StreamHook<'turn.step'>
@@ -38,51 +39,6 @@ export async function adapterOf(world: World, $: Engine, agentId: string): Promi
 
 async function handbackOf($: Engine, agentId: string, record: AgentRecord): Promise<boolean> {
   return record.handback || (await handbackAsked($, agentId))
-}
-
-async function statOf($: Engine, path: string) {
-  return $.fs.stat(path, { resolve: true }).catch(() => undefined)
-}
-
-async function occupant($: Engine, path: string, harmless: readonly string[], skip?: string): Promise<string | undefined> {
-  const found = await statOf($, path)
-  const hit = skip !== undefined && found?.realPath === skip ? undefined : found
-  if (hit === undefined) return undefined
-  if (hit.kind !== 'dir') return hit.realPath ?? path
-  const entries = await $.fs.list(path).catch(() => undefined)
-  return entries === undefined || entries.some((entry) => !harmless.includes(entry.name)) ? (hit.realPath ?? path) : undefined
-}
-
-async function climb($: Engine, prefix: string): Promise<'top' | 'unchecked' | 'up'> {
-  const here = await statOf($, prefix || '.')
-  const up = await statOf($, `${prefix}..`)
-  if (!here?.realPath || !up?.realPath) return 'unchecked'
-  return here.realPath === up.realPath ? 'top' : 'up'
-}
-
-async function foundAbove(
-  $: Engine,
-  folder: string,
-  harmless: readonly string[],
-  skip?: string,
-): Promise<string | 'unchecked' | undefined> {
-  let prefix = ''
-  for (let depth = 0; depth < 64; depth += 1) {
-    const found = await occupant($, `${prefix}${folder}`, harmless, skip)
-    if (found !== undefined) return found
-    const next = await climb($, prefix)
-    if (next === 'top') return undefined
-    if (next === 'unchecked') return 'unchecked'
-    prefix += '../'
-  }
-  return 'unchecked'
-}
-
-async function readOnlyGuard($: Engine, adapter: Adapter): Promise<Readonly<Record<string, string>> | string | undefined> {
-  const guard = adapter.readOnlyGuard
-  if (!guard) return undefined
-  const listed = await $.process.run(guard.argv, { timeoutMs: 15_000 }).catch(() => undefined)
-  return (listed?.exitCode === 0 ? guard.env(listed.stdout) : undefined) ?? guard.why
 }
 
 type Turned = { w: World; e: Step; agentId: string; adapter: Adapter; record: AgentRecord }
@@ -184,8 +140,6 @@ async function mergedChoice(turned: Turned, $: Engine, asked: PromptSpec): Promi
   return merged
 }
 
-const ANYWAY = 'To run it anyway, start a new agent without `tools: read`, outside plan mode; or ask a harness that can enforce read-only.'
-
 function chosenOf(turned: Turned, merged: Choice, defaultModel: string): Choice | string {
   const { adapter, record } = turned
   const withModel: Choice = merged.model ? merged : { ...merged, ...(defaultModel ? { model: defaultModel } : {}) }
@@ -194,18 +148,6 @@ function chosenOf(turned: Turned, merged: Choice, defaultModel: string): Choice 
     return `${adapter.name} cannot run in plan mode: it has no read-only mode that via can enforce. Leave plan mode to run it, or ask a harness that can enforce read-only.`
   }
   return { ...withModel, tools: adapter.tools?.[0] ?? 'read,grep,find,ls' }
-}
-
-async function unsafeRefusal(turned: Turned, $: Engine, chosen: Choice): Promise<string | undefined> {
-  const { adapter } = turned
-  const unsafe = chosen.tools === 'read' ? adapter.unsafeReadOnly : undefined
-  const ownHome = unsafe?.own ? (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) : undefined
-  const own = ownHome ? (await statOf($, `${ownHome}/${unsafe?.folder}`))?.realPath : undefined
-  const found = unsafe ? await foundAbove($, unsafe.folder, unsafe.harmless, own) : undefined
-  if (!unsafe || !found) return undefined
-  return found === 'unchecked'
-    ? `${adapter.name} cannot run read-only here: this folder and those above it could not all be checked for ${unsafe.folder}, and ${unsafe.why}. ${ANYWAY}`
-    : `${adapter.name} cannot run read-only here: ${unsafe.why} (${found}). ${ANYWAY}`
 }
 
 async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<TurnStepChunk, TurnStepResult | Job> {
@@ -220,7 +162,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (typeof merged === 'string') return yield* finish(turned, $, turn, merged)
   const chosen = chosenOf(turned, merged, defaultModel)
   if (typeof chosen === 'string') return yield* finish(turned, $, turn, chosen)
-  const unsafe = await unsafeRefusal(turned, $, chosen)
+  const unsafe = await unsafeRefusal(adapter, $, chosen)
   if (unsafe !== undefined) return yield* finish(turned, $, turn, unsafe)
   const guard = chosen.tools === 'read' ? await readOnlyGuard($, adapter) : undefined
   if (typeof guard === 'string') {
