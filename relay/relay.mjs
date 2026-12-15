@@ -6,7 +6,7 @@ var __export = (target, all) => {
 };
 
 // relay/src/relay.mts
-import { appendFileSync, existsSync, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
+import { appendFileSync, mkdirSync as mkdirSync2 } from "node:fs";
 import { dirname } from "node:path";
 import { Readable, Writable } from "node:stream";
 
@@ -924,9 +924,9 @@ var RequestError = class _RequestError extends Error {
    * Produces a `-32022` error whose data lists the `requested` version and the
    * `supported` versions.
    */
-  static unsupportedProtocolVersion(requested, supported) {
+  static unsupportedProtocolVersion(requested2, supported) {
     return new _RequestError(-32022, "Unsupported protocol version", {
-      requested,
+      requested: requested2,
       supported: [...supported]
     });
   }
@@ -15894,6 +15894,14 @@ var inboxLine = (text) => {
   const parsed = INBOX.safeParse(value);
   return parsed.success ? { line: parsed.data } : { skipped: "not a steer, an interrupt, an answer or a stop" };
 };
+var requestLine = (text) => {
+  try {
+    const parsed = string2().safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : void 0;
+  } catch {
+    return void 0;
+  }
+};
 
 // relay/src/saved.mts
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -15938,6 +15946,36 @@ var savedUpdate = (saver2, update) => {
   if (SessionUpdate.isSessionMessage(update) || SessionUpdate.isUserMessage(update) || SessionUpdate.isAgentMessage(update) || SessionUpdate.isAgentThought(update))
     return update.content ? { ...update, content: update.content.map((c) => saved(saver2, c)) } : update;
   return update;
+};
+
+// relay/src/stdin.mts
+import { createInterface } from "node:readline";
+var stdinLines = () => {
+  const reader = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
+  const waiting = [];
+  let started = false;
+  let later = 0;
+  let take;
+  let first = () => {
+  };
+  const request = new Promise((resolve) => {
+    first = resolve;
+  });
+  reader.on("line", (raw) => {
+    if (!started) {
+      started = true;
+      first(raw);
+    } else if (take === void 0) waiting.push(raw);
+    else take(raw, ++later);
+  });
+  reader.on("close", () => first(void 0));
+  return {
+    request,
+    each: (next) => {
+      take = next;
+      for (const raw of waiting.splice(0)) next(raw, ++later);
+    }
+  };
 };
 
 // relay/src/tool-calls.mts
@@ -16011,13 +16049,9 @@ var policy = env.RELAY_POLICY ?? "deny";
 if (!["allow", "deny", "ask"].includes(policy)) fail(`RELAY_POLICY must be allow, deny or ask, not ${policy}`);
 var cwd = process.cwd();
 var forget = env.RELAY_DELETE;
-var prompt = await new Promise((resolve) => {
-  if (forget) return resolve("");
-  let text = "";
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk) => text += chunk);
-  process.stdin.on("end", () => resolve(text));
-});
+var stdin = forget ? void 0 : stdinLines();
+var requested = stdin === void 0 ? "" : requestLine(await stdin.request ?? "");
+var prompt = requested ?? fail("stdin must start with the request, one JSON string on its own line");
 trace("prompt", prompt);
 var agent = platform.spawnHarness(bin, args);
 agentPid = agent.pid;
@@ -16123,26 +16157,13 @@ var readInboxLine = (raw, lineNumber) => {
   else if (handlers === void 0) held.push(value);
   else deliver(value, handlers);
 };
-var drainInbox = (inbox, cursor) => {
-  if (!existsSync(inbox)) return;
-  const text = readFileSync3(inbox, "utf8");
-  const end2 = text.lastIndexOf("\n");
-  if (end2 < cursor.offset) return;
-  for (const raw of text.slice(cursor.offset, end2).split("\n")) {
-    cursor.lines += 1;
-    if (raw.trim()) readInboxLine(raw, cursor.lines);
-  }
-  cursor.offset = end2 + 1;
-};
 var listen = (next) => {
   handlers = next;
   for (const value of held.splice(0)) deliver(value, next);
 };
-var inboxPath = env.RELAY_INBOX;
-if (inboxPath) {
-  const cursor = { offset: 0, lines: 0 };
-  setInterval(() => drainInbox(inboxPath, cursor), 300).unref();
-}
+stdin?.each((raw, lineNumber) => {
+  if (raw.trim()) readInboxLine(raw, lineNumber);
+});
 var dialogOf = (toolCallId, raw) => {
   if (!toolCallId?.startsWith("pi-ui-") || raw?.method !== "confirm" && raw?.method !== "select") return {};
   const said = typeof raw.message === "string" ? Array.from(raw.message) : [];
@@ -16151,7 +16172,7 @@ var dialogOf = (toolCallId, raw) => {
 };
 var ask = (call, options) => {
   if (policy === "allow") return choose(options, "allow_once");
-  if (policy === "deny" || !env.RELAY_INBOX) return choose(options, "reject_once");
+  if (policy === "deny" || !env.RELAY_STEER) return choose(options, "reject_once");
   const id = `${RUN}-${++asks}`;
   const known = call.sessionId === void 0 ? void 0 : toolCalls.known(call.sessionId, call.toolCallId);
   const raw = call.rawInput ?? known?.rawInput;
@@ -16169,7 +16190,7 @@ var ask = (call, options) => {
   );
 };
 var elicit = (request, signal) => {
-  if (!env.RELAY_INBOX) return CANCEL;
+  if (!env.RELAY_STEER) return CANCEL;
   if (request.mode === "url" && !web(request.url)) return CANCEL;
   const id = `${RUN}-q${++asks}`;
   out({ relay: "question", id, ...question(request) });

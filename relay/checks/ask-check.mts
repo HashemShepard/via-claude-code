@@ -1,6 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { answer, idles, type Printed, promptErrors, relayEvent, send, startRelay, toolCalls } from '../test/support/relay-run.mts'
+import { mkdirSync } from 'node:fs'
+import { answer, idles, type Printed, promptErrors, relayEvent, startRelay, toolCalls } from '../test/support/relay-run.mts'
 import { args, inherited, workdir } from './support.mts'
 
 const usage = 'node relay/checks/ask-check.mts <workdir> <agent mode> <allow|deny> <prompt> -- <agent command...>'
@@ -12,8 +11,6 @@ if (choice !== 'allow' && choice !== 'deny') {
   process.exit(2)
 }
 mkdirSync(work, { recursive: true })
-const inbox = resolve(work, 'inbox.jsonl')
-writeFileSync(inbox, '')
 
 const want = choice === 'allow' ? 'allow_once' : 'reject_once'
 const start = Date.now()
@@ -21,7 +18,7 @@ const run = startRelay({
   agent,
   prompt,
   cwd: work,
-  env: { ...inherited(), RELAY_INBOX: inbox, RELAY_POLICY: 'ask', RELAY_AGENT_MODE: mode },
+  env: { RELAY_STEER: 'prompt', ...inherited(), RELAY_POLICY: 'ask', RELAY_AGENT_MODE: mode },
   backstopMs: 300_000,
 })
 
@@ -40,7 +37,7 @@ for (;;) {
   console.log(
     `ask ${ask.id}: ${ask.kind} ${JSON.stringify(ask.title)}${command} options=${ask.options.map((o) => o.kind).join(',')} -> ${want}`,
   )
-  send(inbox, { answer: ask.id, optionId: option })
+  run.send({ answer: ask.id, optionId: option })
 }
 const status = await run.exited
 

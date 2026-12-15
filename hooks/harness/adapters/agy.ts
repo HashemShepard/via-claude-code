@@ -33,8 +33,8 @@ export const agy = {
   steer: true,
   defaultModel: false,
   relay: {},
-  start: ({ choice, prompt, session, root, inbox, files, mode }) =>
-    acpStart(AGY, { root, prompt, readOnly: false, mode, inbox, files, session, model: choice.model, thinking: choice.thinking }),
+  start: ({ choice, prompt, session, root, steering, files, mode }) =>
+    acpStart(AGY, { root, prompt, readOnly: false, mode, steering, files, session, model: choice.model, thinking: choice.thinking }),
   reopen: { argv: (session) => ['agy', '--conversation', session], midRun: false },
   events: () => {
     const read = relayEvents('agy')

@@ -1,14 +1,6 @@
-import type {
-  HookStream,
-  Timer as HostTimer,
-  ProcessSpawnChunk,
-  ProcessSpawnResult,
-  TurnStepChunk,
-  TurnStepResult,
-  TurnUsage,
-} from 'claude-code'
+import type { Timer as HostTimer, ProcessSpawnChunk, ProcessSpawnResult, TurnStepChunk, TurnStepResult, TurnUsage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import type { Exit, Feed, Piece, StepChunk, StepResult, StepUsage, Timer } from '../hooks/run/core/step'
+import type { Exit, Piece, StepChunk, StepResult, StepUsage, Timer } from '../hooks/run/core/step'
 
 type Fits<From, To> = [From] extends [To] ? true : never
 
@@ -22,9 +14,8 @@ const fits: readonly true[] = [
   true satisfies Fits<HostTimer, Timer>,
   true satisfies Fits<ProcessSpawnChunk, Piece>,
   true satisfies Fits<ProcessSpawnResult, Exit>,
-  true satisfies Fits<HookStream<ProcessSpawnChunk, ProcessSpawnResult>, Feed>,
 ]
 
 test("the core's step and feed types and Claude Code's fit, so the core needs no claude-code import", () => {
-  expect(fits).toHaveLength(10)
+  expect(fits).toHaveLength(9)
 })

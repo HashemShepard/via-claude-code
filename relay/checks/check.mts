@@ -10,7 +10,6 @@ import {
   type RelayOptions,
   relayEventsNamed,
   runRelay,
-  send,
   sessionOf,
   sleeping,
   startRelay,
@@ -25,7 +24,6 @@ const { positional, agent } = args(
 const [given, model, bad] = positional as [string, string, string]
 const work = workdir(given)
 mkdirSync(work, { recursive: true })
-const inbox = resolve(work, 'inbox.jsonl')
 
 const options = (prompt: string, env: Record<string, string> = {}): RelayOptions => ({
   agent,
@@ -69,11 +67,10 @@ console.log('== 1 stream')
 let interrupted = ''
 console.log('== 2 interrupt')
 {
-  writeFileSync(inbox, '')
   const start = Date.now()
-  const { run, pid } = await sleepingRun(31, 'Then reply SLEPT.', { RELAY_INBOX: inbox })
+  const { run, pid } = await sleepingRun(31, 'Then reply SLEPT.')
   if (pid !== undefined) {
-    send(inbox, { interrupt: 'Stop. Reply with only the word REDIRECTED.' })
+    run.send({ interrupt: 'Stop. Reply with only the word REDIRECTED.' })
     console.log(`  sent at ${seconds(start)}`)
   }
   const status = await run.exited
@@ -122,9 +119,8 @@ console.log('== 5 failure')
 
 console.log('== 6 steer')
 {
-  writeFileSync(inbox, '')
-  const { run, pid } = await sleepingRun(26, 'Then reply DONE.', { RELAY_INBOX: inbox })
-  if (pid !== undefined) send(inbox, 'Change of plan: after the sleep, also run: echo STEERED. Then reply with its output and DONE.')
+  const { run, pid } = await sleepingRun(26, 'Then reply DONE.')
+  if (pid !== undefined) run.send('Change of plan: after the sleep, also run: echo STEERED. Then reply with its output and DONE.')
   const status = await run.exited
   keep('steer', run)
   console.log(`  exit ${status}`)

@@ -61,14 +61,14 @@ export const pi = {
       entry: 'node_modules/pi-acp/dist/index.js',
     },
   },
-  start: ({ choice, prompt, session, root, inbox, files, mode, installed }) => {
+  start: ({ choice, prompt, session, root, steering, files, mode, installed }) => {
     if (installed === undefined) throw new Error('pi-acp is not installed')
     return acpStart(PI, {
       root,
       prompt,
       readOnly: choice.tools ? readsOnly(choice.tools) : false,
       mode,
-      inbox,
+      steering,
       files,
       session,
       model: choice.model,

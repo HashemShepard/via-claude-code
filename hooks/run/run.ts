@@ -1,24 +1,19 @@
-import type { EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
+import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
 import type { Choice } from '../../types'
 import type { Adapter, Mode } from '../harness/adapter'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { nearestModels } from '../harness/prompt'
 import { closeChildren, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
-import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers, writeInbox } from '../questions/steer'
+import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'
 import { dataDir } from '../shared/data'
 import type { World } from '../world'
 import { engine, type RunResult } from './core/engine'
 import type { Mark } from './core/jobs'
+import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from './pipe'
 
-async function askStop($: Pick<EngineInterface, 'env' | 'fs'>, inbox: Inbox | undefined): Promise<boolean> {
-  if (inbox === undefined || (await $.env.get('OS')) !== 'Windows_NT') return false
-  inbox.lines = [...inbox.lines, JSON.stringify({ stop: true } satisfies InboxLine)]
-  return writeInbox($, inbox).then(
-    () => true,
-    () => false,
-  )
-}
+const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
+
 export const notActive = (name: string) =>
   `The via plugin did not run this task, so ${name} did not answer it. Check the plugin is loaded in /plugin and restart Claude Code.`
 export const cutOff = (name: string) =>
@@ -39,6 +34,19 @@ export type RunInput = {
   installed?: string
   models?: readonly string[]
   save(session: string): Promise<void>
+}
+
+function opened($: Pick<EngineInterface, 'process'>, line: Pipe, requested: Promise<ProcessSpawnRequest>): Promise<Child> {
+  const opening = requested.then(async ({ input, ...request }) => ({ input, ...(await $.process.open(request)) }))
+  const token = opening.then(
+    (child) => child.token,
+    () => undefined,
+  )
+  line.begin(
+    token,
+    opening.then((child) => sendText($, child.token, `${JSON.stringify(child.input ?? '')}\n`)),
+  )
+  return opening.then((child) => child.token)
 }
 
 async function relayed(
@@ -75,7 +83,7 @@ export async function* run(
     session,
     agentId,
     root: $.plugin.root,
-    inbox: inbox?.path,
+    steering: inbox !== undefined,
     files: inbox?.files,
     guard,
     mode,
@@ -83,7 +91,8 @@ export async function* run(
     models,
   })
   const type = `${$.plugin.name}:${adapter.name}`
-  const feed = $.process.spawn(await relayed($, world, agentId, request))
+  const line = inbox?.pipe ?? pipe()
+  const feed = feedOf($, opened($, line, relayed($, world, agentId, request)))
   return yield* engine(
     feed,
     {
@@ -94,10 +103,16 @@ export async function* run(
       answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
       close: async (stopped) => {
         closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')
-        if (inbox) await closeInbox($, inbox, agentId, world.inboxes)
+        if (inbox) closeInbox(agentId, world.inboxes)
       },
       interrupt: () => inbox?.interrupt,
-      askStop: () => askStop($, inbox),
+      askStop: () =>
+        sendLine($, line, STOP_LINE).then(
+          () => true,
+          () => false,
+        ),
+      endInput: () => endInput($, line),
+      terminate: () => terminate($, line),
       steersLeft: (steered) => undeliveredSteers(inbox, steered),
       undelivered: (steered) => undeliveredNotice(inbox, steered, adapter.name),
       nearest: (model) => nearestModels(model, models),

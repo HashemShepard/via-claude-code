@@ -4,6 +4,7 @@ import { pi } from '../hooks/harness/adapters/pi'
 import { answerCall, CHILD_CALL, pump, startJob, waitStep } from '../hooks/run/core/steps'
 import { turnStep } from '../hooks/run/turn'
 import type { World } from '../hooks/world'
+import { child, heldProcess } from './child'
 import {
   agentInfo,
   agentStore,
@@ -26,7 +27,6 @@ import {
   split,
   type TestOn,
   testWorld,
-  type Write,
 } from './helpers'
 
 const say = (messageId: string, text: string) => ({
@@ -61,42 +61,6 @@ test('a pi run past the default 30 minutes is stopped with its partial answer, u
     cache_creation_input_tokens: 0,
   })
   expect(chunks.some((chunk) => chunk.kind === 'text' && chunk.text.includes('pi ran past 30 minutes and was stopped.'))).toBe(true)
-})
-
-const INBOX = `${DATA}/inbox/pi-a1.jsonl`
-const STOP_LINE = `${JSON.stringify({ stop: true })}\n`
-
-test('on Windows a run stopped at its limit asks the relay to stop through its inbox, and ends it 3 s later', async ($, on) => {
-  const clock = mock.clock(on)
-  const spawns: Spawn[] = []
-  const writes: Write[] = []
-  hang(on, spawns, writes, { ...ENV, OS: 'Windows_NT' })
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  let finished = false
-  const pending = runTurn($).then((outcome) => {
-    finished = true
-    return outcome
-  })
-  await clock.settle()
-  await clock.advance(30 * 60 * 1000)
-  expect(writes.filter((write) => write.path === INBOX).map((write) => write.text)).toEqual(['', STOP_LINE])
-  expect(finished).toBe(false)
-  await clock.advance(3000)
-  const { result } = await pending
-  expect(result.answer).toContain('pi ran past 30 minutes and was stopped.')
-})
-
-test('elsewhere a run stopped at its limit is ended at once, with no stop line', async ($, on) => {
-  const clock = mock.clock(on)
-  const spawns: Spawn[] = []
-  const writes: Write[] = []
-  hang(on, spawns, writes)
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  const pending = runTurn($)
-  await clock.settle()
-  await clock.advance(30 * 60 * 1000)
-  await pending
-  expect(writes.some((write) => write.text.includes('"stop"'))).toBe(false)
 })
 
 test('a timeoutMinutes setting stops a silent pi at its own limit', { options: { timeoutMinutes: 5 } }, async ($, on) => {
@@ -226,7 +190,7 @@ test('a spawn teaches the harness before agent.list catches up', async ($, on) =
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e, next) => next(e))
   on('session.messages', () => ({ value: [] }))
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     yield* split(lines)
     return { value: { code: 0, signal: null } }
@@ -458,21 +422,18 @@ test('an aborted follow-up leaves no report for a step with no turn to repeat', 
     process: {
       hookEnv: async () => ({ CLAUDE_PLUGIN_DATA: DATA }),
       run: async () => NODE,
-      spawn: () => {
+      ...heldProcess(async function* () {
         runs += 1
-        const child = (async function* () {
-          if (runs === 1) {
-            yield { stream: 'stdout' as const, text: lines }
-            return
-          }
-          started()
-          await new Promise<void>((resolve) => {
-            if (stop.signal.aborted) resolve()
-            else stop.signal.addEventListener('abort', () => resolve(), { once: true })
-          })
-        })()
-        return Object.assign(child, { result: Promise.resolve({ code: 0, signal: null }) })
-      },
+        if (runs === 1) {
+          yield { stream: 'stdout' as const, text: lines }
+          return
+        }
+        started()
+        await new Promise<void>((resolve) => {
+          if (stop.signal.aborted) resolve()
+          else stop.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      }),
     },
     plugin: { root: '/' },
     agent: { list: async () => [agentInfo({ id: 'a1', description: 'x', type: 'via:pi' })] },
@@ -511,7 +472,7 @@ test("a second turn's run clears the first turn's report before spawning", async
   const order: string[] = []
   const store = bottom(on)
   on('session.messages', () => ({ value: [] }))
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     order.push(`spawn with report=${store.record('a1')?.report ?? 'none'}`)
     yield* split(lines)
     return { value: { code: 0, signal: null } }
@@ -545,10 +506,10 @@ test('an auto-mode workflow agent answers in plain text', async ($, on) => {
 })
 
 test('a pi that is missing answers in text, never as a Claude model', async ($, on) => {
+  mock.clock(on)
   bottom(on)
   on('session.messages', () => ({ value: [] }))
-  // biome-ignore lint/correctness/useYield: a streaming hook must be an async generator, even one that answers at once
-  on('process.spawn', async function* () {
+  on('process.open', () => {
     throw new Error('spawn pi ENOENT')
   })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
@@ -853,7 +814,7 @@ function noRecord(on: TestOn, spawns: Spawn[], listing?: { reached: () => void; 
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('session.messages', () => ({ value: [] }))
   on('fs.write', () => ({ value: undefined }))
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     yield* split(lines)
     return { value: { code: 0, signal: null } }
@@ -1132,7 +1093,7 @@ test("a via agent's plan is a row each time it changes, its entries the row's ou
     { sessionId: 's', update: { sessionUpdate: 'agent_message_chunk', messageId: 'm1', content: { type: 'text', text: 'Done.' } } },
     { relay: 'done', stopReason: 'end_turn' },
   ]
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     yield { stream: 'stdout' as const, text: relayLines(events) }
     return { value: { code: 0, signal: null } }
   })

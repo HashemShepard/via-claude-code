@@ -30,6 +30,8 @@ function host(
     },
     interrupt: () => undefined,
     askStop: async () => false,
+    endInput: async () => {},
+    terminate: async () => {},
     steersLeft: () => [],
     undelivered: () => undefined,
     nearest: () => [],
@@ -111,7 +113,14 @@ test('a stop the host never confirms still ends the run 3 s after the limit, not
     void clock.sleep(ms).then(() => live && wake())
     return { cancel: () => (live = false) }
   }
-  const h = host({ after, askStop: () => new Promise<boolean>(() => {}) })
+  let terminated = 0
+  const h = host({
+    after,
+    askStop: () => new Promise<boolean>(() => {}),
+    terminate: async () => {
+      terminated += 1
+    },
+  })
   let finished = false
   const done = drive(feed, h).then((outcome) => {
     finished = true
@@ -121,8 +130,10 @@ test('a stop the host never confirms still ends the run 3 s after the limit, not
   await clock.advance(30 * 60 * 1000)
   await clock.advance(2999)
   expect(finished).toBe(false)
+  expect(terminated).toBe(0)
   await clock.advance(1)
   expect(finished).toBe(true)
   await done
+  expect(terminated).toBe(1)
   expect(h.closed).toEqual(['limit'])
 })

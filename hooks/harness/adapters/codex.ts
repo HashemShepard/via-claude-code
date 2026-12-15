@@ -86,7 +86,7 @@ export const codex = {
       }
     },
   },
-  start: ({ choice, prompt, session, root, inbox, files, guard, mode, installed, models = [] }) => {
+  start: ({ choice, prompt, session, root, steering, files, guard, mode, installed, models = [] }) => {
     const readOnly = choice.tools === 'read'
     if (readOnly && guard === undefined) throw new Error('codex cannot prove read-only without its MCP guard')
     if (installed === undefined) throw new Error('codex-acp is not installed')
@@ -95,7 +95,7 @@ export const codex = {
       prompt,
       readOnly: choice.tools === 'read',
       mode,
-      inbox,
+      steering,
       files,
       session,
       model: choice.model,

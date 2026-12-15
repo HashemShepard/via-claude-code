@@ -1,5 +1,6 @@
 import type { Plugin, TestBody } from 'claude-code/testing'
 import type { RelayLine } from '../hooks/harness/core/wire-relay'
+import { child } from './child'
 
 type On = Parameters<TestBody>[1]
 
@@ -64,7 +65,7 @@ export function relay(on: On, script: Script): Relay {
   let pulled = 0
   let over = false
   let gate: (() => void) | undefined
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     for (const [k, part] of script.segments.entries()) {
       if (k >= opened) {
         const isOpen = await new Promise<boolean>((resolve) => {

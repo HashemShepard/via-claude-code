@@ -2,6 +2,7 @@ import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { PI } from '../../hooks/harness/adapters/pi'
 import { acpMode } from '../../hooks/harness/spec'
+import { child } from '../child'
 import { bottom, ENV, expectPiSpawn, idle, ROOT, run, runTurn, type Spawn, STEP, type Write } from '../helpers'
 
 type TestOn = Parameters<TestBody>[1]
@@ -43,7 +44,7 @@ function arrange(
 ) {
   const store = bottom(on, o.writes, ENV, o.version, o.effort)
   on('session.messages', () => ({ value: [] }))
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     const text = spawns.length === 1 ? out.stdout : (o.second ?? out.stdout)
     if (text) yield { stream: 'stdout' as const, text }

@@ -25,3 +25,11 @@ export const inboxLine = (text: string): { line: InboxLine } | { skipped: string
   const parsed = INBOX.safeParse(value)
   return parsed.success ? { line: parsed.data } : { skipped: 'not a steer, an interrupt, an answer or a stop' }
 }
+export const requestLine = (text: string): string | undefined => {
+  try {
+    const parsed = z.string().safeParse(JSON.parse(text))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}

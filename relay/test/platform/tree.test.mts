@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { answer, notifications, type Printed, relayEvent, runRelay, sandbox, send, startRelay } from '../support/relay-run.mts'
+import { answer, created, notifications, type Printed, relayEvent, runRelay, sandbox, startRelay } from '../support/relay-run.mts'
 
 const agent = ['node', fileURLToPath(new URL('../fake-agent.mts', import.meta.url))]
 const fake = (env: Record<string, string>) => runRelay({ agent, prompt: 'hi', cwd: sandbox().work, env })
@@ -127,27 +127,38 @@ test('a normal run whose harness takes too long to close its session warns that 
   ])
 })
 
-test('a stop line in the inbox cancels the turn and closes the session, then the relay exits 0, on every OS', async () => {
+test('a stop line on stdin cancels the turn and closes the session, then the relay exits 0, on every OS', async () => {
   const box = sandbox()
   const log = logFile()
   const run = startRelay({
     agent,
     prompt: 'hi',
     cwd: box.work,
-    env: { FAKE_CLOSE: '1', FAKE_HANG: 'stubborn', FAKE_LOG: log, RELAY_INBOX: box.inbox },
+    env: { FAKE_CLOSE: '1', FAKE_HANG: 'stubborn', FAKE_LOG: log, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(box.inbox, { stop: true })
+  run.send({ stop: true })
   assert.equal(await run.exited, 0, run.stderr)
   assert.doesNotMatch(run.stderr, /stopped after/)
   assert.deepEqual(logged(log), ['prompt', 'cancel', 'close'])
   assert.equal(relayEvent(run.events, 'done'), undefined)
 })
 
-test('a stop line already in the inbox when the relay starts ends a run whose harness never answers initialize: the relay exits 0 at once, not at its backstop', async () => {
+test('a stop line right behind the request ends a run whose harness never answers initialize: the relay exits 0 at once, not at its backstop', async () => {
   const box = sandbox()
-  send(box.inbox, { stop: true })
-  const run = startRelay({ agent, prompt: 'hi', cwd: box.work, env: { FAKE_INIT: 'never', RELAY_INBOX: box.inbox } })
+  const run = startRelay({ agent, prompt: 'hi', cwd: box.work, env: { FAKE_INIT: 'never', RELAY_STEER: 'prompt' } })
+  run.send({ stop: true })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.doesNotMatch(run.stderr, /stopped after/)
+  assert.equal(relayEvent(run.events, 'done'), undefined)
+})
+
+test('a stop line sent once the harness is waiting on initialize ends the run: the relay exits 0 at once, not at its backstop', async () => {
+  const box = sandbox()
+  const log = logFile()
+  const run = startRelay({ agent, prompt: 'hi', cwd: box.work, env: { FAKE_INIT: 'never', FAKE_LOG: log, RELAY_STEER: 'prompt' } })
+  await created(log, run.exited)
+  run.send({ stop: true })
   assert.equal(await run.exited, 0, run.stderr)
   assert.doesNotMatch(run.stderr, /stopped after/)
   assert.equal(relayEvent(run.events, 'done'), undefined)

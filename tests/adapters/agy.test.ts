@@ -1,7 +1,8 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../../hooks/agents/record'
-import { agentInfo, agentStore, DATA, diffContent, idle, pluginData, ROOT, runTurn, STEP } from '../helpers'
+import { child } from '../child'
+import { agentInfo, agentStore, diffContent, idle, pluginData, ROOT, runTurn, STEP } from '../helpers'
 
 type TestOn = Parameters<TestBody>[1]
 type Spawn = { argv: string[]; input: string | undefined; env?: Record<string, string> }
@@ -163,7 +164,7 @@ function arrange(
   }))
   on('fs.write', () => ({ value: undefined }))
   const records = agentStore(on, { a1: { harness: 'agy', mode: 'default', ...out.record } })
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     if (out.stdout) yield { stream: 'stdout' as const, text: out.stdout }
     if (out.stderr) yield { stream: 'stderr' as const, text: out.stderr }
@@ -223,7 +224,6 @@ test("agy's own questions reach the person, and a message to it running steers i
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
   await runTurn($)
   expect(spawns[0]?.env?.RELAY_POLICY).toBe('ask')
-  expect(spawns[0]?.env?.RELAY_INBOX).toBe(`${DATA}/inbox/agy-a1.jsonl`)
   expect(spawns[0]?.env?.RELAY_STEER).toBe('prompt')
 })
 

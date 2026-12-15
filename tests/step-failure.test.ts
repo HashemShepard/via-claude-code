@@ -1,4 +1,5 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
+import { child } from './child'
 import { agentInfo, agentStore, NODE, pinned, pluginData, run, runTurn, STEP } from './helpers'
 
 type On = Parameters<TestBody>[1]
@@ -49,7 +50,7 @@ async function nestedChild(
   on('fs.write', () => ({ value: undefined }))
   on('process.run', () => ({ value: NODE }))
   const line = (events: unknown[]) => `${events.map((e) => JSON.stringify(e)).join('\n')}\n`
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     yield { stream: 'stdout', text: line(CAPTURED.slice(0, 5)) }
     yield {
       stream: 'stdout',
@@ -167,7 +168,7 @@ function newProcess(on: On, report?: string, handback?: { handedBack: boolean })
   })
   let spawned = 0
   // biome-ignore lint/correctness/useYield: a streaming hook must be an async generator, even one that answers at once
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     spawned += 1
     return { value: { code: 0, signal: null } }
   })

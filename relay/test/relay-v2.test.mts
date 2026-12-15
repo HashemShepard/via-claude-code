@@ -9,6 +9,7 @@ import { PNG } from './support/png.mts'
 import { readByClaude } from './support/read-events.mts'
 import {
   answer,
+  created,
   get,
   idles,
   outline,
@@ -16,7 +17,6 @@ import {
   relayEventsNamed,
   runRelay,
   sandbox,
-  send,
   startRelay,
   updates,
 } from './support/relay-run.mts'
@@ -72,10 +72,10 @@ test('a message sent while the agent works goes to it at once, into the running 
     agent: v2Agent,
     prompt: 'first',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'insert', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'insert', FAKE_LOG: log, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(b.inbox, 'second')
+  run.send('second')
   assert.equal(await run.exited, 0, run.stderr)
   assert.ok(logged(log).includes('prompt second while running'), logged(log).join('\n'))
   assert.deepEqual(outline(run.events), ['session', 'steered', 'running', 'steered', 'idle', 'done'])
@@ -91,10 +91,10 @@ test("a message the agent holds past the turn's idle and inserts after it gets i
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'defer', FAKE_LOG: log, FAKE_RELEASE: release, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'defer', FAKE_LOG: log, FAKE_RELEASE: release, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'first')
-  send(b.inbox, 'later')
+  run.send('later')
   await run.until((line) => get(line, 'update', 'messageId') === 'm2')
   await run.until(() => outline(run.events).filter((step) => step === 'running').length === 2)
   const releasing = openSync(release, 'r+')
@@ -111,21 +111,24 @@ test('a message that arrives while the finished run closes its session is droppe
   const b = sandbox()
   const log = join(b.root, 'log')
   const trace = join(b.root, 'trace.jsonl')
-  const run = await runRelay({
+  const closing = join(b.root, 'closing')
+  const run = startRelay({
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
     env: {
       RELAY_ACP: '2',
       FAKE_CLOSE: 'inbox',
-      FAKE_INBOX: b.inbox,
+      FAKE_CLOSING: closing,
       FAKE_LOG: log,
       FAKE_TRACE: trace,
       RELAY_TRACE: trace,
-      RELAY_INBOX: b.inbox,
+      RELAY_STEER: 'prompt',
     },
   })
-  assert.equal(run.status, 0, run.stderr)
+  await created(closing, run.exited)
+  run.send('a message sent just as it finished')
+  assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), ['session', 'steered', 'running', 'idle', 'done'])
   assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: 'end_turn' })
   assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'close'])
@@ -140,19 +143,19 @@ const askedAsync = async (mode = 'async') => {
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, FAKE_RELEASE: release, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, FAKE_RELEASE: release, RELAY_STEER: 'prompt' },
     backstopMs: 10_000,
   })
   await run.until((line) => relayEvent([line], 'question') !== undefined)
   await run.until((line) => get(line, 'update', 'state') === 'idle')
   const asked = relayEvent(run.events, 'question')
   assert.ok(asked)
-  return { run, log, release, inbox: b.inbox, id: asked.id }
+  return { run, log, release, id: asked.id }
 }
 
 test('a question the agent leaves open past its idle keeps the run going until it is answered, and the turn the answer starts ends it', async () => {
-  const { run, log, release, inbox, id } = await askedAsync()
-  send(inbox, { question: id, answer: { action: 'accept', content: { target: 'staging' } } })
+  const { run, log, release, id } = await askedAsync()
+  run.send({ question: id, answer: { action: 'accept', content: { target: 'staging' } } })
   await run.until(() => outline(run.events).filter((step) => step === 'running').length === 2)
   const releasing = openSync(release, 'r+')
   writeSync(releasing, 'go')
@@ -172,13 +175,13 @@ test('an answer that reaches the agent while its turn still runs joins that turn
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: 'early', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_ASK: 'early', FAKE_LOG: log, RELAY_STEER: 'prompt' },
     backstopMs: 10_000,
   })
   await run.until((line) => relayEvent([line], 'question') !== undefined)
   const asked = relayEvent(run.events, 'question')
   assert.ok(asked)
-  send(b.inbox, { question: asked.id, answer: { action: 'accept', content: { target: 'staging' } } })
+  run.send({ question: asked.id, answer: { action: 'accept', content: { target: 'staging' } } })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), ['session', 'steered', 'running', 'question', 'idle', 'done'])
   assert.equal(answer(run.events), 'asked got staging')
@@ -192,7 +195,7 @@ test('a question the agent withdraws after its idle is closed, and the run settl
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: 'withdraw', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_ASK: 'withdraw', FAKE_LOG: log, RELAY_STEER: 'prompt' },
     backstopMs: 10_000,
   })
   assert.equal(run.status, 0, run.stderr)
@@ -201,8 +204,8 @@ test('a question the agent withdraws after its idle is closed, and the run settl
 })
 
 test('a decline of a question the agent left open starts no turn, so the run settles on the idle before it, after the decline reaches the agent', async () => {
-  const { run, log, inbox, id } = await askedAsync()
-  send(inbox, { question: id, answer: { action: 'decline' } })
+  const { run, log, id } = await askedAsync()
+  run.send({ question: id, answer: { action: 'decline' } })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), ['session', 'steered', 'running', 'question', 'idle', 'done'])
   assert.equal(answer(run.events), 'asked')
@@ -217,7 +220,7 @@ for (const mode of ['child', 'url', 'form'])
       agent: v2Agent,
       prompt: 'hi',
       cwd: b.work,
-      env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, RELAY_INBOX: b.inbox },
+      env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, RELAY_STEER: 'prompt' },
       backstopMs: 10_000,
     })
     assert.equal(run.status, 0, run.stderr)
@@ -226,8 +229,8 @@ for (const mode of ['child', 'url', 'form'])
   })
 
 test('an interrupt closes a question the agent left open, and the run goes on as after any interrupt', async () => {
-  const { run, log, inbox, id } = await askedAsync()
-  send(inbox, { interrupt: 'stop' })
+  const { run, log, id } = await askedAsync()
+  run.send({ interrupt: 'stop' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), [
     'session',
@@ -281,10 +284,10 @@ const interrupted = async (env: Record<string, string>) => {
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'hang', FAKE_LOG: log, RELAY_INBOX: b.inbox, ...env },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'hang', FAKE_LOG: log, RELAY_STEER: 'prompt', ...env },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(b.inbox, { interrupt: 'stop' })
+  run.send({ interrupt: 'stop' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'cancel', 'prompt stop', 'close'])
   assert.equal(answer(run.events), 'holdingecho stop')
@@ -310,10 +313,10 @@ test('an interrupt cancels the terminals and tool calls the cancelled idle lists
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'background', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'background', FAKE_LOG: log, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(b.inbox, { interrupt: 'stop' })
+  run.send({ interrupt: 'stop' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(logged(log).slice(1), [
     'new',
@@ -338,10 +341,10 @@ test('an interrupt whose cancels the agent never answers still says interrupted 
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'background', FAKE_CANCEL: 'hang', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'background', FAKE_CANCEL: 'hang', FAKE_LOG: log, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(b.inbox, { interrupt: 'stop' })
+  run.send({ interrupt: 'stop' })
   await run.until((line) => get(line, 'relay') === 'interrupted')
   await run.until((line) => get(line, 'relay') === 'done')
   assert.equal(await run.exited, 0, run.stderr)
@@ -361,12 +364,12 @@ test('a message the agent still holds when an interrupt cancels it is dropped, n
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'hang', FAKE_HOLD: '1', FAKE_LOG: log, RELAY_INBOX: b.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'hang', FAKE_HOLD: '1', FAKE_LOG: log, RELAY_STEER: 'prompt' },
   })
   await run.until((line) => answer([line]) === 'holding')
-  send(b.inbox, 'later')
+  run.send('later')
   await run.until((line) => get(line, 'update', 'title') === 'held later')
-  send(b.inbox, { interrupt: 'stop' })
+  run.send({ interrupt: 'stop' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), [
     'session',
@@ -484,7 +487,7 @@ for (const [subject, title, command] of [
       agent: v2Agent,
       prompt: 'hi',
       cwd: b.work,
-      env: { RELAY_ACP: '2', FAKE_TURN: 'ask', FAKE_SUBJECT: subject, RELAY_POLICY: 'ask', RELAY_INBOX: b.inbox },
+      env: { RELAY_ACP: '2', FAKE_TURN: 'ask', FAKE_SUBJECT: subject, RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
     })
     await run.until((line) => relayEvent([line], 'ask') !== undefined)
     const ask = relayEvent(run.events, 'ask')
@@ -493,7 +496,7 @@ for (const [subject, title, command] of [
       { title: ask.title, kind: ask.kind, command: ask.command },
       { title, kind: subject === 'none' || subject === 'tool_call_done' ? 'other' : 'execute', command },
     )
-    send(b.inbox, { answer: ask.id, optionId: 'allow_once' })
+    run.send({ answer: ask.id, optionId: 'allow_once' })
     assert.equal(await run.exited, 0, run.stderr)
     assert.equal(answer(run.events), 'chose allow_once')
   })
@@ -504,7 +507,7 @@ test('a v2 permission request by id alone is not filled from another session: v2
     agent: v2Agent,
     prompt: 'hi',
     cwd: box.work,
-    env: { RELAY_ACP: '2', FAKE_TURN: 'ask', FAKE_SUBJECT: 'tool_call_other_session', RELAY_POLICY: 'ask', RELAY_INBOX: box.inbox },
+    env: { RELAY_ACP: '2', FAKE_TURN: 'ask', FAKE_SUBJECT: 'tool_call_other_session', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
   })
   await run.until((line) => relayEvent([line], 'ask') !== undefined)
   const ask = relayEvent(run.events, 'ask')
@@ -513,7 +516,7 @@ test('a v2 permission request by id alone is not filled from another session: v2
     { title: ask.title, kind: ask.kind, command: ask.command },
     { title: 'Run a command', kind: 'other', command: undefined },
   )
-  send(box.inbox, { answer: ask.id, optionId: 'allow_once' })
+  run.send({ answer: ask.id, optionId: 'allow_once' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.equal(answer(run.events), 'chose allow_once')
 })

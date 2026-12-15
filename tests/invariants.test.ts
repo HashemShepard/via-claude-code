@@ -1,6 +1,7 @@
 import type { TurnStepChunk, TurnStepResult } from 'claude-code'
 import { describe, expect, type MockClock, mock, type TestBody, test } from 'claude-code/testing'
 import { CALL_HOLD_MS } from '../hooks/run/core/steps'
+import { child } from './child'
 import { agentInfo, agentStore, NODE, pinned, pluginData, run, STEP } from './helpers'
 import {
   callEnd,
@@ -474,7 +475,7 @@ test('a run that ends while its step waits on the harness ends that step', async
 test("a new turn that replaces a run whose step still waits ends that step, which never reads the new run's output", async ($, on) => {
   const clock = world(on)
   let spawns = 0
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     spawns += 1
     if (spawns > 1) {
       yield { stream: 'stdout' as const, text: out(session(), text('<new>', 'm2'), promptEnd()) }
@@ -523,7 +524,7 @@ test('a handed question the harness closes while a call runs moves the next one 
   on('agent.spawn', (_, e) => ({ model: e.model ?? '', agentId: STEP.agentId }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   const [called, closed] = [opener(), opener()]
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     yield { stream: 'stdout' as const, text: out(session(), raw(form('q1'), form('q2'))) }
     await called.opened
     yield { stream: 'stdout' as const, text: out(callStart('y')) }
@@ -581,7 +582,7 @@ test('a question asked while a harness call runs is shown at once, and that call
   on('agent.spawn', (_, e) => ({ model: e.model ?? '', agentId: STEP.agentId }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   const [called, questioned, ended] = [opener(), opener(), opener()]
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     yield { stream: 'stdout' as const, text: out(session()) }
     await called.opened
     yield { stream: 'stdout' as const, text: out(callStart('y')) }
@@ -658,7 +659,7 @@ test('a second question asked while the same harness call runs is shown at once 
   on('agent.spawn', (_, e) => ({ model: e.model ?? '', agentId: STEP.agentId }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   const [called, questioned] = [opener(), opener()]
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     yield { stream: 'stdout' as const, text: out(session()) }
     await called.opened
     yield { stream: 'stdout' as const, text: out(callStart('y')) }

@@ -3,7 +3,6 @@ export type Policy = 'allow' | 'deny' | 'ask'
 export type RelayEnv = {
   readonly RELAY_POLICY?: Policy
   readonly RELAY_ACP?: '2'
-  readonly RELAY_INBOX?: string
   readonly RELAY_STEER?: 'steering' | 'prompt'
   readonly RELAY_FILES?: string
   readonly RELAY_SESSION?: string

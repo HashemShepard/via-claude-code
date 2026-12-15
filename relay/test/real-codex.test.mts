@@ -24,7 +24,6 @@ import {
   type Printed,
   relayEvent,
   runRelay,
-  send,
   sessionOf,
   sleeping,
   spoken,
@@ -124,10 +123,10 @@ test('an interrupt cancels the turn and runs its text next, in the same session'
     agent: ['node', codexAcp],
     prompt: 'Think for a long time.',
     cwd: b.work,
-    env: { ...b.env, RELAY_INBOX: b.inbox },
+    env: { ...b.env, RELAY_STEER: 'prompt' },
   })
   await fake.requested(1, run.exited)
-  send(b.inbox, { interrupt: 'Stop. Reply with only the word REDIRECTED.' })
+  run.send({ interrupt: 'Stop. Reply with only the word REDIRECTED.' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), [
     'session',
@@ -159,7 +158,7 @@ test("Codex's own question reaches the relay as a form, and the person's choice 
   }
   fake.enqueue(functionCallResponse('call_q', 'request_user_input', { questions: [question] }))
   fake.enqueue(textResponse('DONE'))
-  const run = startRelay({ agent: ['node', codexAcp], prompt: 'go', cwd: b.work, env: { ...b.env, RELAY_INBOX: b.inbox } })
+  const run = startRelay({ agent: ['node', codexAcp], prompt: 'go', cwd: b.work, env: { ...b.env, RELAY_STEER: 'prompt' } })
   await run.until((line) => relayEvent([line], 'question') !== undefined)
   const asked = relayEvent(run.events, 'question')
   assert.equal(asked?.mode, 'form')
@@ -169,7 +168,7 @@ test("Codex's own question reaches the relay as a form, and the person's choice 
     choices.slice(0, 2).map((c) => get(c, 'const')),
     ['staging', 'production'],
   )
-  send(b.inbox, { question: asked?.id, answer: { action: 'accept', content: { target: 'production' } } })
+  run.send({ question: asked?.id, answer: { action: 'accept', content: { target: 'production' } } })
   assert.equal(await run.exited, 0, run.stderr)
   const output = (fake.requests[1]?.input ?? []).find((i) => i.type === 'function_call_output' && i.call_id === 'call_q')
   assert.deepEqual(JSON.parse(String(get(output, 'output'))), { answers: { target: { answers: ['production'] } } })
@@ -250,8 +249,8 @@ async function sleepingRun(b: Box, seconds: number, env: Record<string, string>)
 
 test('a shell command an interrupt leaves running ends with the run, leaving no process behind', { skip }, async () => {
   const b = box()
-  const { run, pid } = await sleepingRun(b, 41.7, { RELAY_INBOX: b.inbox })
-  send(b.inbox, { interrupt: 'Stop. Reply with only the word REDIRECTED.' })
+  const { run, pid } = await sleepingRun(b, 41.7, { RELAY_STEER: 'prompt' })
+  run.send({ interrupt: 'Stop. Reply with only the word REDIRECTED.' })
   await run.until((line) => get(line, 'relay') === 'interrupted')
   assert.equal(alive(pid), false)
   assert.equal(await run.exited, 0, run.stderr)

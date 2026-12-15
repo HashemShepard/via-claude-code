@@ -3,6 +3,7 @@ import type { Ask, Question } from '../harness/adapter'
 import type { InboxLine } from '../harness/core/wire-relay'
 import type { Send } from '../run/core/jobs'
 import { dropHanded, jobRunning, owe, questionClosed } from '../run/core/steps'
+import { pipe, sendLine } from '../run/pipe'
 import { dataDir } from '../shared/data'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
@@ -16,46 +17,23 @@ const INTERRUPT = /^interrupt:[ \t]*/i
 export const steerDelivered = (name: string) => `Delivered to the running ${name} agent; ${name} reads it at its next step.`
 export const interruptDelivered = (name: string) =>
   `Interrupting the running ${name} agent: it stops its current step, then takes this message.`
+export const notDelivered = (name: string) => `Not delivered: the running ${name} agent had already finished. Send it again as a follow-up.`
 
 export async function openInbox(
-  $: Pick<EngineInterface, 'process' | 'fs'>,
+  $: Pick<EngineInterface, 'process'>,
   name: string,
   agentId: string,
   inboxes: Map<string, Inbox>,
 ): Promise<Inbox | undefined> {
   const data = await dataDir($)
   if (!data) return undefined
-  const inbox: Inbox = {
-    name,
-    path: `${data}/inbox/${name}-${agentId}.jsonl`,
-    files: `${data}/files/${name}-${agentId}`,
-    lines: [],
-  }
-  const opened = await $.fs.write(inbox.path, '').then(
-    () => true,
-    () => false,
-  )
-  if (!opened) return undefined
+  const inbox: Inbox = { name, files: `${data}/files/${name}-${agentId}`, lines: [], pipe: pipe() }
   inboxes.set(agentId, inbox)
   return inbox
 }
 
-export async function closeInbox(
-  $: Pick<EngineInterface, 'fs'>,
-  inbox: Inbox,
-  agentId: string,
-  inboxes: Map<string, Inbox>,
-): Promise<void> {
+export function closeInbox(agentId: string, inboxes: Map<string, Inbox>): void {
   inboxes.delete(agentId)
-  await writeInbox($, inbox, true).catch(() => {})
-}
-
-export function writeInbox($: Pick<EngineInterface, 'fs'>, inbox: Inbox, clear = false): Promise<void> {
-  const write = (inbox.writing ?? Promise.resolve()).then(() =>
-    $.fs.write(inbox.path, clear ? '' : inbox.lines.map((line) => `${line}\n`).join('')),
-  )
-  inbox.writing = write.catch(() => {})
-  return write
 }
 
 export function undeliveredSteers(inbox: Inbox | undefined, steered: number): string[] {
@@ -107,18 +85,28 @@ export async function sendMessage(world: World, $: Parameters<SendHook>[0], even
     if (typeof decision === 'string') return { result: { success: false, message: decision } }
     if (decision === true && handed !== undefined) return answerHanded($, { w: world, agentId, h: handed, message })
   }
-  const interrupted = await steer($, inbox, message)
-  return { result: { success: true, message: interrupted ? interruptDelivered(inbox.name) : steerDelivered(inbox.name) } }
+  return { result: steerReply(inbox.name, await steer($, inbox, message)) }
 }
 
-export async function steer($: Pick<EngineInterface, 'fs'>, inbox: Inbox, message: string): Promise<boolean> {
+function steerReply(name: string, steered: Steered): { success: boolean; message: string } {
+  if (steered === 'undelivered') return { success: false, message: notDelivered(name) }
+  return { success: true, message: steered === 'interrupted' ? interruptDelivered(name) : steerDelivered(name) }
+}
+
+type Steered = 'steered' | 'interrupted' | 'undelivered'
+
+export async function steer($: Pick<EngineInterface, 'process'>, inbox: Inbox, message: string): Promise<Steered> {
   const asked = INTERRUPT.test(message) ? message.replace(INTERRUPT, '') : undefined
-  const line: InboxLine = asked === undefined ? message : { interrupt: asked }
-  inbox.lines = [...inbox.lines, JSON.stringify(line)]
-  await writeInbox($, inbox)
-  if (asked === undefined) return false
+  const line = JSON.stringify((asked === undefined ? message : { interrupt: asked }) satisfies InboxLine)
+  inbox.lines = [...inbox.lines, line]
+  const sent = await sendLine($, inbox.pipe, line).then(
+    () => true,
+    () => false,
+  )
+  if (!sent) return 'undelivered'
+  if (asked === undefined) return 'steered'
   inbox.interrupt = inbox.interrupt === undefined ? asked : `${inbox.interrupt}\n\n${asked}`
-  return true
+  return 'interrupted'
 }
 
 export function typed(content: readonly unknown[]): string {
@@ -138,7 +126,7 @@ export function typed(content: readonly unknown[]): string {
 
 type Asker = { inboxes: Map<string, Inbox>; agentId: string; inbox: Inbox | undefined; ask: Ask; harness: string }
 
-export async function answerAsk($: Pick<EngineInterface, 'ui' | 'fs'>, asker: Asker): Promise<void> {
+export async function answerAsk($: Pick<EngineInterface, 'ui' | 'process'>, asker: Asker): Promise<void> {
   const { inboxes, agentId, inbox, harness } = asker
   if (inbox === undefined) return
   const { dialog: _dialog, message: _message, ...plain } = asker.ask
@@ -154,11 +142,12 @@ export async function answerAsk($: Pick<EngineInterface, 'ui' | 'fs'>, asker: As
 
 type Answered = { inboxes: Map<string, Inbox>; agentId: string; inbox: Inbox; line: InboxLine }
 
-async function answered($: Pick<EngineInterface, 'fs'>, answer: Answered) {
+async function answered($: Pick<EngineInterface, 'process'>, answer: Answered) {
   const { inboxes, agentId, inbox, line } = answer
   if (inboxes.get(agentId) !== inbox) return
-  inbox.lines = [...inbox.lines, JSON.stringify(line)]
-  await writeInbox($, inbox).catch(() => {})
+  const text = JSON.stringify(line)
+  inbox.lines = [...inbox.lines, text]
+  await sendLine($, inbox.pipe, text).catch(() => {})
 }
 
 const CLOSED = 'No longer needed: the harness moved on before you answered.'
@@ -251,7 +240,7 @@ async function agentName($: Pick<EngineInterface, 'agent'>, agentId: string) {
 
 type Handing = { w: Answering; ref: Ref; inbox: Inbox; harness: string; hand: Hand }
 
-async function handToMain($: Pick<EngineInterface, 'fs' | 'agent'>, handing: Handing): Promise<{ result: string }> {
+async function handToMain($: Pick<EngineInterface, 'process' | 'agent'>, handing: Handing): Promise<{ result: string }> {
   const { w, ref, inbox, harness, hand } = handing
   const job = w.jobs.get(ref.agentId)
   const to = await agentName($, ref.agentId)
@@ -279,7 +268,10 @@ async function handToMain($: Pick<EngineInterface, 'fs' | 'agent'>, handing: Han
 
 type Questioned = { w: Answering; toolUseId: string; question: unknown; form: Form }
 
-export async function answerQuestion($: Pick<EngineInterface, 'fs' | 'ui' | 'agent'>, questioned: Questioned): Promise<{ result: string }> {
+export async function answerQuestion(
+  $: Pick<EngineInterface, 'process' | 'ui' | 'agent'>,
+  questioned: Questioned,
+): Promise<{ result: string }> {
   const { w, toolUseId, question, form } = questioned
   const { ref, inbox, harness, offer } = callOf(w, toolUseId)
   const plan = isQuestion(question) ? planOf(question, harness, offer) : undefined
@@ -298,7 +290,7 @@ export async function answerQuestion($: Pick<EngineInterface, 'fs' | 'ui' | 'age
 
 type Handback = { w: Pick<World, 'inboxes' | 'handed' | 'jobs'>; agentId: string; h: Handed; message: string }
 
-async function answerHanded($: Pick<EngineInterface, 'fs'>, handback: Handback) {
+async function answerHanded($: Pick<EngineInterface, 'process'>, handback: Handback) {
   const { w, agentId, h, message } = handback
   const tagged = /^q(\d+): /.exec(message)
   const read = readReply(h.handed, tagged === null ? message : message.slice(tagged[0].length))

@@ -1,7 +1,8 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../../hooks/agents/record'
-import { agentInfo, agentStore, DATA, idle, pluginData, ROOT, runTurn, STEP } from '../helpers'
+import { child } from '../child'
+import { agentInfo, agentStore, idle, pluginData, ROOT, runTurn, STEP } from '../helpers'
 
 type TestOn = Parameters<TestBody>[1]
 type Spawn = { argv: string[]; input: string | undefined; env?: Record<string, string> }
@@ -38,7 +39,7 @@ function arrange(
   }))
   on('fs.write', () => ({ value: undefined }))
   const records = agentStore(on, { a1: { harness: 'muse', mode: 'default', ...out.record } })
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     if (out.stdout) yield { stream: 'stdout' as const, text: out.stdout }
     return { value: { code: out.code ?? 0, signal: null } }
@@ -64,7 +65,6 @@ test('a muse agent runs `muse acp` behind the relay in promptUnmatched mode, ask
     RELAY_AGENT_MODE: 'promptUnmatched',
     RELAY_POLICY: 'ask',
     RELAY_STEER: 'prompt',
-    RELAY_INBOX: `${DATA}/inbox/muse-a1.jsonl`,
   })
   expect(result.answer).toBe('Fixed. Done.\n\n— answered by muse, muse-ember-1.1')
 })

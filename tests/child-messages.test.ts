@@ -1,4 +1,5 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
+import { child } from './child'
 import { agentInfo, agentStore, NODE, pinned, pluginData, run, runTurn, STEP } from './helpers'
 
 type On = Parameters<TestBody>[1]
@@ -74,7 +75,7 @@ function arrange(on: On, lines: readonly unknown[]) {
   pluginData(on)
   on('fs.write', () => ({ value: undefined }))
   on('process.run', () => ({ value: NODE }))
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     yield { stream: 'stdout', text: `${lines.map((l) => JSON.stringify(l)).join('\n')}\n` }
     return { value: { code: 0, signal: null } }
   })

@@ -2,6 +2,7 @@ import type { AgentInfo, SessionMessage, TurnStepChunk, TurnStepInput } from 'cl
 import { expect, mock, type TestBody } from 'claude-code/testing'
 import type { AgentRecord } from '../hooks/agents/record'
 import type { World } from '../hooks/world'
+import { type ChildOptions, child, type Spawn } from './child'
 import { Versioned } from './store'
 
 type TestDollar = Parameters<TestBody>[0]
@@ -36,7 +37,7 @@ export const STUB = {
   steer: false,
   defaultModel: false,
 } as const
-export type Spawn = { argv: string[]; input: string | undefined; env?: Record<string, string> }
+export type { Spawn }
 export type Write = { path: string; text: string }
 export const PI_SESSION = 'pi-a1'
 const chunk = (text: string) => ({
@@ -87,7 +88,6 @@ export function expectPiSpawn(spawn: Spawn | undefined, root: string, choice: Pi
   expect(spawn?.argv).toEqual(['node', `${root}/relay/relay.mjs`, '--', 'node', PI_ENTRY])
   expect(spawn?.env).toEqual({
     RELAY_POLICY: readOnly ? 'deny' : 'ask',
-    RELAY_INBOX: `${DATA}/inbox/pi-a1.jsonl`,
     RELAY_STEER: 'steering',
     RELAY_FILES: `${DATA}/files/pi-a1`,
     PI_SKIP_VERSION_CHECK: '1',
@@ -177,8 +177,8 @@ export function arrange(
 ) {
   const store = bottom(on, writes, ENV, version, effort)
   on('session.messages', () => ({ value: rows }))
-  on('process.spawn', async function* (_, e) {
-    spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
+  child(on, async function* (_, e) {
+    spawns.push(e)
     yield* pieces
     return { value: { code, signal: null } }
   })
@@ -198,35 +198,58 @@ const HALF = [
   chunk('half an answer'),
 ]
 
-export function hang(on: TestOn, spawns: Spawn[], writes?: Writes, env: Record<string, string> = ENV, events: unknown[] = HALF) {
+export function hang(
+  on: TestOn,
+  spawns: Spawn[],
+  writes?: Writes,
+  env: Record<string, string> = ENV,
+  events: unknown[] = HALF,
+  options: ChildOptions = {},
+) {
   const store = bottom(on, writes, env)
   on('session.messages', () => ({ value: [] }))
-  on('process.spawn', async function* (_, e, next) {
-    spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
-    yield { stream: 'stdout' as const, text: `${events.map((event) => JSON.stringify(event)).join('\n')}\n` }
-    await new Promise<void>((resolve) => {
-      if (next.signal.aborted) resolve()
-      else next.signal.addEventListener('abort', () => resolve(), { once: true })
-    })
-    return { value: { code: 0, signal: null } }
-  })
+  child(
+    on,
+    async function* (_, e, next) {
+      spawns.push(e)
+      yield { stream: 'stdout' as const, text: `${events.map((event) => JSON.stringify(event)).join('\n')}\n` }
+      await new Promise<void>((resolve) => {
+        if (next.signal.aborted) resolve()
+        else next.signal.addEventListener('abort', () => resolve(), { once: true })
+      })
+      return { value: { code: 0, signal: null } }
+    },
+    options,
+  )
   return store
 }
 
-export function hold(on: TestOn, spawns: Spawn[], writes: Write[], before: unknown[], after: unknown[], env: Record<string, string> = ENV) {
+export function hold(
+  on: TestOn,
+  spawns: Spawn[],
+  writes: Write[],
+  before: unknown[],
+  after: unknown[],
+  env: Record<string, string> = ENV,
+  options: ChildOptions = {},
+) {
   bottom(on, writes, env)
   on('session.messages', () => ({ value: [] }))
   let release!: () => void
   const released = new Promise<void>((resolve) => {
     release = resolve
   })
-  on('process.spawn', async function* (_, e) {
-    spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
-    yield { stream: 'stdout' as const, text: `${before.map((event) => JSON.stringify(event)).join('\n')}\n` }
-    await released
-    yield { stream: 'stdout' as const, text: `${after.map((event) => JSON.stringify(event)).join('\n')}\n` }
-    return { value: { code: 0, signal: null } }
-  })
+  child(
+    on,
+    async function* (_, e) {
+      spawns.push(e)
+      yield { stream: 'stdout' as const, text: `${before.map((event) => JSON.stringify(event)).join('\n')}\n` }
+      await released
+      yield { stream: 'stdout' as const, text: `${after.map((event) => JSON.stringify(event)).join('\n')}\n` }
+      return { value: { code: 0, signal: null } }
+    },
+    options,
+  )
   return { release }
 }
 

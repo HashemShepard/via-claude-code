@@ -1,5 +1,6 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../hooks/agents/record'
+import { child } from './child'
 import { agentInfo, agentStore, ENV, hang, lines, NODE, node, pinned, pluginData, ROOT, run, runTurn, type Spawn } from './helpers'
 
 const TOOL = 'mcp__via__agents'
@@ -380,24 +381,25 @@ test(
     const asked = new Promise<void>((resolve) => {
       interrupted = resolve
     })
-    on('fs.write', (_, e) => {
-      if (e.text.includes('"interrupt"')) interrupted()
-      return { value: undefined }
-    })
     const marks: (number | undefined)[] = []
     let spawned = 0
-    on('process.spawn', async function* () {
-      spawned += 1
-      marks.push(store.record('a1')?.runningUntil)
-      if (spawned === 1) {
-        const opening = [{ relay: 'session', sessionId: 'pi-a1' }, { relay: 'model', name: 'openrouter/kimi' }, { relay: 'steered' }]
-        yield { stream: 'stdout' as const, text: `${opening.map((event) => JSON.stringify(event)).join('\n')}\n` }
-        await asked
+    const onLine = (line: string) => line.includes('"interrupt"') && interrupted()
+    child(
+      on,
+      async function* () {
+        spawned += 1
+        marks.push(store.record('a1')?.runningUntil)
+        if (spawned === 1) {
+          const opening = [{ relay: 'session', sessionId: 'pi-a1' }, { relay: 'model', name: 'openrouter/kimi' }, { relay: 'steered' }]
+          yield { stream: 'stdout' as const, text: `${opening.map((event) => JSON.stringify(event)).join('\n')}\n` }
+          await asked
+          return { value: { code: 0, signal: null } }
+        }
+        yield { stream: 'stdout' as const, text: lines }
         return { value: { code: 0, signal: null } }
-      }
-      yield { stream: 'stdout' as const, text: lines }
-      return { value: { code: 0, signal: null } }
-    })
+      },
+      { onLine },
+    )
     await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
     const pending = run($)
     await clock.settle()

@@ -1,5 +1,5 @@
 import { EventEmitter, once } from 'node:events'
-import { appendFileSync, readFileSync, watch } from 'node:fs'
+import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
@@ -139,7 +139,7 @@ await acp
       const traced = new EventEmitter()
       const watcher = watch(trace, () => traced.emit('change'))
       const read = () => readFileSync(trace, 'utf8').includes('"kind":"inbox"')
-      appendFileSync(String(process.env.FAKE_INBOX), `${JSON.stringify('a message sent just as it finished')}\n`)
+      writeFileSync(String(process.env.FAKE_CLOSING), '')
       while (!read()) await once(traced, 'change')
       watcher.close()
     }

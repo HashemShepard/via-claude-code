@@ -3,6 +3,7 @@ import { pi } from '../hooks/harness/adapters/pi'
 import { NO_OUTPUT } from '../hooks/run/core/step'
 import { drawCall, drawGroup } from '../hooks/run/render'
 import { run as runHook } from '../hooks/run/run'
+import { heldProcess } from './child'
 import { testWorld } from './helpers'
 
 const OPENING = [{ relay: 'session', sessionId: 'pi-a1' }, { relay: 'model', name: 'openrouter/kimi' }, { relay: 'steered' }]
@@ -134,17 +135,21 @@ test('a run ended from outside while parked between pieces stops its harness', a
   const $ = {
     env: { get: async () => undefined },
     fs: { write: async () => {} },
-    clock: { after: () => ({ cancel: () => {} }) },
-    process: {
-      spawn: async function* () {
-        try {
-          yield { stream: 'stdout' as const, text: `${[...OPENING, TOOL].map((event) => JSON.stringify(event)).join('\n')}\n` }
-          await new Promise(() => {})
-        } finally {
-          killed = true
-        }
+    clock: {
+      after: (_ms: number, wake: () => void) => {
+        wake()
+        return { cancel: () => {} }
       },
     },
+    process: heldProcess(
+      async function* () {
+        yield { stream: 'stdout' as const, text: `${[...OPENING, TOOL].map((event) => JSON.stringify(event)).join('\n')}\n` }
+        await new Promise(() => {})
+      },
+      () => {
+        killed = true
+      },
+    ),
     plugin: { root: '/' },
   } as unknown as Parameters<typeof runHook>[2]
   const input = {

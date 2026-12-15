@@ -16,6 +16,8 @@ export type EngineHost = {
   answer(ask: Ask): void
   close(stopped: 'limit' | 'abort' | undefined): Promise<void>
   askStop(): Promise<boolean>
+  endInput(): Promise<void>
+  terminate(): Promise<void>
   interrupt(): string | undefined
   steersLeft(steered: number): string[]
   undelivered(steered: number): string | undefined
@@ -137,17 +139,23 @@ async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void
 
 const STOP_GRACE_MS = 3000
 
-async function letItStop(feed: Feed, host: EngineHost, loop: Loop): Promise<void> {
-  if (loop.exited || loop.stopped === undefined) return
+async function drain(pieces: AsyncIterator<Piece, Exit>): Promise<void> {
+  for (;;) if ((await pieces.next()).done) return
+}
+
+async function letItStop(feed: Feed, pieces: AsyncIterator<Piece, Exit>, host: EngineHost): Promise<boolean> {
   let timer: Timer | undefined
   const grace = new Promise<false>((resolve) => (timer = host.after(STOP_GRACE_MS, () => resolve(false))))
-  if (await Promise.race([host.askStop(), grace])) await Promise.race([feed.result.catch(() => {}), grace])
+  void drain(pieces).catch(() => {})
+  const asked = await Promise.race([host.askStop(), grace])
+  const ended = asked && (await Promise.race([feed.result.then(() => true), grace]))
   timer?.cancel()
+  return ended
 }
 
 async function release(feed: Feed, pieces: AsyncIterator<Piece, Exit>, host: EngineHost, loop: Loop): Promise<void> {
-  await letItStop(feed, host, loop)
-  if (!loop.exited) void Promise.resolve(pieces.return?.(undefined as never)).catch(() => {})
+  if (loop.exited) await host.endInput()
+  else if (!(await letItStop(feed, pieces, host))) await host.terminate()
   loop.timer?.cancel()
   await host.close(loop.stopped)
 }

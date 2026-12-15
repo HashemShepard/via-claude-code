@@ -178,8 +178,8 @@ function onAppend(on: On, world: World): void {
     const theirs = event.origin.kind === 'composer' || event.origin.kind === 'bridge'
     if (inbox !== undefined && theirs && event.message.type === 'attachment' && event.message.name === 'queued_command') {
       const message = typed(event.message.content)
-      if (message)
-        await steer($, inbox, message).catch((err: unknown) => $.ui.log(`via could not pass your message to ${inbox.name}: ${String(err)}`))
+      if (message && (await steer($, inbox, message)) === 'undelivered')
+        $.ui.log(`via could not pass your message to ${inbox.name}: it had already finished`)
     }
     return next(event)
   })

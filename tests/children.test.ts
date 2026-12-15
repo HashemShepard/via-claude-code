@@ -6,6 +6,7 @@ import { childRun } from '../hooks/nested/children'
 import { type Children, closeChildren, route, woken } from '../hooks/nested/core/children'
 import type { Mark } from '../hooks/run/core/jobs'
 import { answerCall, CHILD_CALL, pump, startJob } from '../hooks/run/core/steps'
+import { child } from './child'
 import { agentInfo, agentStore, NODE, pinned, pluginData, run, STEP } from './helpers'
 
 const ROOT = '01a18155-81d4-7ba0-8246-5cba1d8adb3b'
@@ -518,7 +519,7 @@ test('a child answers during a parent tool, whose continuation still delivers it
     release = resolve
   })
   const line = (events: unknown[]) => `${events.map((event) => JSON.stringify(event)).join('\n')}\n`
-  on('process.spawn', async function* () {
+  child(on, async function* () {
     requests += 1
     yield { stream: 'stdout', text: line([CAPTURED[0], CAPTURED[1], CAPTURED[6]]) }
     yield {
@@ -654,7 +655,7 @@ test('a handed question moved up behind a spawn answerCall took is shown at its 
     update: { content: { text, type: 'text' }, messageId, sessionUpdate: 'agent_message_chunk' },
   })
   const line = (events: unknown[]) => `${events.map((event) => JSON.stringify(event)).join('\n')}\n`
-  on('process.spawn', async function* (_, _e, next) {
+  child(on, async function* (_, _e, next) {
     yield { stream: 'stdout', text: line([CAPTURED[0], CAPTURED[1], form('q1'), form('q2')]) }
     await called.opened
     yield { stream: 'stdout', text: line([CAPTURED[6]]) }

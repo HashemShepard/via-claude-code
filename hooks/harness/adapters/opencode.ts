@@ -52,7 +52,7 @@ export const opencode = {
   defaultModel: false,
   models: 'opencode models lists them.',
   relay: {},
-  start: ({ choice, prompt, session, root, inbox, files, mode, agentId }) => {
+  start: ({ choice, prompt, session, root, steering, files, mode, agentId }) => {
     const run = opencodeRun(choice, mode, agentId)
     const injected: Record<string, string> = run.agent
       ? { OPENCODE_CONFIG_CONTENT: JSON.stringify({ lsp: false, agent: { [run.agent]: READ } }) }
@@ -62,7 +62,7 @@ export const opencode = {
       prompt,
       readOnly: choice.tools === 'read',
       mode,
-      inbox,
+      steering,
       files,
       session,
       model: choice.model,

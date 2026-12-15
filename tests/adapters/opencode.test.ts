@@ -3,6 +3,7 @@ import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { opencode, opencodeRun } from '../../hooks/harness/adapters/opencode'
 import { relayEvents } from '../../hooks/harness/core/relay-events'
 import { run as runHook } from '../../hooks/run/run'
+import { child, heldProcess } from '../child'
 import { agentInfo, agentStore, diffContent, idle, pluginData, ROOT, run, runTurn, STEP, testWorld } from '../helpers'
 
 type TestOn = Parameters<TestBody>[1]
@@ -67,7 +68,7 @@ function arrange(
     o.writes?.push({ path: e.path, text: e.text })
     return { value: undefined }
   })
-  on('process.spawn', async function* (_, e) {
+  child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
     if (out.stdout) yield { stream: 'stdout' as const, text: out.stdout }
     if (out.stderr) yield { stream: 'stderr' as const, text: out.stderr }
@@ -207,7 +208,7 @@ test('an aborted run saves a session id in an unterminated tail without showing 
     env: { get: async () => undefined },
     fs: { write: async () => undefined },
     clock: { after: () => ({ cancel: () => {} }) },
-    process: { spawn: child },
+    process: heldProcess(child),
     plugin: { root: '/' },
   } as unknown as Parameters<typeof runHook>[2]
   const stream = runHook(world, opencode, $, {

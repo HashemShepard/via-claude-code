@@ -8,7 +8,7 @@ const relayArgv = (root: string, agent: readonly string[]) => ['node', `${root}/
 
 function relayEnv(config: {
   acp?: 2
-  inbox?: string
+  steering?: boolean
   files?: string
   steer: 'steering' | 'prompt'
   session?: string
@@ -21,7 +21,7 @@ function relayEnv(config: {
   return {
     RELAY_POLICY: config.policy,
     ...(config.acp === 2 ? { RELAY_ACP: '2' } : {}),
-    ...(config.inbox ? { RELAY_INBOX: config.inbox, RELAY_STEER: config.steer } : {}),
+    ...(config.steering ? { RELAY_STEER: config.steer } : {}),
     ...(config.files ? { RELAY_FILES: config.files } : {}),
     ...(config.session ? { RELAY_SESSION: config.session } : {}),
     ...(config.model ? { RELAY_MODEL: config.model } : {}),
@@ -55,7 +55,7 @@ export type AcpRun = {
   readonly prompt: string
   readonly readOnly: boolean
   readonly mode: Mode
-  readonly inbox?: string
+  readonly steering?: boolean
   readonly files?: string
   readonly session?: string
   readonly model?: string
@@ -94,7 +94,7 @@ export function acpStart(spec: AcpSpec, run: AcpRun): ProcessSpawnRequest {
     env: {
       ...relayEnv({
         acp: spec.acp,
-        inbox: run.inbox,
+        steering: run.steering,
         files: run.files,
         steer: spec.steer,
         session: run.session,

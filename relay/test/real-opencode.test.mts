@@ -13,7 +13,6 @@ import {
   relayEvent,
   runRelay,
   sandbox,
-  send,
   sessionOf,
   sleeping,
   spoken,
@@ -132,10 +131,10 @@ test('an interrupt cancels the turn and runs its text next, in the same session'
     agent: ['opencode', 'acp'],
     prompt: 'Think for a long time.',
     cwd: b.work,
-    env: { ...b.env, RELAY_INBOX: b.inbox },
+    env: { ...b.env, RELAY_STEER: 'prompt' },
   })
   await fake.requested(1, run.exited)
-  send(b.inbox, { interrupt: 'Stop. Reply with only the word REDIRECTED.' })
+  run.send({ interrupt: 'Stop. Reply with only the word REDIRECTED.' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.deepEqual(outline(run.events), [
     'session',
@@ -175,8 +174,8 @@ test('a stopped run ends its running shell command, leaving no process behind', 
 
 test('an interrupt during a shell command ends the command, leaving no process behind', { skip }, async () => {
   const b = box()
-  const { run, pid } = await sleepingRun(b, 41.7, { RELAY_INBOX: b.inbox })
-  send(b.inbox, { interrupt: 'Stop. Reply with only the word REDIRECTED.' })
+  const { run, pid } = await sleepingRun(b, 41.7, { RELAY_STEER: 'prompt' })
+  run.send({ interrupt: 'Stop. Reply with only the word REDIRECTED.' })
   assert.equal(await run.exited, 0, run.stderr)
   assert.equal(alive(pid), false)
   assert.equal(answer(run.events), 'REDIRECTED')

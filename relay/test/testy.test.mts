@@ -17,7 +17,6 @@ import {
   relayEventsNamed,
   runRelay,
   sandbox,
-  send,
   startRelay,
   stopReasons,
   toolCalls,
@@ -114,9 +113,9 @@ test("tool_calls: each call reaches the output through its lifecycle, its paths 
 
 test('an interrupt cancels a running turn, and its text runs next as the answer', { skip }, async () => {
   const b = sandbox()
-  const r = startRelay({ agent: [testy], prompt: 'wait_for_cancel', cwd: b.work, env: { ...QUIET, RELAY_INBOX: b.inbox } })
+  const r = startRelay({ agent: [testy], prompt: 'wait_for_cancel', cwd: b.work, env: { ...QUIET, RELAY_STEER: 'prompt' } })
   await r.until((line) => relayEvent([line], 'steered') !== undefined)
-  send(b.inbox, { interrupt: 'echo after the interrupt' })
+  r.send({ interrupt: 'echo after the interrupt' })
   assert.equal(await r.exited, 0, r.stderr)
   assert.deepEqual(outline(r.events), ['session', 'steered', 'running', 'idle', 'interrupted', 'steered', 'running', 'idle', 'done'])
   assert.deepEqual(stopReasons(r.events), ['cancelled', 'end_turn'])
@@ -129,12 +128,12 @@ test('a steer sent as a second prompt is answered while the first turn still run
     agent: [testy],
     prompt: 'wait_for_cancel',
     cwd: b.work,
-    env: { ...QUIET, RELAY_INBOX: b.inbox, RELAY_STEER: 'prompt' },
+    env: { ...QUIET, RELAY_STEER: 'prompt' },
   })
   await r.until((line) => relayEvent([line], 'steered') !== undefined)
-  send(b.inbox, 'echo steer')
+  r.send('echo steer')
   await r.until((line) => answer([line]) === 'steer')
-  send(b.inbox, { interrupt: 'echo after' })
+  r.send({ interrupt: 'echo after' })
   assert.equal(await r.exited, 0, r.stderr)
   assert.equal(answer(r.events), 'steerafter')
 })
@@ -163,10 +162,10 @@ const REPLIES = [
   { action: 'accept' },
   { action: 'decline' },
 ]
-const answerQuestions = async (r: ReturnType<typeof startRelay>, inbox: string) => {
+const answerQuestions = async (r: ReturnType<typeof startRelay>) => {
   for (const [i, reply] of REPLIES.entries()) {
     await r.until(() => relayEventsNamed(r.events, 'question').length > i)
-    send(inbox, { question: relayEventsNamed(r.events, 'question')[i]?.id, answer: reply })
+    r.send({ question: relayEventsNamed(r.events, 'question')[i]?.id, answer: reply })
   }
 }
 
@@ -176,7 +175,7 @@ test('callbacks: a permission ask reaches the plugin, and its answer goes back t
     agent: [testy],
     prompt: 'callbacks',
     cwd: b.work,
-    env: { ...QUIET, RELAY_POLICY: 'ask', RELAY_INBOX: b.inbox },
+    env: { ...QUIET, RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
     backstopMs: 10_000,
   })
   await r.until((line) => relayEvent([line], 'ask') !== undefined)
@@ -186,8 +185,8 @@ test('callbacks: a permission ask reaches the plugin, and its answer goes back t
   const options = get(ask, 'options')
   assert.ok(Array.isArray(options))
   assert.ok(options.some((o) => get(o, 'optionId') === 'reject_once'))
-  send(b.inbox, { answer: ask.id, optionId: 'reject_once' })
-  await answerQuestions(r, b.inbox)
+  r.send({ answer: ask.id, optionId: 'reject_once' })
+  await answerQuestions(r)
   await r.exited
   assert.equal(r.stderr.includes('stopped after'), false, r.stderr)
   assert.equal(relayEventsNamed(r.events, 'ask').length, 1)
@@ -195,8 +194,14 @@ test('callbacks: a permission ask reaches the plugin, and its answer goes back t
 
 test("elicitations: each of testy's questions reaches the plugin, form and link, and each answer goes back", { skip }, async () => {
   const b = sandbox()
-  const r = startRelay({ agent: [testy], prompt: 'elicitations', cwd: b.work, env: { ...QUIET, RELAY_INBOX: b.inbox }, backstopMs: 10_000 })
-  await answerQuestions(r, b.inbox)
+  const r = startRelay({
+    agent: [testy],
+    prompt: 'elicitations',
+    cwd: b.work,
+    env: { ...QUIET, RELAY_STEER: 'prompt' },
+    backstopMs: 10_000,
+  })
+  await answerQuestions(r)
   assert.equal(await r.exited, 0, r.stderr)
   assert.equal(r.stderr.includes('stopped after'), false, r.stderr)
   const asked = relayEventsNamed(r.events, 'question')

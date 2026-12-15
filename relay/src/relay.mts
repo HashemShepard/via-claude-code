@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
@@ -8,10 +8,11 @@ import { connectV2 } from './client-v2.mts'
 import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
 import { env } from './env.mts'
 import { attached } from './images.mts'
-import { inboxLine } from './inbox-line.mts'
+import { inboxLine, requestLine } from './inbox-line.mts'
 import { platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
+import { stdinLines } from './stdin.mts'
 import { toolCallMemory } from './tool-calls.mts'
 
 type Answer = (optionId: string | null) => void
@@ -66,13 +67,9 @@ if (!['allow', 'deny', 'ask'].includes(policy)) fail(`RELAY_POLICY must be allow
 const cwd = process.cwd()
 
 const forget = env.RELAY_DELETE
-const prompt = await new Promise<string>((resolve) => {
-  if (forget) return resolve('')
-  let text = ''
-  process.stdin.setEncoding('utf8')
-  process.stdin.on('data', (chunk: string) => (text += chunk))
-  process.stdin.on('end', () => resolve(text))
-})
+const stdin = forget ? undefined : stdinLines()
+const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?? '')
+const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
 const agent = platform.spawnHarness(bin as string, args)
@@ -146,7 +143,6 @@ const choose = (options: readonly AskOption[], kind: string): Picked => {
   return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } }
 }
 
-type Cursor = { offset: number; lines: number }
 type Held = Exclude<InboxLine, { stop: true }>
 
 const deliver = (value: Held, handlers: Inbox): void => {
@@ -185,28 +181,14 @@ const readInboxLine = (raw: string, lineNumber: number): void => {
   else deliver(value, handlers)
 }
 
-const drainInbox = (inbox: string, cursor: Cursor): void => {
-  if (!existsSync(inbox)) return
-  const text = readFileSync(inbox, 'utf8')
-  const end = text.lastIndexOf('\n')
-  if (end < cursor.offset) return
-  for (const raw of text.slice(cursor.offset, end).split('\n')) {
-    cursor.lines += 1
-    if (raw.trim()) readInboxLine(raw, cursor.lines)
-  }
-  cursor.offset = end + 1
-}
-
 const listen = (next: Inbox) => {
   handlers = next
   for (const value of held.splice(0)) deliver(value, next)
 }
 
-const inboxPath = env.RELAY_INBOX
-if (inboxPath) {
-  const cursor: Cursor = { offset: 0, lines: 0 }
-  setInterval(() => drainInbox(inboxPath, cursor), 300).unref()
-}
+stdin?.each((raw, lineNumber) => {
+  if (raw.trim()) readInboxLine(raw, lineNumber)
+})
 
 const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; method?: unknown } | undefined) => {
   if (!toolCallId?.startsWith('pi-ui-') || (raw?.method !== 'confirm' && raw?.method !== 'select')) return {}
@@ -217,7 +199,7 @@ const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; meth
 
 const ask = (call: AskedCall, options: readonly AskOption[]): Picked | Promise<Picked> => {
   if (policy === 'allow') return choose(options, 'allow_once')
-  if (policy === 'deny' || !env.RELAY_INBOX) return choose(options, 'reject_once')
+  if (policy === 'deny' || !env.RELAY_STEER) return choose(options, 'reject_once')
   const id = `${RUN}-${++asks}`
   const known = call.sessionId === undefined ? undefined : toolCalls.known(call.sessionId, call.toolCallId)
   const raw = (call.rawInput ?? known?.rawInput) as { command?: unknown; message?: unknown; method?: unknown } | undefined
@@ -240,7 +222,7 @@ const ask = (call: AskedCall, options: readonly AskOption[]): Picked | Promise<P
 }
 
 const elicit = (request: Elicitation, signal: AbortSignal): QuestionReply | Promise<QuestionReply> => {
-  if (!env.RELAY_INBOX) return CANCEL
+  if (!env.RELAY_STEER) return CANCEL
   if (request.mode === 'url' && !web(request.url)) return CANCEL
   const id = `${RUN}-q${++asks}`
   out({ relay: 'question', id, ...question(request) })

@@ -47,7 +47,7 @@ export type Adapter = {
     session?: string
     agentId: string
     root: string
-    inbox?: string
+    steering?: boolean
     files?: string
     guard?: Readonly<Record<string, string>>
     mode: Mode
