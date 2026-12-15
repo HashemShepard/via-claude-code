@@ -1,9 +1,15 @@
 import type { ProcessSpawnRequest } from 'claude-code'
-import type { Choice } from '../../types'
 
 export type { Ask, Mode, Norm, Question, Usage } from './core/norm'
 
 import type { Mode, Norm } from './core/norm'
+
+export type Choice = {
+  model?: string
+  tools?: string
+  thinking?: string
+  config?: Readonly<Record<string, string>>
+}
 
 export type Adapter = {
   readonly name: string

@@ -1,6 +1,5 @@
-import type { Choice } from '../../../types'
 import { isRecord } from '../../shared/json'
-import type { Adapter, Mode } from '../adapter'
+import type { Adapter, Choice, Mode } from '../adapter'
 import { relayEvents } from '../core/relay-events'
 import { type AcpMode, type AcpSpec, acpForget, acpMode, acpStart } from '../spec'
 

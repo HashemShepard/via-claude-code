@@ -1,5 +1,5 @@
 import type { EngineInterface } from 'claude-code'
-import type { Choice } from '../../types'
+import type { Choice } from '../harness/adapter'
 
 export type AgentRecord = {
   harness: string

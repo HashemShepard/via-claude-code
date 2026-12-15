@@ -1,9 +1,3 @@
-export type Choice = {
-  model?: string
-  tools?: string
-  thinking?: string
-  config?: Readonly<Record<string, string>>
-}
 declare module 'claude-code' {
   interface EngineInterface {
     viaSteps: { wait: (input: { agentId: string; turnId: string }) => Promise<void> }

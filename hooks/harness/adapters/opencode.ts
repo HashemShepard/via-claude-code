@@ -1,5 +1,4 @@
-import type { Choice } from '../../../types'
-import type { Adapter, Mode } from '../adapter'
+import type { Adapter, Choice, Mode } from '../adapter'
 import { relayEvents } from '../core/relay-events'
 import { type AcpSpec, acpForget, acpMode, acpStart, type Policy } from '../spec'
 

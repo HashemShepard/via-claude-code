@@ -1,4 +1,4 @@
-import type { Choice } from '../../types'
+import type { Choice } from '../harness/adapter'
 import type { PromptSpec } from '../harness/prompt'
 
 function configOf(options: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {

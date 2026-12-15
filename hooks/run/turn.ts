@@ -1,7 +1,6 @@
 import type { EngineInterface, StreamHook, TurnStepChunk, TurnStepResult } from 'claude-code'
-import type { Choice } from '../../types'
 import { type AgentRecord, forgottenElsewhere, recordOf, updateRecord } from '../agents/record'
-import type { Adapter, Mode } from '../harness/adapter'
+import type { Adapter, Choice, Mode } from '../harness/adapter'
 import { strictest } from '../harness/core/norm'
 import { relayReady } from '../harness/install'
 import { cachedModels } from '../harness/models'
