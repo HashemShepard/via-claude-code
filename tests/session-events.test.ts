@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
 import { relayEvents } from '../hooks/harness/core/relay-events'
-import { sessionState, sessionStep } from '../hooks/harness/core/session-events'
+import { sessionStep } from '../hooks/harness/core/session-events'
+import { sessionState } from '../hooks/harness/core/session-state'
 import type { SessionUpdate } from '../hooks/harness/core/wire'
 
 function random(seed: number): () => number {

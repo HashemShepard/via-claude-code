@@ -1,7 +1,8 @@
 import { isRecord } from '../../shared/json'
 import { ask, blockText, question, unfinished } from './events'
 import type { Norm } from './norm'
-import { type SessionState, sessionState, sessionStep, type Update } from './session-events'
+import { sessionStep } from './session-events'
+import { type SessionState, sessionState, type Update } from './session-state'
 import type { SessionUpdate, UsageRead } from './wire'
 import type { Heard, RelayKind, Unchecked } from './wire-relay'
 
