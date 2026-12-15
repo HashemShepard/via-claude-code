@@ -157,6 +157,41 @@ test('the inbox is cleared when the pi run ends', async ($, on) => {
   expect(writes.at(-1)).toEqual({ path: `${DATA}/inbox/pi-a1.jsonl`, text: '' })
 })
 
+test('on Windows a stop asked while a steer is still being written lands after the steer, so the inbox ends with the stop', async ($, on) => {
+  const clock = mock.clock(on)
+  const spawns: Spawn[] = []
+  const path = `${DATA}/inbox/pi-a1.jsonl`
+  const landed: string[] = []
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let holding = false
+  const write = async (w: Write) => {
+    if (w.path !== path) return
+    if (!holding && w.text.includes('also do B')) {
+      holding = true
+      await held
+    }
+    landed.push(w.text)
+  }
+  hang(on, spawns, write, { ...ENV, OS: 'Windows_NT' })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = run($)
+  await clock.settle()
+  const steered = $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't' })
+  await clock.settle()
+  await clock.advance(30 * 60 * 1000)
+  release()
+  await steered
+  await clock.settle()
+  const last = landed.at(-1) ?? ''
+  expect(last.split('\n')).toContain(JSON.stringify('also do B'))
+  expect(last.endsWith(`${JSON.stringify({ stop: true })}\n`)).toBe(true)
+  await clock.advance(3000)
+  await pending
+})
+
 test('a steer pi consumed is not reported as undelivered', async ($, on) => {
   const clock = mock.clock(on)
   const spawns: Spawn[] = []

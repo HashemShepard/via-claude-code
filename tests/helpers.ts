@@ -106,9 +106,11 @@ export function expectPiSpawn(spawn: Spawn | undefined, root: string, choice: Pi
 
 export const ENV = { TMPDIR: '/tmp', HOME: '/home/u' }
 
+export type Writes = Write[] | 'reject' | ((write: Write) => Promise<void>)
+
 export function bottom(
   on: TestOn,
-  writes?: Write[] | 'reject',
+  writes?: Writes,
   env: Record<string, string> = ENV,
   version = NODE.stdout,
   effort?: AgentInfo['effort'],
@@ -119,6 +121,7 @@ export function bottom(
   }))
   on('fs.write', (_, e) => {
     if (writes === 'reject') throw new Error('EROFS')
+    if (typeof writes === 'function') return writes({ path: e.path, text: e.text }).then(() => ({ value: undefined }))
     writes?.push({ path: e.path, text: e.text })
     return { value: undefined }
   })
@@ -195,7 +198,7 @@ const HALF = [
   chunk('half an answer'),
 ]
 
-export function hang(on: TestOn, spawns: Spawn[], writes?: Write[], env: Record<string, string> = ENV, events: unknown[] = HALF) {
+export function hang(on: TestOn, spawns: Spawn[], writes?: Writes, env: Record<string, string> = ENV, events: unknown[] = HALF) {
   const store = bottom(on, writes, env)
   on('session.messages', () => ({ value: [] }))
   on('process.spawn', async function* (_, e, next) {

@@ -47,7 +47,15 @@ export async function closeInbox(
   inboxes: Map<string, Inbox>,
 ): Promise<void> {
   inboxes.delete(agentId)
-  await $.fs.write(inbox.path, '').catch(() => {})
+  await writeInbox($, inbox, true).catch(() => {})
+}
+
+export function writeInbox($: Pick<EngineInterface, 'fs'>, inbox: Inbox, clear = false): Promise<void> {
+  const write = (inbox.writing ?? Promise.resolve()).then(() =>
+    $.fs.write(inbox.path, clear ? '' : inbox.lines.map((line) => `${line}\n`).join('')),
+  )
+  inbox.writing = write.catch(() => {})
+  return write
 }
 
 export function undeliveredSteers(inbox: Inbox | undefined, steered: number): string[] {
@@ -106,9 +114,8 @@ export async function sendMessage(world: World, $: Parameters<SendHook>[0], even
 export async function steer($: Pick<EngineInterface, 'fs'>, inbox: Inbox, message: string): Promise<boolean> {
   const asked = INTERRUPT.test(message) ? message.replace(INTERRUPT, '') : undefined
   const line: InboxLine = asked === undefined ? message : { interrupt: asked }
-  const lines = [...inbox.lines, JSON.stringify(line)]
-  inbox.lines = lines
-  await $.fs.write(inbox.path, lines.map((line) => `${line}\n`).join(''))
+  inbox.lines = [...inbox.lines, JSON.stringify(line)]
+  await writeInbox($, inbox)
   if (asked === undefined) return false
   inbox.interrupt = inbox.interrupt === undefined ? asked : `${inbox.interrupt}\n\n${asked}`
   return true
@@ -151,7 +158,7 @@ async function answered($: Pick<EngineInterface, 'fs'>, answer: Answered) {
   const { inboxes, agentId, inbox, line } = answer
   if (inboxes.get(agentId) !== inbox) return
   inbox.lines = [...inbox.lines, JSON.stringify(line)]
-  await $.fs.write(inbox.path, inbox.lines.map((l) => `${l}\n`).join('')).catch(() => {})
+  await writeInbox($, inbox).catch(() => {})
 }
 
 const CLOSED = 'No longer needed: the harness moved on before you answered.'

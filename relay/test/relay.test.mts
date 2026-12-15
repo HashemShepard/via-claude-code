@@ -2,16 +2,20 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   appendFileSync,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
   statSync,
   symlinkSync,
+  watch,
   writeFileSync,
+  writeSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { ContentBlock, SessionUpdate, StateUpdate } from '@agentclientprotocol/sdk/experimental/v2/unstable'
@@ -220,6 +224,47 @@ test('a stopped run cancels the turn, then closes the session, before the kill',
   await run.exited
   assert.deepEqual(logged(log), ['prompt', 'cancel', 'close'])
   assert.equal(relayEvent(run.events, 'done'), undefined)
+})
+
+const traced = (file: string, line: unknown, ended: Promise<unknown>) =>
+  new Promise<void>((resolve, reject) => {
+    const seen = `"kind":"inbox","data":${JSON.stringify(line)}}`
+    const check = () => {
+      if (!existsSync(file) || !readFileSync(file, 'utf8').includes(seen)) return
+      watcher.close()
+      resolve()
+    }
+    const watcher = watch(dirname(file), check)
+    void ended.then(() => {
+      watcher.close()
+      reject(new Error(`the run ended before the relay read ${JSON.stringify(line)}`))
+    })
+    check()
+  })
+
+test('inbox lines read before the relay listens are held, then delivered in order once it listens', async () => {
+  const b = sandbox()
+  const log = join(b.root, 'log')
+  const trace = join(b.root, 'trace.jsonl')
+  const release = join(b.root, 'release')
+  execFileSync('mkfifo', [release])
+  send(b.inbox, 'one')
+  const run = startRelay({
+    agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: { FAKE_INIT: 'hold', FAKE_RELEASE: release, FAKE_ECHO: '1', FAKE_LOG: log, RELAY_INBOX: b.inbox, RELAY_TRACE: trace },
+  })
+  await traced(trace, 'one', run.exited)
+  send(b.inbox, 'two')
+  send(b.inbox, 'three')
+  await traced(trace, 'three', run.exited)
+  const releasing = openSync(release, 'r+')
+  writeSync(releasing, 'go')
+  const status = await run.exited
+  closeSync(releasing)
+  assert.equal(status, 0, run.stderr)
+  assert.deepEqual(logged(log).slice(1), ['prompt hi', 'prompt one', 'prompt two', 'prompt three'])
 })
 
 test("an interrupt closes the session, which stops the step's commands, and reopens it for its message", async () => {

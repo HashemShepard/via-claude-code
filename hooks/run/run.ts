@@ -5,7 +5,7 @@ import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { nearestModels } from '../harness/prompt'
 import { closeChildren, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
-import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'
+import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers, writeInbox } from '../questions/steer'
 import { dataDir } from '../shared/data'
 import type { World } from '../world'
 import { engine, type RunResult } from './core/engine'
@@ -13,9 +13,8 @@ import type { Mark } from './core/jobs'
 
 async function askStop($: Pick<EngineInterface, 'env' | 'fs'>, inbox: Inbox | undefined): Promise<boolean> {
   if (inbox === undefined || (await $.env.get('OS')) !== 'Windows_NT') return false
-  const lines = [...inbox.lines, JSON.stringify({ stop: true } satisfies InboxLine)]
-  inbox.lines = lines
-  return $.fs.write(inbox.path, lines.map((line) => `${line}\n`).join('')).then(
+  inbox.lines = [...inbox.lines, JSON.stringify({ stop: true } satisfies InboxLine)]
+  return writeInbox($, inbox).then(
     () => true,
     () => false,
   )

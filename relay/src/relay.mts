@@ -147,8 +147,9 @@ const choose = (options: readonly AskOption[], kind: string): Picked => {
 }
 
 type Cursor = { offset: number; lines: number }
+type Held = Exclude<InboxLine, { stop: true }>
 
-const routeInbox = (value: InboxLine, handlers: Inbox): void => {
+const deliver = (value: Held, handlers: Inbox): void => {
   if (typeof value === 'string') {
     handlers.steer(value)
   } else if ('question' in value) {
@@ -157,8 +158,6 @@ const routeInbox = (value: InboxLine, handlers: Inbox): void => {
   } else if ('answer' in value) {
     asked.get(value.answer)?.(value.optionId)
     asked.delete(value.answer)
-  } else if ('stop' in value) {
-    void stop(0)
   } else {
     for (const [id, answerIt] of asked) {
       answerIt(null)
@@ -169,7 +168,10 @@ const routeInbox = (value: InboxLine, handlers: Inbox): void => {
   }
 }
 
-const readInboxLine = (raw: string, lineNumber: number, handlers: Inbox): void => {
+const held: Held[] = []
+let handlers: Inbox | undefined
+
+const readInboxLine = (raw: string, lineNumber: number): void => {
   const read = inboxLine(raw)
   if ('skipped' in read) {
     trace('inbox', { skipped: read.skipped, line: raw })
@@ -177,25 +179,33 @@ const readInboxLine = (raw: string, lineNumber: number, handlers: Inbox): void =
     return
   }
   trace('inbox', read.line)
-  routeInbox(read.line, handlers)
+  const value = read.line
+  if (typeof value !== 'string' && 'stop' in value) void stop(0)
+  else if (handlers === undefined) held.push(value)
+  else deliver(value, handlers)
 }
 
-const drainInbox = (inbox: string, handlers: Inbox, cursor: Cursor): void => {
+const drainInbox = (inbox: string, cursor: Cursor): void => {
   if (!existsSync(inbox)) return
   const text = readFileSync(inbox, 'utf8')
   const end = text.lastIndexOf('\n')
   if (end < cursor.offset) return
   for (const raw of text.slice(cursor.offset, end).split('\n')) {
     cursor.lines += 1
-    if (raw.trim()) readInboxLine(raw, cursor.lines, handlers)
+    if (raw.trim()) readInboxLine(raw, cursor.lines)
   }
   cursor.offset = end + 1
 }
 
-const listen = (handlers: Inbox) => {
+const listen = (next: Inbox) => {
+  handlers = next
+  for (const value of held.splice(0)) deliver(value, next)
+}
+
+const inboxPath = env.RELAY_INBOX
+if (inboxPath) {
   const cursor: Cursor = { offset: 0, lines: 0 }
-  const inbox = env.RELAY_INBOX
-  if (inbox) setInterval(() => drainInbox(inbox, handlers, cursor), 300).unref()
+  setInterval(() => drainInbox(inboxPath, cursor), 300).unref()
 }
 
 const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; method?: unknown } | undefined) => {

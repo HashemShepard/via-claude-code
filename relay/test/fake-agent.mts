@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/unstable'
 import { PNG } from './support/png.mts'
@@ -26,10 +27,21 @@ const OPTIONS = process.env.FAKE_OPTIONS === 'plain' ? ALL_OPTIONS.filter((o) =>
 let release: (() => void) | undefined
 const CANCELLED_USAGE: acp.Usage = { totalTokens: 5, inputTokens: 3, outputTokens: 2 }
 let prompts = 0
+const released = async (fifo: string) => {
+  const handle = await open(fifo, 'r')
+  try {
+    await handle.read(Buffer.alloc(1), 0, 1)
+  } finally {
+    await handle.close()
+  }
+}
+if (process.env.FAKE_INIT) log(`started ${process.pid}`)
 const STOPS = ['end_turn', 'max_tokens', 'max_turn_requests', 'refusal', 'cancelled'] as const satisfies readonly acp.StopReason[]
 await acp
   .agent()
-  .onRequest(acp.methods.agent.initialize, (ctx) => {
+  .onRequest(acp.methods.agent.initialize, async (ctx) => {
+    if (process.env.FAKE_INIT === 'never') await new Promise<never>(() => {})
+    if (process.env.FAKE_INIT === 'hold') await released(String(process.env.FAKE_RELEASE))
     offered = ctx.params.clientCapabilities
     const closing = process.env.FAKE_CLOSE === 'resume' ? { close: {}, resume: {} } : process.env.FAKE_CLOSE ? { close: {} } : {}
     const titled = process.env.FAKE_TITLE ? { ...closing, title: {} } : closing
@@ -104,6 +116,7 @@ await acp
     if (process.env.FAKE_HANG !== 'stubborn') release?.()
   })
   .onRequest(acp.methods.agent.session.prompt, async (ctx) => {
+    if (process.env.FAKE_INIT) log(`prompt ${ctx.params.prompt.map((b) => (b.type === 'text' ? b.text : b.type)).join('')}`)
     if (process.env.FAKE_LEFTOVER === '1' || process.env.FAKE_LEFTOVER === 'session') {
       const leftover = spawn('sh', ['-c', 'trap "" TERM; exec sleep 30'], {
         stdio: 'ignore',

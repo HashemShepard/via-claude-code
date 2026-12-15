@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
 import { type EngineHost, engine, type RunResult } from '../hooks/run/core/engine'
 import type { Mark } from '../hooks/run/core/jobs'
@@ -97,4 +97,32 @@ test('a refused model names the nearest the host knows', async () => {
   const h = host({ nearest: (model) => (model === 'gtp-5' ? ['gpt-5'] : []) })
   const { result } = await drive(feedOf([{ stream: 'stderr', text: 'unknown model gtp-5' }], { code: 1, signal: null }), h, 'gtp-5')
   expect(result.signed).toBe('fake exited with 1.\nunknown model gtp-5\nDid you mean gpt-5?')
+})
+
+test('a stop the host never confirms still ends the run 3 s after the limit, not later', async (_, on) => {
+  const clock = mock.clock(on)
+  async function* silent(): AsyncGenerator<Piece, Exit> {
+    yield* []
+    return await new Promise<never>(() => {})
+  }
+  const feed: Feed = Object.assign(silent(), { result: new Promise<Exit>(() => {}) })
+  const after = (ms: number, wake: () => void) => {
+    let live = true
+    void clock.sleep(ms).then(() => live && wake())
+    return { cancel: () => (live = false) }
+  }
+  const h = host({ after, askStop: () => new Promise<boolean>(() => {}) })
+  let finished = false
+  const done = drive(feed, h).then((outcome) => {
+    finished = true
+    return outcome
+  })
+  await clock.settle()
+  await clock.advance(30 * 60 * 1000)
+  await clock.advance(2999)
+  expect(finished).toBe(false)
+  await clock.advance(1)
+  expect(finished).toBe(true)
+  await done
+  expect(h.closed).toEqual(['limit'])
 })

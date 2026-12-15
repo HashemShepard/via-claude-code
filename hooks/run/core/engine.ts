@@ -138,9 +138,10 @@ async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void
 const STOP_GRACE_MS = 3000
 
 async function letItStop(feed: Feed, host: EngineHost, loop: Loop): Promise<void> {
-  if (loop.exited || loop.stopped === undefined || !(await host.askStop())) return
+  if (loop.exited || loop.stopped === undefined) return
   let timer: Timer | undefined
-  await Promise.race([feed.result.catch(() => {}), new Promise<void>((resolve) => (timer = host.after(STOP_GRACE_MS, resolve)))])
+  const grace = new Promise<false>((resolve) => (timer = host.after(STOP_GRACE_MS, () => resolve(false))))
+  if (await Promise.race([host.askStop(), grace])) await Promise.race([feed.result.catch(() => {}), grace])
   timer?.cancel()
 }
 

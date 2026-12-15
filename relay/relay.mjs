@@ -337,9 +337,9 @@ var Connection = class {
       return;
     }
     const stream = requestHandlerOrStream;
-    const handlers = notificationHandlerOrHandlers;
+    const handlers2 = notificationHandlerOrHandlers;
     const connectionOptions = streamOrOptions;
-    this.initialize(stream, [...connectionOptions?.handlers ?? [], ...handlers], connectionOptions);
+    this.initialize(stream, [...connectionOptions?.handlers ?? [], ...handlers2], connectionOptions);
   }
   /**
    * Creates a builder for configuring a handler-based connection.
@@ -525,9 +525,9 @@ var Connection = class {
     void this.receiveReader?.cancel(closeError).catch(() => {
     });
   }
-  initialize(stream, handlers, options) {
+  initialize(stream, handlers2, options) {
     this.stream = stream;
-    this.staticHandlers = handlers;
+    this.staticHandlers = handlers2;
     this.fallbackHandlers = [...options?.fallbackHandlers ?? []];
     this.closedPromise = new Promise((resolve) => {
       this.abortController.signal.addEventListener("abort", () => resolve());
@@ -10339,8 +10339,8 @@ function sessionUpdateRouter(cx) {
   }
   return router;
 }
-function runConnectHandlers(connection, handlers) {
-  for (const handler of handlers) {
+function runConnectHandlers(connection, handlers2) {
+  for (const handler of handlers2) {
     let result2;
     try {
       result2 = handler(connection);
@@ -15103,8 +15103,8 @@ function sessionUpdateRouter2(cx) {
   }
   return router;
 }
-function runConnectHandlers2(connection, handlers) {
-  for (const handler of handlers) {
+function runConnectHandlers2(connection, handlers2) {
+  for (const handler of handlers2) {
     let result2;
     try {
       result2 = handler(connection);
@@ -16089,27 +16089,27 @@ var choose = (options, kind) => {
   const option = options.find((o) => o.kind === kind);
   return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
 };
-var routeInbox = (value, handlers) => {
+var deliver = (value, handlers2) => {
   if (typeof value === "string") {
-    handlers.steer(value);
+    handlers2.steer(value);
   } else if ("question" in value) {
     questions.get(value.question)?.(value.answer);
     questions.delete(value.question);
   } else if ("answer" in value) {
     asked2.get(value.answer)?.(value.optionId);
     asked2.delete(value.answer);
-  } else if ("stop" in value) {
-    void stop(0);
   } else {
     for (const [id, answerIt] of asked2) {
       answerIt(null);
       asked2.delete(id);
     }
     for (const id of [...questions.keys()]) closeQuestion(id);
-    handlers.interrupt(value.interrupt);
+    handlers2.interrupt(value.interrupt);
   }
 };
-var readInboxLine = (raw, lineNumber, handlers) => {
+var held = [];
+var handlers;
+var readInboxLine = (raw, lineNumber) => {
   const read = inboxLine(raw);
   if ("skipped" in read) {
     trace("inbox", { skipped: read.skipped, line: raw });
@@ -16118,24 +16118,31 @@ var readInboxLine = (raw, lineNumber, handlers) => {
     return;
   }
   trace("inbox", read.line);
-  routeInbox(read.line, handlers);
+  const value = read.line;
+  if (typeof value !== "string" && "stop" in value) void stop(0);
+  else if (handlers === void 0) held.push(value);
+  else deliver(value, handlers);
 };
-var drainInbox = (inbox, handlers, cursor) => {
+var drainInbox = (inbox, cursor) => {
   if (!existsSync(inbox)) return;
   const text = readFileSync3(inbox, "utf8");
   const end2 = text.lastIndexOf("\n");
   if (end2 < cursor.offset) return;
   for (const raw of text.slice(cursor.offset, end2).split("\n")) {
     cursor.lines += 1;
-    if (raw.trim()) readInboxLine(raw, cursor.lines, handlers);
+    if (raw.trim()) readInboxLine(raw, cursor.lines);
   }
   cursor.offset = end2 + 1;
 };
-var listen = (handlers) => {
-  const cursor = { offset: 0, lines: 0 };
-  const inbox = env.RELAY_INBOX;
-  if (inbox) setInterval(() => drainInbox(inbox, handlers, cursor), 300).unref();
+var listen = (next) => {
+  handlers = next;
+  for (const value of held.splice(0)) deliver(value, next);
 };
+var inboxPath = env.RELAY_INBOX;
+if (inboxPath) {
+  const cursor = { offset: 0, lines: 0 };
+  setInterval(() => drainInbox(inboxPath, cursor), 300).unref();
+}
 var dialogOf = (toolCallId, raw) => {
   if (!toolCallId?.startsWith("pi-ui-") || raw?.method !== "confirm" && raw?.method !== "select") return {};
   const said = typeof raw.message === "string" ? Array.from(raw.message) : [];

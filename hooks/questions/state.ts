@@ -1,7 +1,7 @@
 import type { Send } from '../run/core/jobs'
 import type { Asked, Shown } from './core/questions'
 
-export type Inbox = { name: string; path: string; files: string; lines: string[]; interrupt?: string }
+export type Inbox = { name: string; path: string; files: string; lines: string[]; interrupt?: string; writing?: Promise<void> }
 
 export type Pending = {
   id: number
