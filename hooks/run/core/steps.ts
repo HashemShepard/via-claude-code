@@ -85,10 +85,11 @@ function toolMove(event: Turn, block: number, { id, name, input, usage }: ToolUs
 function sendMove({ w: world, job, e: event, block }: Lane, send: Send): Move {
   const head = send.question === undefined ? undefined : world.handed.get(event.agentId ?? '')?.[0]
   if (send.question !== undefined && head?.id !== send.question) return { chunks: [] }
-  if (head !== undefined) head.sent = true
   job.count += 1
+  const id = callId(SEND_CALL, event.turnId, job.count)
+  if (head !== undefined) head.sent = id
   const input = { to: send.to, summary: send.summary, message: send.message }
-  return toolMove(event, block(-1 - job.count), { id: callId(SEND_CALL, event.turnId, job.count), name: 'SendMessage', input, usage: null })
+  return toolMove(event, block(-1 - job.count), { id, name: 'SendMessage', input, usage: null })
 }
 
 function spawnMove({ w: world, job, e: event, block }: Lane, spawn: Extract<Mark, { kind: 'spawn' }>): Move {

@@ -115,7 +115,7 @@ export function onChecks(on: On, world: World, step: string): void {
   on('tool.check', { tool: 'SendMessage' }, async ($, event, next) => {
     const verdict = await next(event)
     const own = event.agentId !== undefined && world.records.has(event.agentId) && event.tool_use_id?.startsWith(SEND_CALL) === true
-    if (own && verdict.decision === 'deny') await cancelHanded($, world, event.agentId)
+    if (own && verdict.decision === 'deny') await cancelHanded($, world, { agentId: event.agentId, toolUseId: event.tool_use_id })
     return own && modeAsks(verdict) ? { decision: 'allow', reason: "via's own call, handing its harness's question to you" } : verdict
   })
 }

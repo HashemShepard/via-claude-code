@@ -27,7 +27,7 @@ export type Job = {
   pulling?: Promise<void>
 }
 
-type Line = { id: string; send: Send; sent?: true }
+type Line = { id: string; send: Send; sent?: string }
 export type Steps<Handed extends Line = Line> = {
   tool: string
   spawns: Map<string, string>

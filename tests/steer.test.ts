@@ -705,7 +705,7 @@ test('an issued tag whose handed entry was under another inbox is refused, not s
     handed: [asked],
     content: {},
     send: { kind: 'send', to: 'main', summary: 'codex asks you a question', message: 'hand-off', question: '7-k1-q1' },
-    sent: true,
+    sent: 'toolu_via_send_t1_1',
   }
   const world = testWorld({
     inboxes: new Map([['a1', inbox]]),

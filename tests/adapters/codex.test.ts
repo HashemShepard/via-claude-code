@@ -1342,7 +1342,7 @@ test("a hand-off the person's rule denies cancels its question at once, and the 
   expect(result.answer).toContain('REDIRECTED')
 })
 
-test('a denied hand-off cancels only its own question: the one handed behind it is then sent to the main agent', async ($, on) => {
+test('a denied hand-off cancels only its own question, however often its deny comes: the one handed behind it is then sent to the main agent', async ($, on) => {
   const writes: Write[] = []
   const props = CODEX_FORM.requestedSchema.properties
   const later = {
@@ -1377,6 +1377,8 @@ test('a denied hand-off cancels only its own question: the one handed behind it 
   })
   const [two] = sent(second.chunks)
   expect(two?.message).toBe(handoff('no one can be asked in this session', 'q2').replace(long(1), long(2)))
+  if (one !== undefined) await deny(one)
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
   if (two !== undefined) await deny(two)
   expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1'), cancelOf('7-k1-q2')])
   open()

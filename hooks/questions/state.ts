@@ -27,5 +27,5 @@ export type Handed = {
   handed: Asked[]
   content: Record<string, unknown>
   send: Send
-  sent?: true
+  sent?: string
 }

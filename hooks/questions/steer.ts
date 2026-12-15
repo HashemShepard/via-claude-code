@@ -220,10 +220,11 @@ async function answerHanded($: Pick<EngineInterface, 'process'>, handback: Handb
 export async function cancelHanded(
   $: Pick<EngineInterface, 'process'>,
   world: Pick<World, 'inboxes' | 'handed' | 'jobs'>,
-  agentId: string,
+  call: { agentId: string; toolUseId: string },
 ) {
+  const { agentId, toolUseId } = call
   const head = world.handed.get(agentId)?.[0]
-  if (head === undefined) return
+  if (head === undefined || head.sent !== toolUseId) return
   dropHanded(world, world.jobs.get(agentId), agentId, head.id)
   await answered($, { inboxes: world.inboxes, agentId, inbox: head.inbox, line: { question: head.id, answer: CANCEL } })
 }
