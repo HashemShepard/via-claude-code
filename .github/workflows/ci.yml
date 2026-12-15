@@ -19,6 +19,7 @@ permissions:
   contents: read
 
 jobs:
+  # The plugin checks and the code checks run as separate jobs, side by side: each takes about a minute.
   plugin:
     strategy:
       fail-fast: false
@@ -35,6 +36,28 @@ jobs:
         run: npm install -g @anthropic-ai/claude-code@latest && claude --version
       - name: Validate
         run: claude plugin validate --strict . < /dev/null
+      - name: Test
+        run: claude plugin test . < /dev/null
+      - name: The checks left nothing behind
+        run: |
+          residue=$(git status --porcelain --ignored --untracked-files=all)
+          if [ -n "$residue" ]; then
+            echo "::error::checking the plugin left files in the working tree"
+            echo "$residue"
+            exit 1
+          fi
+
+  code:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.18', '26']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
       # relay/relay.mjs is the committed bundle the plugin runs, so a change to its source or to the
       # bundled SDK must come with a rebuilt bundle.
       # Biome formats and lints, and keeps each context's core (hooks/*/core) from importing client code or Claude Code's types.
@@ -53,13 +76,11 @@ jobs:
           npx -y pnpm@12.29.0 test:relay
           npx -y pnpm@12.29.0 test:mcp
           rm -rf node_modules
-      - name: Test
-        run: claude plugin test . < /dev/null
       - name: The checks left nothing behind
         run: |
           residue=$(git status --porcelain --ignored --untracked-files=all)
           if [ -n "$residue" ]; then
-            echo "::error::checking the plugin left files in the working tree"
+            echo "::error::checking the code left files in the working tree"
             echo "$residue"
             exit 1
           fi
