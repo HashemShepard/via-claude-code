@@ -21,7 +21,6 @@ overrides:
   '@smithy/node-http-handler': '-'
   'brace-expansion': '-'
   'chalk': '-'
-  'cross-spawn': '-'
   'diff': '-'
   'grok-mermaid': '-'
   'highlight.js': '-'

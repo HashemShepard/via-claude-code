@@ -21,6 +21,7 @@
     "@agentclientprotocol/sdk": "2.15.0",
     "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
+    "cross-spawn": "^8.0.0",
     "esbuild": "0.28.2",
     "oxc-parser": "0.163.0",
     "typescript": "7.1.1-rc",

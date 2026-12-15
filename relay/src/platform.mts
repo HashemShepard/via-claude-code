@@ -1,5 +1,9 @@
 import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import type { Readable, Writable } from 'node:stream'
+import { spawn as crossSpawn } from 'cross-spawn'
+// biome-ignore lint/style/noRestrictedImports: shared PATH lookup with hooks
+import { pathCandidates } from '../../hooks/harness/core/path.ts'
 
 export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
@@ -42,4 +46,24 @@ const posix: Platform = {
   },
 }
 
-export const platform: Platform = posix
+const isFile = (file: string): boolean => {
+  try {
+    return statSync(file).isFile()
+  } catch {
+    return false
+  }
+}
+
+const resolveCommand = (bin: string): string => {
+  const path = process.env.PATH ?? process.env.Path ?? ''
+  const pathext = process.env.PATHEXT ?? process.env.PathExt ?? '.COM;.EXE;.BAT;.CMD'
+  return pathCandidates(bin, path, pathext).find(isFile) ?? bin
+}
+
+const win32: Platform = {
+  ...posix,
+  spawnHarness: (bin, args) =>
+    crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+}
+
+export const platform: Platform = process.platform === 'win32' ? win32 : posix
