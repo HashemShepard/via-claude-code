@@ -1,5 +1,6 @@
 import type { TurnStepResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import { answerCall } from '../hooks/run/core/answer-call'
 import type { Job, Steps } from '../hooks/run/core/jobs'
 import * as steps from '../hooks/run/core/steps'
 
@@ -53,7 +54,7 @@ test('a tool call waits on a silent harness through the bounded wait, and a fail
     waits += 1
     return waits < 3 ? Promise.resolve() : Promise.reject(new Error('engine wait failed'))
   }
-  const answer = await steps.answerCall(world, {
+  const answer = await answerCall(world, {
     toolUseId: 'toolu_one',
     signal: new AbortController().signal,
     wait,
@@ -78,7 +79,7 @@ test('a tool call whose clock cannot be read ends its step as a failed wait does
     calls: new Map([['toolu_one', { agentId: 'fixture', id: 'one' }]]),
     handed: new Map(),
   }
-  const answer = await steps.answerCall(world, {
+  const answer = await answerCall(world, {
     toolUseId: 'toolu_one',
     signal: new AbortController().signal,
     wait: () => Promise.resolve(),
@@ -148,7 +149,7 @@ test('a run stopped while a tool call reads the clock answers that it ended, not
       reject = no
     })
   }
-  const answering = steps.answerCall(world, {
+  const answering = answerCall(world, {
     toolUseId: 'toolu_one',
     signal: new AbortController().signal,
     wait: () => Promise.resolve(),
@@ -185,7 +186,7 @@ test("a read that fails while a tool call reads the clock names the cause in the
       tick = resolve
     })
   }
-  const answering = steps.answerCall(world, {
+  const answering = answerCall(world, {
     toolUseId: 'toolu_one',
     signal: new AbortController().signal,
     wait: () => Promise.resolve(),
@@ -230,7 +231,7 @@ test('a run stopped while a tool call waits on it, whose read then fails, answer
     })(),
   )
   const world = fixture(job, new Map([['toolu_one', { agentId: 'fixture', id: 'one' }]]))
-  const answering = steps.answerCall(world, {
+  const answering = answerCall(world, {
     toolUseId: 'toolu_one',
     signal: new AbortController().signal,
     wait: () => new Promise<void>(() => {}),

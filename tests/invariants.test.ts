@@ -1,6 +1,6 @@
 import type { TurnStepChunk, TurnStepResult } from 'claude-code'
 import { describe, expect, type MockClock, mock, type TestBody, test } from 'claude-code/testing'
-import { CALL_HOLD_MS } from '../hooks/run/core/steps'
+import { CALL_HOLD_MS } from '../hooks/run/core/answer-call'
 import { child } from './child'
 import { agentInfo, agentStore, NODE, pinned, pluginData, run, STEP } from './helpers'
 import {
