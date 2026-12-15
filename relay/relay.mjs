@@ -1,9 +1,65 @@
 // Built from relay/src/relay.mts by pnpm build:relay; do not edit.
+var __create = Object.create;
 var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
 };
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// node_modules/.pnpm/shebang-regex@3.0.0/node_modules/shebang-regex/index.js
+var require_shebang_regex = __commonJS({
+  "node_modules/.pnpm/shebang-regex@3.0.0/node_modules/shebang-regex/index.js"(exports, module) {
+    "use strict";
+    module.exports = /^#!(.*)/;
+  }
+});
+
+// node_modules/.pnpm/shebang-command@2.0.0/node_modules/shebang-command/index.js
+var require_shebang_command = __commonJS({
+  "node_modules/.pnpm/shebang-command@2.0.0/node_modules/shebang-command/index.js"(exports, module) {
+    "use strict";
+    var shebangRegex = require_shebang_regex();
+    module.exports = (string3 = "") => {
+      const match = string3.match(shebangRegex);
+      if (!match) {
+        return null;
+      }
+      const [path3, argument] = match[0].replace(/#! ?/, "").split(" ");
+      const binary = path3.split("/").pop();
+      if (binary === "env") {
+        return argument;
+      }
+      return argument ? `${binary} ${argument}` : binary;
+    };
+  }
+});
 
 // relay/src/relay.mts
 import { appendFileSync, mkdirSync as mkdirSync2 } from "node:fs";
@@ -794,13 +850,13 @@ var ConnectionBuilder = class {
   /**
    * Adds a typed request handler for one method.
    */
-  onReceiveRequest(method, parse2, handler) {
+  onReceiveRequest(method, parse3, handler) {
     return this.withHandler({
       handleMessage: async (message, cx) => {
         if (message.kind !== "request" || message.method !== method) {
           return Handled.no(message);
         }
-        const request = parse2(message.params);
+        const request = parse3(message.params);
         return await handler(request, message.responder, cx) ?? Handled.yes();
       },
       describe: () => `${this.connectionName ?? "request"}:${method}`
@@ -809,13 +865,13 @@ var ConnectionBuilder = class {
   /**
    * Adds a typed notification handler for one method.
    */
-  onReceiveNotification(method, parse2, handler) {
+  onReceiveNotification(method, parse3, handler) {
     return this.withHandler({
       handleMessage: async (message, cx) => {
         if (message.kind !== "notification" || message.method !== method) {
           return Handled.no(message);
         }
-        const notification = parse2(message.params);
+        const notification = parse3(message.params);
         return await handler(notification, cx) ?? Handled.yes();
       },
       describe: () => `${this.connectionName ?? "notification"}:${method}`
@@ -1524,10 +1580,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path) {
-  if (!path)
+function getElementAtPath(obj, path3) {
+  if (!path3)
     return obj;
-  return path.reduce((acc, key) => acc?.[key], obj);
+  return path3.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1867,11 +1923,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path, issues) {
+function prefixIssues(path3, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path);
+    iss.path.unshift(path3);
     return iss;
   });
 }
@@ -2332,16 +2388,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path = []) => {
+  const processError = (error3, path3 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path3, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path3, ...issue2.path]);
       } else {
-        const fullpath = [...path, ...issue2.path];
+        const fullpath = [...path3, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -2483,17 +2539,17 @@ var validateAsync = async (schema, value, _ctx) => {
   return result2.issues.length === 0;
 };
 var _encode = (_Err) => {
-  const parse2 = _parse(_Err);
+  const parse3 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
     const ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-    return parse2(schema, value, ctx, finalizeParams(fn, _params));
+    return parse3(schema, value, ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
 var _decode = (_Err) => {
-  const parse2 = _parse(_Err);
+  const parse3 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
-    return parse2(schema, value, _ctx, finalizeParams(fn, _params));
+    return parse3(schema, value, _ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
@@ -3174,21 +3230,21 @@ var asciiTabOrNewline = /[\t\n\r]/g;
 function stripTabAndNewline(value) {
   return value.replace(asciiTabOrNewline, "");
 }
-function urlHostnameOk(url2, hostname) {
+function urlHostnameOk(url3, hostname) {
   hostname.lastIndex = 0;
-  return hostname.test(url2.hostname);
+  return hostname.test(url3.hostname);
 }
-function urlProtocolOk(url2, protocol) {
+function urlProtocolOk(url3, protocol) {
   protocol.lastIndex = 0;
-  return protocol.test(url2.protocol.endsWith(":") ? url2.protocol.slice(0, -1) : url2.protocol);
+  return protocol.test(url3.protocol.endsWith(":") ? url3.protocol.slice(0, -1) : url3.protocol);
 }
 var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
   $ZodStringFormat.init(inst, def);
   inst._zod.check = (payload) => {
     try {
       const trimmed = payload.value.trim();
-      const url2 = validateURL(trimmed, def);
-      if (url2 === URL_BAD_FORMAT) {
+      const url3 = validateURL(trimmed, def);
+      if (url3 === URL_BAD_FORMAT) {
         payload.issues.push({
           code: "invalid_format",
           format: "url",
@@ -3199,7 +3255,7 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
         });
         return;
       }
-      if (url2 === URL_UNPARSEABLE) {
+      if (url3 === URL_UNPARSEABLE) {
         payload.issues.push({
           code: "invalid_format",
           format: "url",
@@ -3209,11 +3265,11 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
         });
         return;
       }
-      if (url2 === true) {
+      if (url3 === true) {
         payload.value = stripTabAndNewline(trimmed);
         return;
       }
-      if (def.hostname && !urlHostnameOk(url2, def.hostname)) {
+      if (def.hostname && !urlHostnameOk(url3, def.hostname)) {
         payload.issues.push({
           code: "invalid_format",
           format: "url",
@@ -3224,7 +3280,7 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
           continue: !def.abort
         });
       }
-      if (def.protocol && !urlProtocolOk(url2, def.protocol)) {
+      if (def.protocol && !urlProtocolOk(url3, def.protocol)) {
         payload.issues.push({
           code: "invalid_format",
           format: "url",
@@ -3235,7 +3291,7 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
           continue: !def.abort
         });
       }
-      payload.value = def.normalize ? url2.href : stripTabAndNewline(trimmed);
+      payload.value = def.normalize ? url3.href : stripTabAndNewline(trimmed);
       return;
     } catch (_) {
       payload.issues.push({
@@ -3530,7 +3586,7 @@ function capSize(inst, size) {
   if (!caps.length)
     return;
   const cap = Math.min(...caps.map((c) => c[0]));
-  const parse2 = inst._zod.parse;
+  const parse3 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
     const n = size(payload.value);
     if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -3544,7 +3600,7 @@ function capSize(inst, size) {
         }
       }
     }
-    return parse2(payload, ctx);
+    return parse3(payload, ctx);
   };
 }
 var arraySize = (input) => Array.isArray(input) ? input.length : -1;
@@ -10772,9 +10828,298 @@ function ndJsonStream2(output, input, options) {
 import { spawnSync as spawnSync2 } from "node:child_process";
 
 // relay/src/platform.mts
-import { spawn, spawnSync } from "node:child_process";
+import { spawn as spawn2, spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/index.js
+import cp from "child_process";
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/parse.js
+import path2 from "path";
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/util/command.js
+import fs from "fs";
+import path from "path";
+import url2 from "url";
+
+// node_modules/.pnpm/path-key@4.0.0/node_modules/path-key/index.js
+function pathKey(options = {}) {
+  const {
+    env: env2 = process.env,
+    platform: platform2 = process.platform
+  } = options;
+  if (platform2 !== "win32") {
+    return "PATH";
+  }
+  return Object.keys(env2).reverse().find((key) => key.toUpperCase() === "PATH") || "Path";
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/util/command.js
+var isWin = process.platform === "win32";
+var pathSeparatorRegExp = isWin ? /[\\/]/ : /\//;
+var defaultPathExt = ".EXE;.CMD;.BAT;.COM";
+function isUrl(value) {
+  return value != null && typeof value === "object" && typeof value.href === "string" && typeof value.protocol === "string";
+}
+function getCwd(options) {
+  if (isUrl(options.cwd)) {
+    return options.cwd.protocol === "file:" ? url2.fileURLToPath(options.cwd.href) : null;
+  }
+  return options.cwd ?? process.cwd();
+}
+function getSearchDirs(command, cwd2, env2) {
+  if (pathSeparatorRegExp.test(command)) {
+    return [""];
+  }
+  const pathEnv = env2[pathKey({ env: env2 })] || process.env[pathKey()] || "";
+  const pathEntries = pathEnv.split(path.delimiter);
+  return isWin ? [cwd2, ...pathEntries] : pathEntries;
+}
+function getPathExt(env2) {
+  const key = Object.keys(env2).find((name) => name.toUpperCase() === "PATHEXT");
+  return (key && env2[key] || process.env.PATHEXT || defaultPathExt).split(path.delimiter);
+}
+function getExtensions(command, pathExt, withoutPathExt) {
+  if (!isWin || withoutPathExt) {
+    return [""];
+  }
+  return path.basename(command).includes(".") && pathExt[0] !== "" ? ["", ...pathExt] : pathExt;
+}
+function isExecutable(file, pathExt, withoutPathExt) {
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (!stat || !stat.isFile()) {
+    return false;
+  }
+  if (!isWin) {
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return withoutPathExt || pathExt.some((ext) => ext === "" || file.toLowerCase().endsWith(ext.toLowerCase()));
+}
+function resolveCommandAttempt(parsed, withoutPathExt) {
+  const cwd2 = getCwd(parsed.options);
+  if (cwd2 == null) {
+    return void 0;
+  }
+  const env2 = parsed.options.env || process.env;
+  const pathExt = getPathExt(env2);
+  const extensions = getExtensions(parsed.command, pathExt, withoutPathExt);
+  for (const dir of getSearchDirs(parsed.command, cwd2, env2)) {
+    const base = path.resolve(cwd2, dir.replace(/^"(.*)"$/, "$1"), parsed.command);
+    const file = extensions.map((ext) => base + ext).find((candidate) => isExecutable(candidate, pathExt, withoutPathExt));
+    if (file) {
+      return file;
+    }
+  }
+  return void 0;
+}
+function resolveCommand(parsed) {
+  return resolveCommandAttempt(parsed) || resolveCommandAttempt(parsed, true);
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/util/escape.js
+var metaCharsRegExp = /([()\][!^"`<>&|;, *?])/g;
+function escapePercent(arg) {
+  return arg.replace(/%/g, "%%cd:~,%");
+}
+function quoteArgument(arg, escapedQuote) {
+  let quoted = '"';
+  let backslashes = 0;
+  for (const char of arg) {
+    if (char === "\\") {
+      backslashes += 1;
+      continue;
+    }
+    if (char === '"') {
+      quoted += "\\".repeat(backslashes * 2) + escapedQuote;
+    } else {
+      quoted += "\\".repeat(backslashes) + char;
+    }
+    backslashes = 0;
+  }
+  return `${quoted}${"\\".repeat(backslashes * 2)}"`;
+}
+function escapeCommand(arg) {
+  return `"${arg}"`;
+}
+function escapeArgument(arg) {
+  arg = `${arg}`;
+  arg = quoteArgument(arg, '\\"');
+  arg = arg.replace(metaCharsRegExp, "^$1");
+  arg = escapePercent(arg);
+  return arg;
+}
+function escapeBatchArgument(arg) {
+  arg = `${arg}`;
+  arg = quoteArgument(arg, '""');
+  arg = escapePercent(arg);
+  return arg;
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/util/validate.js
+var lineBreakRegExp = /[\r\n]/;
+var doubleQuoteRegExp = /"/;
+var caretOrPercentRegExp = /[\^%]/;
+var trailingDotOrWhitespaceRegExp = /[.\s]$/;
+function createInvalidValueError(message) {
+  return Object.assign(new TypeError(message), { code: "ERR_INVALID_ARG_VALUE" });
+}
+function assertValidCommand(command) {
+  if (lineBreakRegExp.test(command)) {
+    throw createInvalidValueError("The command cannot contain line breaks on Windows");
+  }
+  if (doubleQuoteRegExp.test(command)) {
+    throw createInvalidValueError("The command cannot contain double quotes on Windows, pass its path without quotes");
+  }
+  if (caretOrPercentRegExp.test(command)) {
+    throw createInvalidValueError("The command and the file it resolves to cannot contain ^ or % on Windows");
+  }
+  if (trailingDotOrWhitespaceRegExp.test(command)) {
+    throw createInvalidValueError("The command cannot end with a dot or whitespace on Windows");
+  }
+}
+function assertValidArgument(arg) {
+  if (lineBreakRegExp.test(`${arg}`)) {
+    throw createInvalidValueError("Arguments cannot contain line breaks when executed through cmd.exe");
+  }
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/util/shebang.js
+var import_shebang_command = __toESM(require_shebang_command(), 1);
+import fs2 from "fs";
+function readShebang(command) {
+  const size = 150;
+  const buffer = Buffer.alloc(size);
+  let fd;
+  let bytesRead = 0;
+  try {
+    fd = fs2.openSync(command, "r");
+    bytesRead = fs2.readSync(fd, buffer, 0, size, 0);
+  } catch (e) {
+  } finally {
+    if (fd !== void 0) {
+      try {
+        fs2.closeSync(fd);
+      } catch (e) {
+      }
+    }
+  }
+  return (0, import_shebang_command.default)(buffer.subarray(0, bytesRead).toString());
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/parse.js
+var isWin2 = process.platform === "win32";
+var isExecutableRegExp = /\.(?:com|exe)$/i;
+var isBatchFileRegExp = /\.(?:bat|cmd)$/i;
+function resolveFiles(parsed) {
+  parsed.commandFile = resolveCommand(parsed);
+  parsed.executableFile = parsed.commandFile;
+  const shebang = parsed.commandFile && readShebang(parsed.commandFile);
+  if (shebang) {
+    parsed.args.unshift(parsed.commandFile);
+    parsed.command = shebang;
+    parsed.executableFile = resolveCommand(parsed);
+  }
+}
+function isBatchFile(file) {
+  return Boolean(file) && isBatchFileRegExp.test(file);
+}
+function parseNonShell(parsed) {
+  if (!isWin2) {
+    return parsed;
+  }
+  assertValidCommand(parsed.command);
+  resolveFiles(parsed);
+  if (!parsed.commandFile) {
+    return parsed;
+  }
+  [parsed.command, parsed.commandFile, parsed.executableFile].filter(Boolean).forEach((file) => assertValidCommand(file));
+  const needsShell = !isExecutableRegExp.test(parsed.executableFile);
+  if (parsed.options.forceShell || needsShell) {
+    parsed.command = path2.normalize(parsed.command);
+    parsed.args.forEach((arg) => assertValidArgument(arg));
+    if (isBatchFile(parsed.executableFile)) {
+      parsed.command = escapeCommand(parsed.executableFile);
+      parsed.args = parsed.args.map((arg) => escapeBatchArgument(arg));
+    } else {
+      parsed.command = escapeCommand(parsed.command);
+      parsed.args = parsed.args.map((arg) => escapeArgument(arg));
+    }
+    const shellCommand = [parsed.command].concat(parsed.args).join(" ");
+    parsed.args = ["/d", "/q", "/e:on", "/v:off", "/s", "/c", `"${shellCommand}"`];
+    parsed.command = process.env.comspec || "cmd.exe";
+    parsed.options.windowsVerbatimArguments = true;
+  }
+  return parsed;
+}
+function parse2(command, args2, options) {
+  if (args2 && !Array.isArray(args2)) {
+    options = args2;
+    args2 = null;
+  }
+  args2 = args2 ? args2.slice(0) : [];
+  options = Object.assign({}, options);
+  const parsed = {
+    command,
+    args: args2,
+    options,
+    commandFile: void 0,
+    executableFile: void 0,
+    original: {
+      command,
+      args: args2
+    }
+  };
+  return options.shell ? parsed : parseNonShell(parsed);
+}
+
+// node_modules/.pnpm/cross-spawn@8.0.0/node_modules/cross-spawn/src/index.js
+function spawn(command, args2, options) {
+  const parsed = parse2(command, args2, options);
+  return cp.spawn(parsed.command, parsed.args, parsed.options);
+}
+
+// hooks/harness/core/path.ts
+var DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
+var FALLBACK_EXTENSIONS = [".com", ".exe", ".bat", ".cmd"];
+var WINDOWS_FOLDER = /^(?:[a-zA-Z]:[\\/]|\\\\)/;
+var HAS_PATH_PREFIX = /^[a-zA-Z]:|[\\/]/;
+var KNOWN_EXTENSION = /\.(com|exe|bat|cmd)$/i;
+var windowsExtensions = (pathext) => {
+  const parsed = (pathext || DEFAULT_PATHEXT).split(";").map((item) => item.trim().toLowerCase()).filter((item) => item.startsWith("."));
+  return [...new Set(parsed.length > 0 ? parsed : FALLBACK_EXTENSIONS)];
+};
+var extensionOf = (file) => {
+  const slash = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
+  const base = file.slice(slash + 1);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(dot).toLowerCase() : "";
+};
+var windowsNames = (bin2, extensions) => {
+  const ext = extensionOf(bin2);
+  const named = ext !== "" && (extensions.includes(ext) || KNOWN_EXTENSION.test(bin2)) ? [bin2] : [];
+  return [...named, ...extensions.filter((item) => item !== ext).map((item) => `${bin2}${item}`)];
+};
+var joinDir = (dir, name) => dir.endsWith("/") || dir.endsWith("\\") ? `${dir}${name}` : `${dir}${dir.includes("\\") ? "\\" : "/"}${name}`;
+function pathCandidates(bin2, path3, pathext) {
+  const isWindows = path3.includes(";") || pathext !== void 0 && WINDOWS_FOLDER.test(path3.trim().replace(/^"/, "")) || /^[a-zA-Z]:|\\/.test(bin2);
+  if (!isWindows) {
+    return path3.split(":").filter(Boolean).flatMap((dir) => [bin2, `${bin2}.exe`].map((name) => `${dir}/${name}`));
+  }
+  if (!bin2) return [];
+  const names = windowsNames(bin2, windowsExtensions(pathext));
+  if (HAS_PATH_PREFIX.test(bin2)) return names;
+  const dirs = path3.split(";").map((dir) => dir.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean);
+  return dirs.flatMap((dir) => names.map((name) => joinDir(dir, name)));
+}
+
+// relay/src/platform.mts
 var posix = {
-  spawnHarness: (bin2, args2) => spawn(bin2, args2, { stdio: ["pipe", "pipe", "inherit"], detached: true }),
+  spawnHarness: (bin2, args2) => spawn2(bin2, args2, { stdio: ["pipe", "pipe", "inherit"], detached: true }),
   listsPidAndParent: { command: "ps", args: ["-A", "-o", "pid=,ppid="] },
   killTree: (pid) => {
     try {
@@ -10804,7 +11149,25 @@ var posix = {
     return still.sort((a, b) => a - b);
   }
 };
-var platform = posix;
+var isFile = (file) => {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+};
+var resolveCommand2 = (bin2) => {
+  const path3 = process.env.PATH ?? process.env.Path ?? "";
+  const pathext = process.env.PATHEXT ?? process.env.PathExt ?? ".COM;.EXE;.BAT;.CMD";
+  const found = pathCandidates(bin2, path3, pathext).find(isFile);
+  if (found === void 0) throw new Error(`${bin2} is not on PATH (PATHEXT ${pathext})`);
+  return found;
+};
+var win32 = {
+  ...posix,
+  spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true })
+};
+var platform = process.platform === "win32" ? win32 : posix;
 
 // relay/src/processes.mts
 var parsePairs = (listing) => {
@@ -11030,12 +11393,12 @@ var toolCallContent = (content) => {
     case "session":
       return [content];
     case "diff": {
-      const { path, oldText, newText, _meta } = content;
+      const { path: path3, oldText, newText, _meta } = content;
       const meta2 = { ..._meta, [DIFF_META_KEY]: { oldText: oldText ?? null, newText } };
       return [
         {
           type: "diff",
-          changes: [oldText == null ? { operation: "add", path, fileType: "text" } : { operation: "modify", path, fileType: "text" }],
+          changes: [oldText == null ? { operation: "add", path: path3, fileType: "text" } : { operation: "modify", path: path3, fileType: "text" }],
           _meta: meta2
         }
       ];
@@ -15830,9 +16193,9 @@ var IMAGE_TYPES = {
   gif: "image/gif",
   webp: "image/webp"
 };
-var realOrNone = (path) => {
+var realOrNone = (path3) => {
   try {
-    return realpathSync(path);
+    return realpathSync(path3);
   } catch {
     return void 0;
   }
@@ -15847,10 +16210,10 @@ var MAGIC = {
 var attached = (text) => {
   const paths = new Set([...text.matchAll(/(?:^|[\s'"`(<])(\/[^\s'"`<>()]+\.(?:png|jpe?g|gif|webp))\b/gi)].map((m) => m[1]));
   const blocks = [];
-  for (const path of paths) {
+  for (const path3 of paths) {
     if (blocks.length >= 4) break;
-    const mimeType = IMAGE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""];
-    const real = realOrNone(path);
+    const mimeType = IMAGE_TYPES[path3.split(".").pop()?.toLowerCase() ?? ""];
+    const real = realOrNone(path3);
     if (!mimeType || !real || !IMAGE_ROOTS.some((root) => real.startsWith(`${root}/`))) continue;
     const bytes = readThroughOneOpenNoLinkNoPipe(real, 5 * 1024 * 1024);
     if (bytes && MAGIC[mimeType]?.(bytes)) blocks.push({ type: "image", mimeType, data: bytes.toString("base64") });
@@ -15858,10 +16221,10 @@ var attached = (text) => {
   return blocks;
 };
 var OPEN_NO_LINK_NO_PIPE = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
-function readThroughOneOpenNoLinkNoPipe(path, maxBytes) {
+function readThroughOneOpenNoLinkNoPipe(path3, maxBytes) {
   let fd;
   try {
-    fd = openSync(path, OPEN_NO_LINK_NO_PIPE);
+    fd = openSync(path3, OPEN_NO_LINK_NO_PIPE);
     const stat = fstatSync(fd);
     return stat.isFile() && stat.size <= maxBytes ? readFileSync2(fd) : void 0;
   } catch {
@@ -15917,11 +16280,11 @@ var EXTENSIONS = {
   "application/pdf": "pdf"
 };
 var writeSaved = (saver2, files2, wrote) => {
-  const path = join(files2, `${saver2.run}-${++saver2.count}.${EXTENSIONS[wrote.mimeType ?? ""] ?? "bin"}`);
+  const path3 = join(files2, `${saver2.run}-${++saver2.count}.${EXTENSIONS[wrote.mimeType ?? ""] ?? "bin"}`);
   try {
     mkdirSync(files2, { recursive: true, mode: 448 });
-    writeFileSync(path, wrote.data, { mode: 384 });
-    return { saved: path, size: wrote.data.length };
+    writeFileSync(path3, wrote.data, { mode: 384 });
+    return { saved: path3, size: wrote.data.length };
   } catch (error2) {
     return { notSaved: saver2.reason(error2), size: wrote.data.length };
   }
@@ -16053,7 +16416,13 @@ var stdin = forget ? void 0 : stdinLines();
 var requested = stdin === void 0 ? "" : requestLine(await stdin.request ?? "");
 var prompt = requested ?? fail("stdin must start with the request, one JSON string on its own line");
 trace("prompt", prompt);
-var agent = platform.spawnHarness(bin, args);
+var agent = (() => {
+  try {
+    return platform.spawnHarness(bin, args);
+  } catch (error2) {
+    return fail(`could not start ${bin}: ${reason(error2)}`);
+  }
+})();
 agentPid = agent.pid;
 agent.on("error", (error2) => fail(`could not start ${bin}: ${error2.message}`));
 var cancel = async () => {
@@ -16107,14 +16476,14 @@ var closeQuestion = (id) => {
 };
 var question = (request) => {
   if (request.mode === "url") {
-    const { message, url: url2, elicitationId } = request;
-    return { mode: "url", message, url: url2, elicitationId };
+    const { message, url: url3, elicitationId } = request;
+    return { mode: "url", message, url: url3, elicitationId };
   }
   return { mode: "form", message: request.message, requestedSchema: "requestedSchema" in request ? request.requestedSchema : void 0 };
 };
-var web = (url2) => {
+var web = (url3) => {
   try {
-    return ["https:", "http:"].includes(new URL(String(url2)).protocol);
+    return ["https:", "http:"].includes(new URL(String(url3)).protocol);
   } catch {
     return false;
   }

@@ -72,7 +72,13 @@ const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
-const agent = platform.spawnHarness(bin as string, args)
+const agent = (() => {
+  try {
+    return platform.spawnHarness(bin as string, args)
+  } catch (error) {
+    return fail(`could not start ${bin}: ${reason(error)}`)
+  }
+})()
 agentPid = agent.pid
 agent.on('error', (error) => fail(`could not start ${bin}: ${error.message}`))
 let cancel = async () => {}
