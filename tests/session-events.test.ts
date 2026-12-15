@@ -102,6 +102,16 @@ test('a tool call starts once and ends once, ending only after an update with an
   }
 })
 
+test('a session keeps what it learned of a tool call only until that call ends', () => {
+  for (const seed of seeds) {
+    const { updates } = session(seed)
+    const state = sessionState('the agent')
+    for (const update of updates) sessionStep(state, { update, cwd: '/w', report: {} })
+    const kept = [state.titles, state.paths, state.kinds, state.printed, state.reported, state.exits, state.streamed, state.terminalOutputs]
+    for (const held of kept) for (const id of held.keys()) expect([id, state.ended.has(id)]).toEqual([id, false])
+  }
+})
+
 test("an update of a kind a session doesn't read reads as nothing and leaves what the others read unchanged", () => {
   for (const seed of seeds) {
     const { updates } = session(seed)

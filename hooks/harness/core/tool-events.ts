@@ -130,6 +130,17 @@ const outputBy = (state: SessionState, id: string, update: Update<'tool_call_upd
 }
 
 const release = (state: SessionState, id: string) => {
+  for (const held of [
+    state.titles,
+    state.paths,
+    state.kinds,
+    state.printed,
+    state.reported,
+    state.exits,
+    state.streamed,
+    state.terminalOutputs,
+  ])
+    held.delete(id)
   for (const terminal of terminalsOf(state, id)) {
     const owners = state.terminals.get(terminal)
     owners?.delete(id)
@@ -149,7 +160,6 @@ const closed = (state: SessionState, id: string, update: Update<'tool_call_updat
     output: outputBy(state, id, update, cwd) || (update.status === 'cancelled' ? 'cancelled' : ''),
     failed: update.status !== 'completed',
   }
-  state.streamed.delete(id)
   release(state, id)
   return [called]
 }
