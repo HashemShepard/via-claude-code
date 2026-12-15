@@ -78,7 +78,7 @@ export function acpForget(
 ): { argv: readonly string[]; env: Record<string, string> } {
   return {
     argv: relayArgv(config.root, config.command ?? spec.command),
-    env: { ...({ RELAY_DELETE: config.session } satisfies RelayEnv), ...(spec.env ?? {}) },
+    env: { ...({ RELAY_DELETE: config.session, ...(spec.acp === 2 ? { RELAY_ACP: '2' } : {}) } satisfies RelayEnv), ...(spec.env ?? {}) },
   }
 }
 

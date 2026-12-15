@@ -189,7 +189,7 @@ test('forget of a Codex agent says Codex deletes the session for good', async ($
     "Forgot c1: codex session cs-1 deleted (Codex deletes it for good, archive included.), and via's record removed.",
   )
   expect(ran[0]?.argv.slice(0, 4)).toEqual(['node', `${ROOT}/relay/relay.mjs`, '--', 'node'])
-  expect(ran[0]?.env).toEqual({ RELAY_DELETE: 'cs-1', CODEX_PATH: 'codex' })
+  expect(ran[0]?.env).toEqual({ RELAY_DELETE: 'cs-1', RELAY_ACP: '2', CODEX_PATH: 'codex' })
 })
 
 test('forget does nothing when the person keeps the agent, or nobody answers', async ($, on) => {
