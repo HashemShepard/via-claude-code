@@ -103,7 +103,7 @@ function headerEnd(lines: readonly string[], adapter: PromptAdapter): number {
 }
 
 export function promptOf(text: string, adapter: PromptAdapter): PromptSpec {
-  const lines = text.trimStart().split('\n')
+  const lines = text.trimStart().split(/\r?\n/)
   const end = headerEnd(lines, adapter)
   if (end === 0) return { prompt: text }
 

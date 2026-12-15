@@ -211,6 +211,15 @@ test('prose that merely starts with a key word is not a header', async ($, on) =
   expect(spawns[0]?.input).toBe('models are hard\nthinking about it\ngo')
 })
 
+test('prompt lines ending in CRLF are read as lines, so a CRLF tools: read still makes the run read-only', () => {
+  expect(promptOf('tools: read\r\nmodel: gpt-6.1-sol\r\ngo\r\non', codex)).toEqual({
+    prompt: 'go\non',
+    tools: 'read',
+    model: 'gpt-6.1-sol',
+  })
+  expect(promptOf('tools: read\r\ngo', STUB).error).toContain('stub cannot enforce read-only tools')
+})
+
 test('a tools line is refused on an adapter that cannot enforce read-only', () => {
   const refused = promptOf('tools: read\ngo', STUB)
   expect(refused.error).toContain('stub cannot enforce read-only tools')
