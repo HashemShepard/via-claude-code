@@ -7,6 +7,9 @@ allowBuilds:
 # fails the type check when that happens.
 minimumReleaseAgeExclude:
   - '@agentclientprotocol/sdk@2.15.0'
+  - 'oxc-parser@0.163.0'
+  - '@oxc-parser/*@0.163.0'
+  - '@oxc-project/types@0.163.0'
 overrides:
   '@anthropic-ai/sdk': '-'
   '@aws-sdk/client-bedrock-runtime': '-'
