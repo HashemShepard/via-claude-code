@@ -1,5 +1,7 @@
 import type { Adapter } from '../harness/adapter'
+import type { RelayLineOf, Unchecked } from '../harness/core/wire-relay'
 import { relayReady } from '../harness/install'
+import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { type AgentRecord, forgetRecord, freshRecord } from './record'
 import { type Engine, failed, live, markedRunning, type Outcome, type Subject } from './subject'
@@ -14,7 +16,8 @@ type Forgetting = {
   busy: string
 }
 
-type RelayLine = { relay?: unknown; how?: unknown; message?: unknown }
+type Forgotten = RelayLineOf<'forgotten'>
+type RelayLine = Unchecked<Forgotten> & Unchecked<RelayLineOf<'error'>>
 type Ran = { exitCode: number; stdout: string; stderr: string }
 
 function questionOf(forgetting: Forgetting): string {
@@ -42,9 +45,10 @@ async function askForget($: Engine, forgetting: Forgetting): Promise<Outcome | u
 function relayLines(stdout: string): RelayLine[] {
   return stdout
     .split('\n')
-    .flatMap((line) => {
+    .flatMap((line): RelayLine[] => {
       try {
-        return [JSON.parse(line) as RelayLine]
+        const said: unknown = JSON.parse(line)
+        return isRecord(said) ? [said] : []
       } catch {
         return []
       }
@@ -56,8 +60,14 @@ function failureWhy(said: readonly RelayLine[], ran: Ran): unknown {
   return said.find((line) => line.relay === 'error')?.message ?? (ran.stderr.trim().split('\n').pop() || `exit ${ran.exitCode}`)
 }
 
-function howOf(done: RelayLine): string {
-  return done.how === 'archived' ? 'archived' : done.how === 'gone' ? 'already gone from' : 'deleted'
+const HOW: Readonly<Record<Forgotten['how'], string>> = { archived: 'archived', deleted: 'deleted', gone: 'already gone from' }
+
+const forgot = (line: RelayLine, session: string): line is Forgotten =>
+  line.relay === 'forgotten' && line.sessionId === session && typeof line.how === 'string' && Object.hasOwn(HOW, line.how)
+
+function notForgottenWhy(said: readonly RelayLine[], ran: Ran): string {
+  const other = ran.exitCode === 0 ? said.find((line) => line.relay === 'forgotten') : undefined
+  return other === undefined ? String(failureWhy(said, ran)) : `the relay said ${JSON.stringify(other)}`
 }
 
 async function deleteSession($: Engine, forgetting: Forgetting): Promise<Outcome | string> {
@@ -74,13 +84,13 @@ async function deleteSession($: Engine, forgetting: Forgetting): Promise<Outcome
     .run([...request.argv], { env: request.env, stdin: '', ...(home ? { cwd: home } : {}), timeoutMs: 60_000 })
     .catch((error: unknown) => ({ exitCode: -1, stdout: '', stderr: String(error) }))
   const said = relayLines(ran.stdout)
-  const done = said.find((line) => line.relay === 'forgotten')
+  const done = said.find((line): line is Forgotten => forgot(line, session))
   if (ran.exitCode !== 0 || done === undefined) {
     return failed(
-      `Not forgotten: ${forgetting.adapter.name} did not delete session ${session}: ${String(failureWhy(said, ran))}. via kept its record.`,
+      `Not forgotten: ${forgetting.adapter.name} did not delete session ${session}: ${notForgottenWhy(said, ran)}. via kept its record.`,
     )
   }
-  return howOf(done)
+  return HOW[done.how]
 }
 
 function harnessOf(forgetting: Forgetting, how: string): string {

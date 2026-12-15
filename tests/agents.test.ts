@@ -192,6 +192,63 @@ test('forget of a Codex agent says Codex deletes the session for good', async ($
   expect(ran[0]?.env).toEqual({ RELAY_DELETE: 'cs-1', RELAY_ACP: '2', CODEX_PATH: 'codex' })
 })
 
+test('forget skips a relay line that is not a JSON object', async ($, on) => {
+  mock.env(on, ENV)
+  const store = stored(on, { c1: { harness: 'codex', session: 'cs-1', cwd: '/w' } })
+  dialog(on, 'Forget it')
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }))
+  pinned(on)
+  pluginData(on)
+  processes(on, () => ({
+    exitCode: 0,
+    stdout: `null\n${JSON.stringify({ relay: 'forgotten', sessionId: 'cs-1', how: 'deleted' })}\n`,
+  }))
+  const forgot = await call($, { action: 'forget', agent: 'c1' })
+  expect(forgot).toEqual({
+    text: "Forgot c1: codex session cs-1 deleted (Codex deletes it for good, archive included.), and via's record removed.",
+    isError: false,
+  })
+  expect(store.held.get('agent:c1')).toEqual({ forgotten: true })
+})
+
+test("forget keeps via's record when the relay names an outcome via doesn't know", async ($, on) => {
+  mock.env(on, ENV)
+  const store = stored(on, { c1: { harness: 'codex', session: 'cs-1', cwd: '/w' } })
+  dialog(on, 'Forget it')
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }))
+  pinned(on)
+  pluginData(on)
+  processes(on, () => ({
+    exitCode: 0,
+    stdout: `${JSON.stringify({ relay: 'forgotten', sessionId: 'cs-1', how: 'shredded' })}\n`,
+  }))
+  const forgot = await call($, { action: 'forget', agent: 'c1' })
+  expect(forgot).toEqual({
+    text: 'Not forgotten: codex did not delete session cs-1: the relay said {"relay":"forgotten","sessionId":"cs-1","how":"shredded"}. via kept its record.',
+    isError: true,
+  })
+  expect(store.record('c1')).toBeDefined()
+})
+
+test("forget keeps via's record when the relay says it forgot another session", async ($, on) => {
+  mock.env(on, ENV)
+  const store = stored(on, { c1: { harness: 'codex', session: 'cs-1', cwd: '/w' } })
+  dialog(on, 'Forget it')
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }))
+  pinned(on)
+  pluginData(on)
+  processes(on, () => ({
+    exitCode: 0,
+    stdout: `${JSON.stringify({ relay: 'forgotten', sessionId: 'cs-2', how: 'deleted' })}\n`,
+  }))
+  const forgot = await call($, { action: 'forget', agent: 'c1' })
+  expect(forgot).toEqual({
+    text: 'Not forgotten: codex did not delete session cs-1: the relay said {"relay":"forgotten","sessionId":"cs-2","how":"deleted"}. via kept its record.',
+    isError: true,
+  })
+  expect(store.record('c1')).toBeDefined()
+})
+
 test('forget does nothing when the person keeps the agent, or nobody answers', async ($, on) => {
   mock.env(on, ENV)
   const store = stored(on, { o1: { harness: 'opencode', session: 'ses_1', cwd: '/w' } })
