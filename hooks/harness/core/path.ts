@@ -1,5 +1,6 @@
 const DEFAULT_PATHEXT = '.COM;.EXE;.BAT;.CMD'
 const FALLBACK_EXTENSIONS = ['.com', '.exe', '.bat', '.cmd']
+const WINDOWS_FOLDER = /^(?:[a-zA-Z]:[\\/]|\\\\)/
 const HAS_PATH_PREFIX = /^[a-zA-Z]:|[\\/]/
 const KNOWN_EXTENSION = /\.(com|exe|bat|cmd)$/i
 
@@ -28,7 +29,8 @@ const joinDir = (dir: string, name: string): string =>
   dir.endsWith('/') || dir.endsWith('\\') ? `${dir}${name}` : `${dir}${dir.includes('\\') ? '\\' : '/'}${name}`
 
 export function pathCandidates(bin: string, path: string, pathext?: string): string[] {
-  const isWindows = pathext !== undefined || path.includes(';') || /^[a-zA-Z]:|\\/.test(bin)
+  const isWindows =
+    path.includes(';') || (pathext !== undefined && WINDOWS_FOLDER.test(path.trim().replace(/^"/, ''))) || /^[a-zA-Z]:|\\/.test(bin)
   if (!isWindows) {
     return path
       .split(':')

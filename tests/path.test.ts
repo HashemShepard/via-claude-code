@@ -25,3 +25,9 @@ test('a POSIX PATH whose first folder is one letter still finds a harness in a l
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
   expect(names).toContain('codex')
 })
+
+test('a POSIX PATH is still split on colons when PATHEXT is set, as a Windows host can pass it through', async ($, on) => {
+  const names = registered(on, { PATH: '/usr/local/bin:/opt/bin', PATHEXT: '.COM;.EXE' }, ['/opt/bin/codex'])
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  expect(names).toContain('codex')
+})

@@ -11086,6 +11086,7 @@ function spawn(command, args2, options) {
 // hooks/harness/core/path.ts
 var DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 var FALLBACK_EXTENSIONS = [".com", ".exe", ".bat", ".cmd"];
+var WINDOWS_FOLDER = /^(?:[a-zA-Z]:[\\/]|\\\\)/;
 var HAS_PATH_PREFIX = /^[a-zA-Z]:|[\\/]/;
 var KNOWN_EXTENSION = /\.(com|exe|bat|cmd)$/i;
 var windowsExtensions = (pathext) => {
@@ -11105,7 +11106,7 @@ var windowsNames = (bin2, extensions) => {
 };
 var joinDir = (dir, name) => dir.endsWith("/") || dir.endsWith("\\") ? `${dir}${name}` : `${dir}${dir.includes("\\") ? "\\" : "/"}${name}`;
 function pathCandidates(bin2, path3, pathext) {
-  const isWindows = pathext !== void 0 || path3.includes(";") || /^[a-zA-Z]:|\\/.test(bin2);
+  const isWindows = path3.includes(";") || pathext !== void 0 && WINDOWS_FOLDER.test(path3.trim().replace(/^"/, "")) || /^[a-zA-Z]:|\\/.test(bin2);
   if (!isWindows) {
     return path3.split(":").filter(Boolean).flatMap((dir) => [bin2, `${bin2}.exe`].map((name) => `${dir}/${name}`));
   }
