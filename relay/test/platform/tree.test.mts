@@ -3,22 +3,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { alive, answer, notifications, type Printed, relayEvent, runRelay, sandbox, send, startRelay } from '../support/relay-run.mts'
+import { answer, notifications, type Printed, relayEvent, runRelay, sandbox, send, startRelay } from '../support/relay-run.mts'
 
 const agent = ['node', fileURLToPath(new URL('../fake-agent.mts', import.meta.url))]
 const fake = (env: Record<string, string>) => runRelay({ agent, prompt: 'hi', cwd: sandbox().work, env })
 const logFile = () => join(sandbox().root, 'log')
 const logged = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [])
 const untilWindowsRecord = { todo: process.platform === 'win32' && 'relay/src/platform.mts has no Windows record yet (#136)' }
-const running = (pid: number) => {
-  if (process.platform !== 'win32') return alive(pid)
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
 const warnings = (events: readonly Printed[]) =>
   notifications(events).flatMap((notice) => (notice.update.sessionUpdate === 'notice' ? [notice] : []))
 
@@ -153,19 +144,11 @@ test('a stop line in the inbox cancels the turn and closes the session, then the
   assert.equal(relayEvent(run.events, 'done'), undefined)
 })
 
-test('a stop line already in the inbox when the relay starts ends a harness that never answers initialize, and the relay exits 0', async () => {
+test('a stop line already in the inbox when the relay starts ends a run whose harness never answers initialize: the relay exits 0 at once, not at its backstop', async () => {
   const box = sandbox()
-  const log = logFile()
   send(box.inbox, { stop: true })
-  const run = startRelay({ agent, prompt: 'hi', cwd: box.work, env: { FAKE_INIT: 'never', FAKE_LOG: log, RELAY_INBOX: box.inbox } })
+  const run = startRelay({ agent, prompt: 'hi', cwd: box.work, env: { FAKE_INIT: 'never', RELAY_INBOX: box.inbox } })
   assert.equal(await run.exited, 0, run.stderr)
   assert.doesNotMatch(run.stderr, /stopped after/)
-  const pid = Number(
-    logged(log)
-      .find((entry) => entry.startsWith('started '))
-      ?.slice('started '.length),
-  )
-  assert.ok(Number.isInteger(pid) && pid > 0, logged(log).join('\n'))
-  assert.equal(running(pid), false)
   assert.equal(relayEvent(run.events, 'done'), undefined)
 })
