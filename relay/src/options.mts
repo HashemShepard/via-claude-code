@@ -14,6 +14,12 @@ export type Surface = {
   readonly set: (configId: string, value: unknown) => Promise<void>
 }
 
+export type Tuning = {
+  readonly modeId: string | undefined
+  readonly options: Record<string, unknown>
+  readonly extra: Record<string, unknown>
+}
+
 const TUNING = ['model_config', 'speed']
 
 export const isReserved = (id: string, category: unknown): boolean => !TUNING.includes(String(category)) || id === 'mode' || id === 'model'
@@ -62,4 +68,11 @@ const tuneOne = async (surface: Surface, configId: string, value: unknown): Prom
 export const tune = async (surface: Surface, options: Record<string, unknown>, extra: Record<string, unknown>): Promise<void> => {
   for (const [configId, value] of Object.entries(options)) await tuneOne(surface, configId, value)
   for (const [configId, value] of Object.entries(extra)) await surface.set(configId, value)
+}
+
+export const readTuning = (shell: Shell): Tuning => {
+  const modeId = env.RELAY_AGENT_MODE
+  const extra = envObject('RELAY_CONFIG', shell.fail)
+  const options = envObject('RELAY_OPTIONS', shell.fail)
+  return { modeId, options, extra }
 }

@@ -10864,6 +10864,12 @@ var tune = async (surface, options, extra) => {
   for (const [configId, value] of Object.entries(options)) await tuneOne(surface, configId, value);
   for (const [configId, value] of Object.entries(extra)) await surface.set(configId, value);
 };
+var readTuning = (shell) => {
+  const modeId = env.RELAY_AGENT_MODE;
+  const extra = envObject("RELAY_CONFIG", shell.fail);
+  const options = envObject("RELAY_OPTIONS", shell.fail);
+  return { modeId, options, extra };
+};
 
 // relay/src/client-v1-config.mts
 var applyMode = (link, modeId) => link.ctx.request(methods.agent.session.setMode, { sessionId: link.sessionId, modeId }).catch((error2) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error2)}`));
@@ -10907,14 +10913,9 @@ var configure = async (link, tuning, session) => {
   if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId);
   return tuned.configOptions;
 };
-var readTuning = (shell) => {
-  const modeId = env.RELAY_AGENT_MODE;
-  const extra = envObject("RELAY_CONFIG", shell.fail);
-  const options = envObject("RELAY_OPTIONS", shell.fail);
-  return { modeId, options, extra };
-};
 
 // relay/src/session.mts
+import { setTimeout as setTimeout2 } from "node:timers/promises";
 var startupInfoOf = (opened) => {
   if (typeof opened !== "object" || opened === null) return void 0;
   const meta2 = opened._meta;
@@ -10944,7 +10945,6 @@ var dropBanner = (banners, notification) => {
 var JSON_RPC_INTERNAL_ERROR = -32603;
 var SESSION_NOT_FOUND = -32002;
 var AUTH_REQUIRED = -32e3;
-var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var codeOf = (error2) => error2?.code;
 var rpcCode = (error2) => {
   const code = codeOf(error2);
@@ -11787,7 +11787,7 @@ var forgetV1 = (run, init) => {
 };
 var settle2 = async (chat) => {
   const outcome = chat.closing.run();
-  const winner = await Promise.race([outcome, pause(2e3).then(() => "timeout")]);
+  const winner = await Promise.race([outcome, setTimeout2(2e3).then(() => "timeout")]);
   chat.closing.run = () => winner === "timeout" ? Promise.resolve("timeout") : outcome;
   return chat.last;
 };
@@ -11811,7 +11811,7 @@ var drive = async (run) => {
   run.toV2.sessionOpened(sessionId, opened);
   shell.onCancel(async () => {
     await ctx.notify(methods.agent.session.cancel, { sessionId });
-    await pause(500);
+    await setTimeout2(500);
   });
   const caps = init.agentCapabilities?.sessionCapabilities;
   const closing = {
@@ -15910,12 +15910,6 @@ var configure2 = async (link, tuning, opened) => {
   if (modeId && Object.keys(options).length > 0) await applyMode2(link, tuned, modeId);
   return tuned.configOptions;
 };
-var readTuning2 = (shell) => {
-  const modeId = env.RELAY_AGENT_MODE;
-  const extra = envObject("RELAY_CONFIG", shell.fail);
-  const options = envObject("RELAY_OPTIONS", shell.fail);
-  return { modeId, options, extra };
-};
 
 // relay/src/client-v2-state.mts
 var newState = () => ({
@@ -16076,7 +16070,7 @@ var interruptThenSend = (link, idle) => {
   if (st.settling) return;
   st.settling = true;
   const cancels = cancelsOf(link, idle);
-  void Promise.race([Promise.allSettled(cancels), pause(2e3)]).then(() => {
+  void Promise.race([Promise.allSettled(cancels), setTimeout2(2e3)]).then(() => {
     st.settling = false;
     const text = st.interrupt;
     st.interrupt = void 0;
@@ -16202,14 +16196,14 @@ var drive2 = async (ctx, shell, st) => {
     releaseHeld(shell, st);
     cancelling(st);
     await ctx.notify(methods2.agent.session.cancel, { sessionId: id });
-    await pause(500);
+    await setTimeout2(500);
   });
   const closing = {
     run: () => closeOutcome(offered ? () => ctx.request(methods2.agent.session.close, { sessionId: id }) : void 0)
   };
   shell.onClose(() => closing.run(), id);
   const link = { ctx, shell, st, id };
-  const configOptions = await configure2(link, readTuning2(shell), opened);
+  const configOptions = await configure2(link, readTuning(shell), opened);
   await announce2(link, resume, { offered, configOptions });
   st.images = offered?.prompt?.image != null;
   const finished = new Promise((resolve) => {
@@ -16220,7 +16214,7 @@ var drive2 = async (ctx, shell, st) => {
   listenForInbox2(link);
   const last = await finished;
   const outcome = closing.run();
-  const winner = await Promise.race([outcome, pause(2e3).then(() => "timeout")]);
+  const winner = await Promise.race([outcome, setTimeout2(2e3).then(() => "timeout")]);
   closing.run = () => winner === "timeout" ? Promise.resolve("timeout") : outcome;
   return last;
 };

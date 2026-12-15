@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import { configure, readTuning } from './client-v2-config.mts'
+import { configure } from './client-v2-config.mts'
 import { cancelling, type Link, newState, onUpdate, releaseHeld, type State, watchedStream } from './client-v2-state.mts'
 import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
-import { currentModel } from './options.mts'
+import { currentModel, readTuning } from './options.mts'
 import { forgetSession, openSession, pause } from './session.mts'
 import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
 

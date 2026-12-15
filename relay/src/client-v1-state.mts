@@ -1,4 +1,5 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
+import type { Tuning } from './options.mts'
 import { type Banners, dropBanner, rpcCode } from './session.mts'
 import type { Closed, Shell } from './shell.mts'
 import type { Translator } from './v1.mts'
@@ -9,11 +10,6 @@ export type Run = Base & { readonly ctx: acp.ClientContext }
 export type Link = { readonly ctx: acp.ClientContext; readonly shell: Shell; readonly sessionId: string }
 export type Opened = { configOptions?: acp.SessionConfigOption[] | null }
 export type Tuned = { configOptions: acp.SessionConfigOption[] }
-export type Tuning = {
-  readonly modeId: string | undefined
-  readonly options: Record<string, unknown>
-  readonly extra: Record<string, unknown>
-}
 export type Chat = {
   readonly run: Run
   readonly link: Link

@@ -38,7 +38,7 @@ const SESSION_NOT_FOUND = -32002
 const AUTH_REQUIRED = -32000
 type Offers = { readonly archive?: unknown; readonly delete?: unknown } | null | undefined
 
-export const pause = (ms: number): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, ms))
+export { setTimeout as pause } from 'node:timers/promises'
 
 export const codeOf = (error: unknown): unknown => (error as { code?: unknown } | null | undefined)?.code
 

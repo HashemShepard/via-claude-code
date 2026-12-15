@@ -1,14 +1,8 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type { Link } from './client-v2-state.mts'
 import { env } from './env.mts'
-import { checkSelect, envObject, isReserved, modelSuffix, noOption, refusedOption, type Surface, tune, type Wanted } from './options.mts'
-import type { Shell } from './shell.mts'
+import { checkSelect, isReserved, modelSuffix, noOption, refusedOption, type Surface, type Tuning, tune, type Wanted } from './options.mts'
 
-export type Tuning = {
-  readonly modeId: string | undefined
-  readonly options: Record<string, unknown>
-  readonly extra: Record<string, unknown>
-}
 type Tuned = { configOptions: acp.SessionConfigOption[] }
 
 const applyMode = async (link: Link, tuned: Tuned, mode: string): Promise<void> => {
@@ -71,11 +65,4 @@ export const configure = async (
   await tune(surfaceOf(link, tuned, forModel), options, extra)
   if (modeId && Object.keys(options).length > 0) await applyMode(link, tuned, modeId)
   return tuned.configOptions
-}
-
-export const readTuning = (shell: Shell): Tuning => {
-  const modeId = env.RELAY_AGENT_MODE
-  const extra = envObject('RELAY_CONFIG', shell.fail)
-  const options = envObject('RELAY_OPTIONS', shell.fail)
-  return { modeId, options, extra }
 }
