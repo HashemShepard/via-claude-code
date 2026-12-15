@@ -24,7 +24,7 @@ const TUNING = ['model_config', 'speed']
 
 export const isReserved = (id: string, category: unknown): boolean => !TUNING.includes(String(category)) || id === 'mode' || id === 'model'
 
-export const envObject = (name: 'RELAY_CONFIG' | 'RELAY_OPTIONS', fail: Fail): Record<string, unknown> => {
+const envObject = (name: 'RELAY_CONFIG' | 'RELAY_OPTIONS', fail: Fail): Record<string, unknown> => {
   try {
     return JSON.parse(env[name] || '{}') as Record<string, unknown>
   } catch {

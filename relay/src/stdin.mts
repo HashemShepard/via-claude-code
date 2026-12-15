@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline'
 
-export type Take = (raw: string, lineNumber: number) => void
+type Take = (raw: string, lineNumber: number) => void
 
 export type Stdin = { readonly request: Promise<string | undefined>; each(take: Take): void }
 

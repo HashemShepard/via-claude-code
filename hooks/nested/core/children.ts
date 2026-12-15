@@ -25,7 +25,7 @@ export type Children = {
   parents: Map<string, string>
 }
 
-export const put = (channel: Channel, item: Queued) => {
+const put = (channel: Channel, item: Queued) => {
   channel.queue.push(item)
   channel.wake?.()
 }

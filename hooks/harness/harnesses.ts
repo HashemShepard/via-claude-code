@@ -6,4 +6,3 @@ import { opencode } from './adapters/opencode'
 import { pi } from './adapters/pi'
 
 export const HARNESSES = [pi, codex, agy, opencode, muse, mcode] as const
-export type HarnessName = (typeof HARNESSES)[number]['name']

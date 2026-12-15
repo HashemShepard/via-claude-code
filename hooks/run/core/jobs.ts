@@ -4,7 +4,7 @@ import type { StepChunk, StepResult, StepUsage } from './step'
 
 export type Item = StepChunk | Mark
 
-export type Life = { k: 'running' } | Ended
+type Life = { k: 'running' } | Ended
 export type Ended = { k: 'ended'; how: 'finished' | 'stopped' | 'failed'; result: StepResult }
 
 export type Mark =

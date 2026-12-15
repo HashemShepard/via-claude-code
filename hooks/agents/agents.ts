@@ -4,7 +4,7 @@ import { forget } from './forget'
 import { type AgentRecord, forgottenElsewhere, freshRecord } from './record'
 import { type Engine, failed, live, markedRunning, type Outcome, type Subject } from './subject'
 
-export const AGENTS_TOOL = 'agents'
+const AGENTS_TOOL = 'agents'
 
 export const AGENTS_SPEC = {
   name: AGENTS_TOOL,

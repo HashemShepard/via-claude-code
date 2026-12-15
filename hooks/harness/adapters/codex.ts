@@ -3,7 +3,7 @@ import type { Adapter, Choice, Mode } from '../adapter'
 import { relayEvents } from '../core/relay-events'
 import { type AcpMode, type AcpSpec, acpForget, acpMode, acpStart } from '../spec'
 
-export const CODEX: AcpSpec = {
+const CODEX: AcpSpec = {
   name: 'codex',
   command: ['codex-acp'],
   env: { CODEX_PATH: 'codex' },

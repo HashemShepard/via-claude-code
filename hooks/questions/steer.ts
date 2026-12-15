@@ -13,9 +13,8 @@ import type { Asking, Handed, Inbox } from './state'
 
 const INTERRUPT = /^interrupt:[ \t]*/i
 
-export const steerDelivered = (name: string) => `Delivered to the running ${name} agent; ${name} reads it at its next step.`
-export const interruptDelivered = (name: string) =>
-  `Interrupting the running ${name} agent: it stops its current step, then takes this message.`
+const steerDelivered = (name: string) => `Delivered to the running ${name} agent; ${name} reads it at its next step.`
+const interruptDelivered = (name: string) => `Interrupting the running ${name} agent: it stops its current step, then takes this message.`
 export const notDelivered = (name: string) => `Not delivered: the running ${name} agent had already finished. Send it again as a follow-up.`
 
 export async function openInbox(

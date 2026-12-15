@@ -16,7 +16,7 @@ const READ = {
     todowrite: 'allow',
   },
 }
-export const OPENCODE: AcpSpec = {
+const OPENCODE: AcpSpec = {
   name: 'opencode',
   command: ['opencode', 'acp'],
   steer: 'prompt',

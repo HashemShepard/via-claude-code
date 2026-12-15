@@ -13,7 +13,7 @@ import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from
 
 const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
 
-export const notActive = (name: string) =>
+const notActive = (name: string) =>
   `The via plugin did not run this task, so ${name} did not answer it. Check the plugin is loaded in /plugin and restart Claude Code.`
 export const cutOff = (name: string) =>
   `This ${name} run was cut off before it answered, as happens when the session is sent to the background. Send the task again to run it.`

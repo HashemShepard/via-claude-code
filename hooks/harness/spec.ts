@@ -38,7 +38,7 @@ export type AcpMode = {
   readonly config?: Readonly<Record<string, string>>
 }
 
-export type AcpModes = { readonly readOnly: AcpMode; readonly plan?: AcpMode } & { readonly [M in Exclude<Mode, 'plan'>]: AcpMode }
+type AcpModes = { readonly readOnly: AcpMode; readonly plan?: AcpMode } & { readonly [M in Exclude<Mode, 'plan'>]: AcpMode }
 
 export type AcpSpec = {
   readonly name: string

@@ -39,7 +39,7 @@ export const STUB = {
 } as const
 export type { Spawn }
 export type Write = { path: string; text: string }
-export const PI_SESSION = 'pi-a1'
+const PI_SESSION = 'pi-a1'
 const chunk = (text: string) => ({
   sessionId: PI_SESSION,
   update: { content: { type: 'text', text }, messageId: 'msg_1', sessionUpdate: 'agent_message_chunk' },
@@ -142,10 +142,10 @@ export function node(on: TestOn, version = NODE.stdout, data: string | null = DA
 }
 
 export const DATA = '/home/u/.claude/plugins/data/via-inline'
-export const PI_PIN = '0.0.36'
-export const PI_INSTALL = `${DATA}/acp/pi-acp-${PI_PIN}`
-export const PI_ENTRY = `${PI_INSTALL}/node_modules/pi-acp/dist/index.js`
-export const PI_MARK = `${PI_INSTALL}/installed`
+const PI_PIN = '0.0.36'
+const PI_INSTALL = `${DATA}/acp/pi-acp-${PI_PIN}`
+const PI_ENTRY = `${PI_INSTALL}/node_modules/pi-acp/dist/index.js`
+const PI_MARK = `${PI_INSTALL}/installed`
 export function pluginData(on: TestOn, data: string | null = DATA) {
   on('process.hookEnv', () => {
     if (data === null) throw new Error('no plugin data folder')
@@ -153,8 +153,8 @@ export function pluginData(on: TestOn, data: string | null = DATA) {
   })
 }
 
-export const PINNED = JSON.stringify({ packages: { 'node_modules/@agentclientprotocol/codex-acp': { version: '9.4.2' } } })
-export const PI_PINNED = JSON.stringify({ packages: { 'node_modules/pi-acp': { version: PI_PIN } } })
+const PINNED = JSON.stringify({ packages: { 'node_modules/@agentclientprotocol/codex-acp': { version: '9.4.2' } } })
+const PI_PINNED = JSON.stringify({ packages: { 'node_modules/pi-acp': { version: PI_PIN } } })
 export function pinned(on: TestOn) {
   on('fs.read', (_, e, next) =>
     e.path.endsWith('/relay/codex-acp/package-lock.json')

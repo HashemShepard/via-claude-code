@@ -7,7 +7,7 @@ type End = { how: 'finished'; result: StepResult } | { how: 'stopped' } | { how:
 export type Pulled = 'read' | 'waited' | { readonly failed: string }
 export type Clock = number | { readonly failed: string }
 
-export function ended(turnId: string): StepResult {
+function ended(turnId: string): StepResult {
   return { turnId, index: 0, answer: '', toolUses: [], stopReason: 'end_turn', usage: null }
 }
 

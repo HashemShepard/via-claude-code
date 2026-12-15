@@ -16,7 +16,7 @@ export type Script = { name: string; segments: readonly Segment[]; code: number 
 
 const relayLine = (line: RelayLine): unknown => line
 const update = (sessionUpdate: Record<string, unknown>): unknown => ({ sessionId: SESSION, update: sessionUpdate })
-export const titleOf = (id: string) => `run ${id}`
+const titleOf = (id: string) => `run ${id}`
 
 export const session = (): Piece => ({
   lines: [relayLine({ relay: 'session', sessionId: SESSION, cwd: '/repo' }), relayLine({ relay: 'steered' })],

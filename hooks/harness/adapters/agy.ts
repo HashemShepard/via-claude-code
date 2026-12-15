@@ -2,7 +2,7 @@ import type { Adapter, Norm } from '../adapter'
 import { relayEvents } from '../core/relay-events'
 import { type AcpSpec, acpStart } from '../spec'
 
-export const AGY: AcpSpec = {
+const AGY: AcpSpec = {
   name: 'agy',
   command: ['agy', 'acp', '--sandbox'],
   steer: 'prompt',

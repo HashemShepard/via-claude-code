@@ -2,7 +2,7 @@ import type { Adapter } from '../adapter'
 import { relayEvents } from '../core/relay-events'
 import { type AcpSpec, acpStart } from '../spec'
 
-export const MUSE: AcpSpec = {
+const MUSE: AcpSpec = {
   name: 'muse',
   command: ['muse', 'acp'],
   steer: 'prompt',

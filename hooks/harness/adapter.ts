@@ -1,6 +1,6 @@
 import type { ProcessSpawnRequest } from 'claude-code'
 
-export type { Ask, Mode, Norm, Question, Usage } from './core/norm'
+export type { Ask, Mode, Norm, Question } from './core/norm'
 
 import type { Mode, Norm } from './core/norm'
 

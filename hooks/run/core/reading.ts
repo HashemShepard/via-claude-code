@@ -1,4 +1,4 @@
-export type Owed<M> = { readonly mark: M; readonly at: number }
+type Owed<M> = { readonly mark: M; readonly at: number }
 
 export type Reading<M> = {
   readonly cursor: number

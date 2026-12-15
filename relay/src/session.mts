@@ -1,7 +1,7 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
 import type { Shell } from './shell.mts'
 
-export type Banner = { readonly text: string; seen: string }
+type Banner = { readonly text: string; seen: string }
 export type Banners = Map<string, Banner>
 
 const startupInfoOf = (opened: unknown): string | undefined => {

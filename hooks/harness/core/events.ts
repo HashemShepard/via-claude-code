@@ -31,10 +31,10 @@ export function compactionOutput(compaction: { before?: number; after?: number; 
   return [head, compaction.summary?.trim()].filter(Boolean).join('\n\n')
 }
 
-export const diffRows = (path: string, changed: string[]) =>
+const diffRows = (path: string, changed: string[]) =>
   changed.length > 40 ? `${[path, ...changed.slice(0, 40)].join('\n')}\n…` : [path, ...changed].join('\n')
 
-export function diffOf(path: string, oldText: string, newText: string): string {
+function diffOf(path: string, oldText: string, newText: string): string {
   const before = oldText ? oldText.split('\n') : []
   const after = newText ? newText.split('\n') : []
   let start = 0

@@ -70,7 +70,7 @@ const pidAlive = (pid: number): boolean => {
   }
 }
 
-export type RunSyncResult = {
+type RunSyncResult = {
   readonly status: number | null
   readonly stdout?: string | null
   readonly stderr?: string | null

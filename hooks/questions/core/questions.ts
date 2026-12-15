@@ -54,7 +54,7 @@ const kindOf = (field: Record<string, unknown>): Pick<Asked, 'kind' | 'choices'>
 export const rangeOf = (a: Pick<Asked, 'integer' | 'min' | 'max'>) =>
   `${a.integer ? 'a whole number' : 'a number'}${a.min !== undefined ? ` from ${a.min}` : ''}${a.max !== undefined ? ` to ${a.max}` : ''}`
 
-export function optionsOf(asked: Asked, offer: boolean): string[] {
+function optionsOf(asked: Asked, offer: boolean): string[] {
   const labels = [...asked.choices.map((c) => c.label), ...(offer ? [LET_CLAUDE] : [])]
   return labels.length < 2 ? [...labels, DECLINE] : labels
 }

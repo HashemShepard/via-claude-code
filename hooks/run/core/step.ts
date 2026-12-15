@@ -8,7 +8,7 @@ export type StepUsage = {
   cache_creation_input_tokens: number
 }
 
-export type StepStop =
+type StepStop =
   | 'end_turn'
   | 'max_tokens'
   | 'stop_sequence'
