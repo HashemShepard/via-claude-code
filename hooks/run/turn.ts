@@ -6,6 +6,7 @@ import { relayReady } from '../harness/install'
 import { cachedModels } from '../harness/models'
 import { effortThinking, helpOf, isModel, type PromptSpec, promptOf } from '../harness/prompt'
 import { childRun } from '../nested/children'
+import { cancelRefused } from '../questions/refused'
 import { openInbox } from '../questions/steer'
 import type { Turn, World } from '../world'
 import { differs, mergedOf } from './choice'
@@ -96,8 +97,10 @@ export async function* turnStep(world: World, $: Engine, event: Step, next: Para
   if (turn?.wake) return yield* respond(event, textChunks(record.report ?? ''), record.report ?? '')
   const job = world.jobs.get(agentId)
   if (job !== undefined) {
-    if (job.turnId === event.turnId)
+    if (job.turnId === event.turnId) {
+      await cancelRefused($, world, agentId)
       return yield* pump(world, { job, e: event, signal: next.signal, wait: joining($, agentId, event.turnId), now: nowOf($) })
+    }
     endJob(world, agentId)
   }
   if (turn === undefined) return yield* replay(turned, $)

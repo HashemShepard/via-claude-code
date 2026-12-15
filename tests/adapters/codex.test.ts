@@ -1,4 +1,4 @@
-import type { AgentInfo, AgentSpawnInput, TurnStepChunk } from 'claude-code'
+import type { AgentInfo, AgentSpawnInput, SessionMessage, TurnStepChunk } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 
 import { codexMode } from '../../hooks/harness/adapters/codex'
@@ -118,6 +118,7 @@ function arrange(
     timeout?: string
     agents?: Promise<void>
     effort?: AgentInfo['effort']
+    rows?: () => SessionMessage[]
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -132,7 +133,7 @@ function arrange(
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
-  on('session.messages', () => ({ value: [] }))
+  on('session.messages', () => ({ value: o.rows?.() ?? [] }))
   const records = agentStore(on, {
     a1: { harness: 'codex', mode: o.mode ?? 'default', ...(o.description ? { description: o.description } : {}) },
   })
@@ -1364,6 +1365,65 @@ test("a deny of a SendMessage via didn't make cancels nothing: only its own hand
   expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
   await runOn($, first.result.index + 1)
 })
+
+const toolResult = (tool_use_id: string, isError: boolean): SessionMessage => ({
+  role: 'user',
+  text: '',
+  toolUses: [],
+  toolResults: [{ tool_use_id, text: isError ? 'Permission for this tool use was denied.' : '{"success":true}', isError }],
+})
+
+test("a hand-off that comes back to the agent as an error, a rejected prompt or a tool taken away, cancels its question at the agent's next step", async ($, on) => {
+  const writes: Write[] = []
+  let rows = (): SessionMessage[] => []
+  const dialog = { shown: [] as Dialog[], answer: picked('Let Claude answer') }
+  const form = lines([...CAPTURED.slice(0, 3), CODEX_FORM, ...CAPTURED.slice(10)])
+  const { clock } = arrange(on, [], { stdout: form }, { writes, dialog, rows: () => rows() })
+  await spawn($, on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const first = await runTurn($)
+  const [{ id } = { id: '' }] = sent(first.chunks)
+  expect(id).toMatch(/^toolu_via_send_/)
+  expect(noQuestionAnswered(writes)).toBe(true)
+  rows = () => [toolResult(id, true)]
+  const rest = runOn($, first.result.index + 1)
+  await clock.settle()
+  expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([cancelOf('7-k1-q1')])
+  const { result } = await rest
+  expect(result.answer).toContain('REDIRECTED')
+})
+
+const UNREFUSED: Record<string, (id: string) => SessionMessage[]> = {
+  'that went through': (id) => [toolResult(id, false)],
+  "behind another call's error": () => [toolResult('toolu_step_t1_1', true)],
+  "whose agent's transcript can't be read": () => {
+    throw new Error('transcript unavailable')
+  },
+}
+for (const [what, read] of Object.entries(UNREFUSED)) {
+  test(`a hand-off ${what} keeps its question open at the agent's next step, for the main agent's tagged reply`, async ($, on) => {
+    const writes: Write[] = []
+    let rows = (): SessionMessage[] => []
+    const dialog = { shown: [] as Dialog[], answer: picked('Let Claude answer') }
+    const form = lines([...CAPTURED.slice(0, 3), CODEX_FORM, ...CAPTURED.slice(10)])
+    const { clock } = arrange(on, [], { stdout: form }, { writes, dialog, rows: () => rows() })
+    await spawn($, on)
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    const first = await runTurn($)
+    const [{ id } = { id: '' }] = sent(first.chunks)
+    expect(id).toMatch(/^toolu_via_send_/)
+    rows = () => read(id)
+    const rest = runOn($, first.result.index + 1)
+    await clock.settle()
+    expect(noQuestionAnswered(writes)).toBe(true)
+    const reply = await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'q1: Yes', tool_use_id: 'm1' })
+    expect(reply.result).toEqual({ success: true, message: 'Answered: {"question_0":"Yes"} for codex, which goes on.' })
+    const accepted = JSON.stringify({ question: '7-k1-q1', answer: { action: 'accept', content: { question_0: 'Yes' } } })
+    expect(inboxOf(writes).filter((line) => line.includes('"question"'))).toEqual([accepted])
+    const { result } = await rest
+    expect(result.answer).toContain('REDIRECTED')
+  })
+}
 
 test("via settles only the mode's ask on its own question call: a deny, a rule's ask, or another call's still stands", async ($, on) => {
   const step = { called: [] as Record<string, unknown>[], result: replied({ action: 'decline' }) }
