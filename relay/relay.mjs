@@ -10824,6 +10824,274 @@ function ndJsonStream2(output, input, options) {
   return ndJsonStream(output, input, options);
 }
 
+// relay/src/env.mts
+var env = process.env;
+
+// relay/src/options.mts
+var TUNING = ["model_config", "speed"];
+var isReserved = (id, category) => !TUNING.includes(String(category)) || id === "mode" || id === "model";
+var envObject = (name, fail2) => {
+  try {
+    return JSON.parse(env[name] || "{}");
+  } catch {
+    return fail2(`${name} is not a JSON object`);
+  }
+};
+var currentModel = (option) => option && "currentValue" in option && typeof option.currentValue === "string" ? option.currentValue : void 0;
+var modelSuffix = (option) => {
+  const name = currentModel(option);
+  return name === void 0 ? "" : ` for ${name}`;
+};
+var noOption = (configId, forModel) => `the agent offers no ${configId} option${forModel}`;
+var refusedOption = (wanted, because) => `the agent refused ${wanted.configId} ${String(wanted.value)}: ${because}`;
+var checkSelect = (fail2, wanted, choices) => {
+  const values = choices.flatMap((o) => "options" in o ? o.options : [o]).map((o) => o.value);
+  if (!values.includes(wanted.value))
+    fail2(`the agent offers ${wanted.configId} ${values.join(", ")}${wanted.forModel}, not ${String(wanted.value)}`);
+};
+var reservedMessage = (configId, settable) => `${configId} is not an option a config line sets: only ones that tune the model, ${settable.length > 0 ? `such as ${settable.join(", ")}` : "and the agent offers none"}. config: ${configId}= drops it.`;
+var tuneOne = async (surface, configId, value) => {
+  const option = surface.find(configId);
+  if (option?.reserved) surface.fail(reservedMessage(configId, surface.settable()));
+  if (option === void 0) {
+    const title = `${noOption(configId, surface.forModel)}, so this run goes without it; it offers ${surface.settable().join(", ") || "none"}. config: ${configId}= drops it.`;
+    surface.warn(title);
+    return;
+  }
+  await surface.set(configId, value);
+};
+var tune = async (surface, options, extra) => {
+  for (const [configId, value] of Object.entries(options)) await tuneOne(surface, configId, value);
+  for (const [configId, value] of Object.entries(extra)) await surface.set(configId, value);
+};
+
+// relay/src/client-v1-config.mts
+var applyMode = (link, modeId) => link.ctx.request(methods.agent.session.setMode, { sessionId: link.sessionId, modeId }).catch((error2) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error2)}`));
+var sendOption = async (link, tuned, wanted) => {
+  const set = await link.ctx.request(methods.agent.session.setConfigOption, {
+    sessionId: link.sessionId,
+    configId: wanted.configId,
+    value: wanted.value
+  }).catch((error2) => link.shell.fail(refusedOption(wanted, link.shell.reason(error2))));
+  tuned.configOptions = set.configOptions ?? tuned.configOptions;
+};
+var setOption = async (link, tuned, wanted) => {
+  const { configId, value, forModel } = wanted;
+  if (typeof value !== "string") link.shell.fail(`${configId} must be a string`);
+  const option = tuned.configOptions.find((o) => o.id === configId);
+  if (option === void 0) link.shell.fail(noOption(configId, forModel));
+  if (option?.type === "select") checkSelect(link.shell.fail, wanted, option.options);
+  await sendOption(link, tuned, wanted);
+};
+var surfaceOf = (link, tuned, wanted) => ({
+  fail: link.shell.fail,
+  forModel: wanted.forModel,
+  find: (configId) => {
+    const option = tuned.configOptions.find((o) => o.id === configId);
+    return option && { reserved: isReserved(option.id, option.category) };
+  },
+  settable: () => tuned.configOptions.filter((o) => !isReserved(o.id, o.category)).map((o) => o.id),
+  warn: (title) => {
+    if (wanted.first) link.shell.out({ sessionId: link.sessionId, update: { sessionUpdate: "notice", severity: "warning", title } });
+  },
+  set: (configId, value) => setOption(link, tuned, { configId, value, forModel: wanted.forModel })
+});
+var configure = async (link, tuning, session) => {
+  const { modeId, options, extra } = tuning;
+  if (modeId) await applyMode(link, modeId);
+  const tuned = { configOptions: session.opened.configOptions ?? [] };
+  const model = env.RELAY_MODEL;
+  if (model) await sendOption(link, tuned, { configId: "model", value: model, forModel: "" });
+  const forModel = modelSuffix(tuned.configOptions.find((o) => o.id === "model"));
+  await tune(surfaceOf(link, tuned, { forModel, first: session.first }), options, extra);
+  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId);
+  return tuned.configOptions;
+};
+var readTuning = (shell) => {
+  const modeId = env.RELAY_AGENT_MODE;
+  const extra = envObject("RELAY_CONFIG", shell.fail);
+  const options = envObject("RELAY_OPTIONS", shell.fail);
+  return { modeId, options, extra };
+};
+
+// relay/src/session.mts
+var startupInfoOf = (opened) => {
+  if (typeof opened !== "object" || opened === null) return void 0;
+  const meta2 = opened._meta;
+  if (typeof meta2 !== "object" || meta2 === null) return void 0;
+  const piAcp = meta2.piAcp;
+  if (typeof piAcp !== "object" || piAcp === null) return void 0;
+  const startupInfo = piAcp.startupInfo;
+  return typeof startupInfo === "string" && startupInfo ? startupInfo : void 0;
+};
+var noteBanner = (banners, sessionId, opened) => {
+  const startupInfo = startupInfoOf(opened);
+  if (startupInfo) banners.set(sessionId, { text: startupInfo, seen: "" });
+};
+var dropBanner = (banners, notification) => {
+  const banner = banners.get(notification.sessionId);
+  const update = notification.update;
+  if (!banner || update.sessionUpdate !== "agent_message_chunk" || update.content.type !== "text") return false;
+  const seen = banner.seen + update.content.text;
+  if (!banner.text.startsWith(seen)) {
+    banners.delete(notification.sessionId);
+    return false;
+  }
+  if (seen === banner.text) banners.delete(notification.sessionId);
+  else banner.seen = seen;
+  return true;
+};
+var JSON_RPC_INTERNAL_ERROR = -32603;
+var SESSION_NOT_FOUND = -32002;
+var AUTH_REQUIRED = -32e3;
+var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var codeOf = (error2) => error2?.code;
+var rpcCode = (error2) => {
+  const code = codeOf(error2);
+  return typeof code === "number" ? code : JSON_RPC_INTERNAL_ERROR;
+};
+var howToForget = (offered) => {
+  if (offered?.archive) return "archived";
+  return offered?.delete ? "deleted" : void 0;
+};
+var forgetSession = async (shell, sessionId, offered, call) => {
+  const how = howToForget(offered);
+  if (how === void 0) return shell.fail("the agent offers no way to delete or archive a session");
+  const gone = await call(how).then(
+    () => false,
+    (error2) => {
+      if (codeOf(error2) === SESSION_NOT_FOUND) return true;
+      return shell.fail(`could not ${how === "archived" ? "archive" : "delete"} the session: ${shell.reason(error2)}`);
+    }
+  );
+  shell.out({ relay: "forgotten", sessionId, how: gone ? "gone" : how });
+  return shell.stop(0);
+};
+var lostSession = (shell, error2) => {
+  const message = shell.reason(error2);
+  const rawData = error2?.data;
+  const data = typeof rawData === "string" ? rawData : JSON.stringify(rawData ?? "");
+  const heard = `${message} ${data}`;
+  const lost = codeOf(error2) === SESSION_NOT_FOUND || /not found/i.test(heard) || heard.includes("Unknown sessionId");
+  if (!lost) return shell.fail(`could not resume the session: ${message}`);
+  shell.out({ relay: "session_lost", message });
+  return process.exit(1);
+};
+var openSession = async (shell, resume, resumeIt, create) => resume ? await resumeIt(resume).catch((error2) => signedOut(error2) ? notSignedIn(shell, error2) : lostSession(shell, error2)) : await create().catch(
+  (error2) => signedOut(error2) ? notSignedIn(shell, error2) : shell.fail(`could not start a session: ${shell.reason(error2)}`)
+);
+var signedOut = (error2) => codeOf(error2) === AUTH_REQUIRED && /auth/i.test(String(error2?.message ?? ""));
+var notSignedIn = (shell, error2) => shell.fail(`the agent is not signed in (${shell.reason(error2)}): sign in with the harness's own CLI, then try again.`);
+
+// relay/src/client-v1-state.mts
+var failedPrompt = (run, sessionId, error2) => {
+  const message = run.shell.reason(error2);
+  for (const notification of run.toV2.promptFailed(sessionId, { code: rpcCode(error2), message })) run.shell.out(notification);
+  return run.shell.end(message);
+};
+var printEnded = (run, sessionId, response) => {
+  for (const notification of run.toV2.promptEnded(sessionId, response.stopReason, response.usage)) run.shell.out(notification);
+};
+var onUpdate = (run, params) => {
+  const { shell, turn } = run;
+  const heard = params.update;
+  if (dropBanner(run.banners, params)) return;
+  if (heard.sessionUpdate === "tool_call" || heard.sessionUpdate === "tool_call_update") shell.rememberToolCall(params.sessionId, heard);
+  if (!turn.busy && heard.sessionUpdate === "agent_message_chunk") turn.spokeIdle = true;
+  for (const notification of run.toV2.update(params))
+    shell.out(turn.sentPrompt ? { ...notification, update: shell.savedUpdate(notification.update) } : notification);
+};
+
+// relay/src/client-v1-turns.mts
+var prompted = (chat, text) => ({
+  sessionId: chat.link.sessionId,
+  prompt: [{ type: "text", text }, ...chat.images ? chat.run.shell.attached(text) : []]
+});
+var refused = (chat, text, error2) => {
+  process.stderr.write(`acp relay: steer refused, queued: ${chat.run.shell.reason(error2)}
+`);
+  chat.queue.push(text);
+};
+var extensionSteer = async (chat, text) => {
+  const { ctx, shell } = chat.run;
+  if (!chat.run.turn.busy || chat.interrupt !== void 0) return void chat.queue.push(text);
+  const reply = await ctx.request("_session/steering", prompted(chat, text)).catch((error2) => refused(chat, text, error2));
+  if (reply === void 0) return;
+  if (reply.outcome === "injected") return void shell.out({ relay: "steered" });
+  if (reply.outcome === "startedNewTurn")
+    await ctx.notify(methods.agent.session.cancel, { sessionId: chat.link.sessionId }).catch(() => {
+    });
+  chat.queue.push(text);
+};
+var steerByExtension = (chat, text) => chat.extensionSteers = chat.extensionSteers.then(() => extensionSteer(chat, text));
+var steerByPrompt = async (chat, text) => {
+  const { ctx, shell, turn } = chat.run;
+  const response = await ctx.request(methods.agent.session.prompt, prompted(chat, text)).catch((error2) => refused(chat, text, error2));
+  if (response === void 0 || response.stopReason === "cancelled") return;
+  shell.out({ relay: "steered" });
+  if (turn.spokeIdle) {
+    chat.last = response;
+    printEnded(chat.run, chat.link.sessionId, response);
+  }
+};
+var steer = (chat, text) => {
+  const done = (env.RELAY_STEER === "steering" ? steerByExtension(chat, text) : steerByPrompt(chat, text)).finally(
+    () => chat.steering.delete(done)
+  );
+  chat.steering.add(done);
+};
+var listenForInbox = (chat) => {
+  chat.run.shell.listen({
+    steer: (text) => {
+      if (chat.run.turn.busy && chat.interrupt === void 0 && env.RELAY_STEER) steer(chat, text);
+      else chat.queue.push(text);
+    },
+    interrupt: (text) => {
+      chat.interrupt = chat.interrupt === void 0 ? text : `${chat.interrupt}
+
+${text}`;
+      void chat.run.ctx.notify(methods.agent.session.cancel, { sessionId: chat.link.sessionId });
+    }
+  });
+};
+var reopen = async (chat) => {
+  const { ctx, shell } = chat.run;
+  const { sessionId } = chat.link;
+  await ctx.request(methods.agent.session.close, { sessionId }).catch((error2) => shell.fail(`could not stop the interrupted step: ${shell.reason(error2)}`));
+  const reopened = await ctx.request(methods.agent.session.resume, { sessionId, cwd: shell.cwd, mcpServers: [] }).catch((error2) => shell.fail(`could not reopen the session after an interrupt: ${shell.reason(error2)}`));
+  chat.run.toV2.sessionOpened(sessionId, reopened);
+  await configure(chat.link, chat.tuning, { opened: reopened, first: false });
+};
+var afterInterrupt = async (chat) => {
+  chat.run.shell.out({ relay: "interrupted" });
+  if (chat.reopens) await reopen(chat);
+  chat.queue.unshift(chat.interrupt);
+  chat.interrupt = void 0;
+};
+var promptOnce = async (chat, text) => {
+  const { ctx, shell, toV2, turn } = chat.run;
+  const { sessionId } = chat.link;
+  shell.out({ relay: "steered" });
+  for (const notification of toV2.promptStarted(sessionId)) shell.out(notification);
+  turn.busy = true;
+  turn.sentPrompt = true;
+  turn.spokeIdle = false;
+  const response = await ctx.request(methods.agent.session.prompt, prompted(chat, text)).catch((error2) => failedPrompt(chat.run, sessionId, error2));
+  turn.busy = false;
+  chat.last = response;
+  printEnded(chat.run, sessionId, response);
+  if (chat.interrupt !== void 0) await afterInterrupt(chat);
+};
+var converse = async (chat) => {
+  while (chat.queue.length > 0 || chat.steering.size > 0) {
+    if (chat.queue.length === 0) {
+      await Promise.all(chat.steering);
+      continue;
+    }
+    await promptOnce(chat, chat.queue.shift());
+  }
+};
+
 // relay/src/ending.mts
 import { spawnSync as spawnSync2 } from "node:child_process";
 
@@ -11263,116 +11531,6 @@ var flushStdout = async () => {
   await new Promise((resolve) => process.stdout.write("", resolve));
 };
 
-// relay/src/env.mts
-var env = process.env;
-
-// relay/src/options.mts
-var TUNING = ["model_config", "speed"];
-var isReserved = (id, category) => !TUNING.includes(String(category)) || id === "mode" || id === "model";
-var envObject = (name, fail2) => {
-  try {
-    return JSON.parse(env[name] || "{}");
-  } catch {
-    return fail2(`${name} is not a JSON object`);
-  }
-};
-var currentModel = (option) => option && "currentValue" in option && typeof option.currentValue === "string" ? option.currentValue : void 0;
-var modelSuffix = (option) => {
-  const name = currentModel(option);
-  return name === void 0 ? "" : ` for ${name}`;
-};
-var noOption = (configId, forModel) => `the agent offers no ${configId} option${forModel}`;
-var refusedOption = (wanted, because) => `the agent refused ${wanted.configId} ${String(wanted.value)}: ${because}`;
-var checkSelect = (fail2, wanted, choices) => {
-  const values = choices.flatMap((o) => "options" in o ? o.options : [o]).map((o) => o.value);
-  if (!values.includes(wanted.value))
-    fail2(`the agent offers ${wanted.configId} ${values.join(", ")}${wanted.forModel}, not ${String(wanted.value)}`);
-};
-var reservedMessage = (configId, settable) => `${configId} is not an option a config line sets: only ones that tune the model, ${settable.length > 0 ? `such as ${settable.join(", ")}` : "and the agent offers none"}. config: ${configId}= drops it.`;
-var tuneOne = async (surface, configId, value) => {
-  const option = surface.find(configId);
-  if (option?.reserved) surface.fail(reservedMessage(configId, surface.settable()));
-  if (option === void 0) {
-    const title = `${noOption(configId, surface.forModel)}, so this run goes without it; it offers ${surface.settable().join(", ") || "none"}. config: ${configId}= drops it.`;
-    surface.warn(title);
-    return;
-  }
-  await surface.set(configId, value);
-};
-var tune = async (surface, options, extra) => {
-  for (const [configId, value] of Object.entries(options)) await tuneOne(surface, configId, value);
-  for (const [configId, value] of Object.entries(extra)) await surface.set(configId, value);
-};
-
-// relay/src/session.mts
-var startupInfoOf = (opened) => {
-  if (typeof opened !== "object" || opened === null) return void 0;
-  const meta2 = opened._meta;
-  if (typeof meta2 !== "object" || meta2 === null) return void 0;
-  const piAcp = meta2.piAcp;
-  if (typeof piAcp !== "object" || piAcp === null) return void 0;
-  const startupInfo = piAcp.startupInfo;
-  return typeof startupInfo === "string" && startupInfo ? startupInfo : void 0;
-};
-var noteBanner = (banners, sessionId, opened) => {
-  const startupInfo = startupInfoOf(opened);
-  if (startupInfo) banners.set(sessionId, { text: startupInfo, seen: "" });
-};
-var dropBanner = (banners, notification) => {
-  const banner = banners.get(notification.sessionId);
-  const update = notification.update;
-  if (!banner || update.sessionUpdate !== "agent_message_chunk" || update.content.type !== "text") return false;
-  const seen = banner.seen + update.content.text;
-  if (!banner.text.startsWith(seen)) {
-    banners.delete(notification.sessionId);
-    return false;
-  }
-  if (seen === banner.text) banners.delete(notification.sessionId);
-  else banner.seen = seen;
-  return true;
-};
-var JSON_RPC_INTERNAL_ERROR = -32603;
-var SESSION_NOT_FOUND = -32002;
-var AUTH_REQUIRED = -32e3;
-var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-var codeOf = (error2) => error2?.code;
-var rpcCode = (error2) => {
-  const code = codeOf(error2);
-  return typeof code === "number" ? code : JSON_RPC_INTERNAL_ERROR;
-};
-var howToForget = (offered) => {
-  if (offered?.archive) return "archived";
-  return offered?.delete ? "deleted" : void 0;
-};
-var forgetSession = async (shell, sessionId, offered, call) => {
-  const how = howToForget(offered);
-  if (how === void 0) return shell.fail("the agent offers no way to delete or archive a session");
-  const gone = await call(how).then(
-    () => false,
-    (error2) => {
-      if (codeOf(error2) === SESSION_NOT_FOUND) return true;
-      return shell.fail(`could not ${how === "archived" ? "archive" : "delete"} the session: ${shell.reason(error2)}`);
-    }
-  );
-  shell.out({ relay: "forgotten", sessionId, how: gone ? "gone" : how });
-  return shell.stop(0);
-};
-var lostSession = (shell, error2) => {
-  const message = shell.reason(error2);
-  const rawData = error2?.data;
-  const data = typeof rawData === "string" ? rawData : JSON.stringify(rawData ?? "");
-  const heard = `${message} ${data}`;
-  const lost = codeOf(error2) === SESSION_NOT_FOUND || /not found/i.test(heard) || heard.includes("Unknown sessionId");
-  if (!lost) return shell.fail(`could not resume the session: ${message}`);
-  shell.out({ relay: "session_lost", message });
-  return process.exit(1);
-};
-var openSession = async (shell, resume, resumeIt, create) => resume ? await resumeIt(resume).catch((error2) => signedOut(error2) ? notSignedIn(shell, error2) : lostSession(shell, error2)) : await create().catch(
-  (error2) => signedOut(error2) ? notSignedIn(shell, error2) : shell.fail(`could not start a session: ${shell.reason(error2)}`)
-);
-var signedOut = (error2) => codeOf(error2) === AUTH_REQUIRED && /auth/i.test(String(error2?.message ?? ""));
-var notSignedIn = (shell, error2) => shell.fail(`the agent is not signed in (${shell.reason(error2)}): sign in with the harness's own CLI, then try again.`);
-
 // relay/src/v1.mts
 var MESSAGE_NAME = {
   user_message_chunk: "user_message",
@@ -11606,158 +11764,6 @@ var CAPABILITIES = {
   subagents: {},
   elicitation: { form: {}, url: {} },
   _meta: { terminal_output_delta: true }
-};
-var failedPrompt = (run, sessionId, error2) => {
-  const message = run.shell.reason(error2);
-  for (const notification of run.toV2.promptFailed(sessionId, { code: rpcCode(error2), message })) run.shell.out(notification);
-  return run.shell.end(message);
-};
-var printEnded = (run, sessionId, response) => {
-  for (const notification of run.toV2.promptEnded(sessionId, response.stopReason, response.usage)) run.shell.out(notification);
-};
-var onUpdate = (run, params) => {
-  const { shell, turn } = run;
-  const heard = params.update;
-  if (dropBanner(run.banners, params)) return;
-  if (heard.sessionUpdate === "tool_call" || heard.sessionUpdate === "tool_call_update") shell.rememberToolCall(params.sessionId, heard);
-  if (!turn.busy && heard.sessionUpdate === "agent_message_chunk") turn.spokeIdle = true;
-  for (const notification of run.toV2.update(params))
-    shell.out(turn.sentPrompt ? { ...notification, update: shell.savedUpdate(notification.update) } : notification);
-};
-var applyMode = (link, modeId) => link.ctx.request(methods.agent.session.setMode, { sessionId: link.sessionId, modeId }).catch((error2) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error2)}`));
-var sendOption = async (link, tuned, wanted) => {
-  const set = await link.ctx.request(methods.agent.session.setConfigOption, {
-    sessionId: link.sessionId,
-    configId: wanted.configId,
-    value: wanted.value
-  }).catch((error2) => link.shell.fail(refusedOption(wanted, link.shell.reason(error2))));
-  tuned.configOptions = set.configOptions ?? tuned.configOptions;
-};
-var setOption = async (link, tuned, wanted) => {
-  const { configId, value, forModel } = wanted;
-  if (typeof value !== "string") link.shell.fail(`${configId} must be a string`);
-  const option = tuned.configOptions.find((o) => o.id === configId);
-  if (option === void 0) link.shell.fail(noOption(configId, forModel));
-  if (option?.type === "select") checkSelect(link.shell.fail, wanted, option.options);
-  await sendOption(link, tuned, wanted);
-};
-var surfaceOf = (link, tuned, wanted) => ({
-  fail: link.shell.fail,
-  forModel: wanted.forModel,
-  find: (configId) => {
-    const option = tuned.configOptions.find((o) => o.id === configId);
-    return option && { reserved: isReserved(option.id, option.category) };
-  },
-  settable: () => tuned.configOptions.filter((o) => !isReserved(o.id, o.category)).map((o) => o.id),
-  warn: (title) => {
-    if (wanted.first) link.shell.out({ sessionId: link.sessionId, update: { sessionUpdate: "notice", severity: "warning", title } });
-  },
-  set: (configId, value) => setOption(link, tuned, { configId, value, forModel: wanted.forModel })
-});
-var configure = async (link, tuning, session) => {
-  const { modeId, options, extra } = tuning;
-  if (modeId) await applyMode(link, modeId);
-  const tuned = { configOptions: session.opened.configOptions ?? [] };
-  const model = env.RELAY_MODEL;
-  if (model) await sendOption(link, tuned, { configId: "model", value: model, forModel: "" });
-  const forModel = modelSuffix(tuned.configOptions.find((o) => o.id === "model"));
-  await tune(surfaceOf(link, tuned, { forModel, first: session.first }), options, extra);
-  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId);
-  return tuned.configOptions;
-};
-var readTuning = (shell) => {
-  const modeId = env.RELAY_AGENT_MODE;
-  const extra = envObject("RELAY_CONFIG", shell.fail);
-  const options = envObject("RELAY_OPTIONS", shell.fail);
-  return { modeId, options, extra };
-};
-var prompted = (chat, text) => ({
-  sessionId: chat.link.sessionId,
-  prompt: [{ type: "text", text }, ...chat.images ? chat.run.shell.attached(text) : []]
-});
-var refused = (chat, text, error2) => {
-  process.stderr.write(`acp relay: steer refused, queued: ${chat.run.shell.reason(error2)}
-`);
-  chat.queue.push(text);
-};
-var extensionSteer = async (chat, text) => {
-  const { ctx, shell } = chat.run;
-  if (!chat.run.turn.busy || chat.interrupt !== void 0) return void chat.queue.push(text);
-  const reply = await ctx.request("_session/steering", prompted(chat, text)).catch((error2) => refused(chat, text, error2));
-  if (reply === void 0) return;
-  if (reply.outcome === "injected") return void shell.out({ relay: "steered" });
-  if (reply.outcome === "startedNewTurn")
-    await ctx.notify(methods.agent.session.cancel, { sessionId: chat.link.sessionId }).catch(() => {
-    });
-  chat.queue.push(text);
-};
-var steerByExtension = (chat, text) => chat.extensionSteers = chat.extensionSteers.then(() => extensionSteer(chat, text));
-var steerByPrompt = async (chat, text) => {
-  const { ctx, shell, turn } = chat.run;
-  const response = await ctx.request(methods.agent.session.prompt, prompted(chat, text)).catch((error2) => refused(chat, text, error2));
-  if (response === void 0 || response.stopReason === "cancelled") return;
-  shell.out({ relay: "steered" });
-  if (turn.spokeIdle) {
-    chat.last = response;
-    printEnded(chat.run, chat.link.sessionId, response);
-  }
-};
-var steer = (chat, text) => {
-  const done = (env.RELAY_STEER === "steering" ? steerByExtension(chat, text) : steerByPrompt(chat, text)).finally(
-    () => chat.steering.delete(done)
-  );
-  chat.steering.add(done);
-};
-var listenForInbox = (chat) => {
-  chat.run.shell.listen({
-    steer: (text) => {
-      if (chat.run.turn.busy && chat.interrupt === void 0 && env.RELAY_STEER) steer(chat, text);
-      else chat.queue.push(text);
-    },
-    interrupt: (text) => {
-      chat.interrupt = chat.interrupt === void 0 ? text : `${chat.interrupt}
-
-${text}`;
-      void chat.run.ctx.notify(methods.agent.session.cancel, { sessionId: chat.link.sessionId });
-    }
-  });
-};
-var reopen = async (chat) => {
-  const { ctx, shell } = chat.run;
-  const { sessionId } = chat.link;
-  await ctx.request(methods.agent.session.close, { sessionId }).catch((error2) => shell.fail(`could not stop the interrupted step: ${shell.reason(error2)}`));
-  const reopened = await ctx.request(methods.agent.session.resume, { sessionId, cwd: shell.cwd, mcpServers: [] }).catch((error2) => shell.fail(`could not reopen the session after an interrupt: ${shell.reason(error2)}`));
-  chat.run.toV2.sessionOpened(sessionId, reopened);
-  await configure(chat.link, chat.tuning, { opened: reopened, first: false });
-};
-var afterInterrupt = async (chat) => {
-  chat.run.shell.out({ relay: "interrupted" });
-  if (chat.reopens) await reopen(chat);
-  chat.queue.unshift(chat.interrupt);
-  chat.interrupt = void 0;
-};
-var promptOnce = async (chat, text) => {
-  const { ctx, shell, toV2, turn } = chat.run;
-  const { sessionId } = chat.link;
-  shell.out({ relay: "steered" });
-  for (const notification of toV2.promptStarted(sessionId)) shell.out(notification);
-  turn.busy = true;
-  turn.sentPrompt = true;
-  turn.spokeIdle = false;
-  const response = await ctx.request(methods.agent.session.prompt, prompted(chat, text)).catch((error2) => failedPrompt(chat.run, sessionId, error2));
-  turn.busy = false;
-  chat.last = response;
-  printEnded(chat.run, sessionId, response);
-  if (chat.interrupt !== void 0) await afterInterrupt(chat);
-};
-var converse = async (chat) => {
-  while (chat.queue.length > 0 || chat.steering.size > 0) {
-    if (chat.queue.length === 0) {
-      await Promise.all(chat.steering);
-      continue;
-    }
-    await promptOnce(chat, chat.queue.shift());
-  }
 };
 var announce = async (link, resume, session) => {
   const { ctx, shell, sessionId } = link;

@@ -1,0 +1,67 @@
+import * as acp from '@agentclientprotocol/sdk/unstable'
+import type { Link, Opened, Tuned, Tuning } from './client-v1-state.mts'
+import { env } from './env.mts'
+import { checkSelect, envObject, isReserved, modelSuffix, noOption, refusedOption, type Surface, tune, type Wanted } from './options.mts'
+import type { Shell } from './shell.mts'
+
+const applyMode = (link: Link, modeId: string) =>
+  link.ctx
+    .request(acp.methods.agent.session.setMode, { sessionId: link.sessionId, modeId })
+    .catch((error: unknown) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error)}`))
+
+const sendOption = async (link: Link, tuned: Tuned, wanted: Wanted): Promise<void> => {
+  const set = await link.ctx
+    .request(acp.methods.agent.session.setConfigOption, {
+      sessionId: link.sessionId,
+      configId: wanted.configId,
+      value: wanted.value as string,
+    })
+    .catch((error: unknown) => link.shell.fail(refusedOption(wanted, link.shell.reason(error))))
+  tuned.configOptions = set.configOptions ?? tuned.configOptions
+}
+
+const setOption = async (link: Link, tuned: Tuned, wanted: Wanted): Promise<void> => {
+  const { configId, value, forModel } = wanted
+  if (typeof value !== 'string') link.shell.fail(`${configId} must be a string`)
+  const option = tuned.configOptions.find((o) => o.id === configId)
+  if (option === undefined) link.shell.fail(noOption(configId, forModel))
+  if (option?.type === 'select') checkSelect(link.shell.fail, wanted, option.options)
+  await sendOption(link, tuned, wanted)
+}
+
+const surfaceOf = (link: Link, tuned: Tuned, wanted: { forModel: string; first: boolean }): Surface => ({
+  fail: link.shell.fail,
+  forModel: wanted.forModel,
+  find: (configId) => {
+    const option = tuned.configOptions.find((o) => o.id === configId)
+    return option && { reserved: isReserved(option.id, option.category) }
+  },
+  settable: () => tuned.configOptions.filter((o) => !isReserved(o.id, o.category)).map((o) => o.id),
+  warn: (title) => {
+    if (wanted.first) link.shell.out({ sessionId: link.sessionId, update: { sessionUpdate: 'notice', severity: 'warning', title } })
+  },
+  set: (configId, value) => setOption(link, tuned, { configId, value, forModel: wanted.forModel }),
+})
+
+export const configure = async (
+  link: Link,
+  tuning: Tuning,
+  session: { opened: Opened; first: boolean },
+): Promise<acp.SessionConfigOption[]> => {
+  const { modeId, options, extra } = tuning
+  if (modeId) await applyMode(link, modeId)
+  const tuned: Tuned = { configOptions: session.opened.configOptions ?? [] }
+  const model = env.RELAY_MODEL
+  if (model) await sendOption(link, tuned, { configId: 'model', value: model, forModel: '' })
+  const forModel = modelSuffix(tuned.configOptions.find((o) => o.id === 'model'))
+  await tune(surfaceOf(link, tuned, { forModel, first: session.first }), options, extra)
+  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId)
+  return tuned.configOptions
+}
+
+export const readTuning = (shell: Shell): Tuning => {
+  const modeId = env.RELAY_AGENT_MODE
+  const extra = envObject('RELAY_CONFIG', shell.fail)
+  const options = envObject('RELAY_OPTIONS', shell.fail)
+  return { modeId, options, extra }
+}
