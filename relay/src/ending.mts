@@ -32,6 +32,7 @@ export const warnClose = (print: Print, sessionId: string | undefined, closed: C
 }
 
 export const descendants = (pid: number): number[] => {
+  if (platform.listsPidAndParent === undefined) return []
   const { command, args } = platform.listsPidAndParent
   const listing = spawnSync(command, args, { encoding: 'utf8', timeout: 10_000, windowsHide: true })
   if (listing.status !== 0) return []

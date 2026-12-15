@@ -8,7 +8,7 @@ export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
 export type Platform = {
   spawnHarness(bin: string, args: readonly string[]): Harness
-  readonly listsPidAndParent: { readonly command: string; readonly args: readonly string[] }
+  readonly listsPidAndParent?: { readonly command: string; readonly args: readonly string[] }
   killTree(pid: number, exited: boolean): void
   treeAlive(pid: number): boolean
   stillRunning(pids: readonly number[]): number[]
@@ -88,19 +88,9 @@ const defaultRunSync = (command: string, args: readonly string[]): RunSyncResult
 export const createWin32 = (host: Win32Host = {}): Platform => {
   const runSync = host.runSync ?? defaultRunSync
   const alive = host.isPidAlive ?? pidAlive
-  const listsPidAndParent = {
-    command: 'powershell.exe',
-    args: [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
-    ],
-  } as const
   return {
     spawnHarness: (bin, args) =>
       crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
-    listsPidAndParent,
     killTree: (pid, exited) => {
       if (!exited) runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
     },

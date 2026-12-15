@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { createWin32, platform } from '../../src/platform.mts'
-import { parsePairs } from '../../src/processes.mts'
 import { backstop } from '../support/backstop.mts'
 
 const onWindows = process.platform === 'win32' ? test : () => {}
@@ -24,13 +23,7 @@ test('win32 killTree never throws, as the POSIX one never does, and runs no task
   assert.equal(calls.length, 2)
 })
 
-onWindows('win32 listsPidAndParent, killTree, treeAlive, and stillRunning work on real Windows processes', async () => {
-  const { command, args } = platform.listsPidAndParent
-  const listing = spawnSync(command, args, { encoding: 'utf8', windowsHide: true })
-  assert.equal(listing.status, 0, listing.stderr)
-  const pairs = parsePairs(listing.stdout)
-  assert.equal(pairs.get(process.pid), process.ppid)
-
+onWindows('win32 killTree, treeAlive and stillRunning work on real Windows processes', async () => {
   const childScript =
     "const { spawn } = require('node:child_process'); const grand = spawn(process.execPath, ['-e', 'console.log(\"ready\"); setInterval(() => {}, 60000)'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); grand.stdout.once('data', () => { console.log(grand.pid); }); setInterval(() => {}, 60000)"
   const proc = spawn(process.execPath, ['-e', childScript], {

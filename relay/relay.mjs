@@ -11175,18 +11175,8 @@ var defaultRunSync = (command, args2) => spawnSync(command, args2, { encoding: "
 var createWin32 = (host = {}) => {
   const runSync = host.runSync ?? defaultRunSync;
   const alive = host.isPidAlive ?? pidAlive;
-  const listsPidAndParent = {
-    command: "powershell.exe",
-    args: [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'
-    ]
-  };
   return {
     spawnHarness: (bin2, args2) => spawn(resolveCommand2(bin2), args2, { stdio: ["pipe", "pipe", "inherit"], detached: false, windowsHide: true }),
-    listsPidAndParent,
     killTree: (pid, exited) => {
       if (!exited) runSync("taskkill", ["/T", "/F", "/PID", String(pid)]);
     },
@@ -11245,6 +11235,7 @@ var warnClose = (print, sessionId, closed, timedOut) => {
   notice(print, sessionId, title);
 };
 var descendants = (pid) => {
+  if (platform.listsPidAndParent === void 0) return [];
   const { command, args: args2 } = platform.listsPidAndParent;
   const listing = spawnSync2(command, args2, { encoding: "utf8", timeout: 1e4, windowsHide: true });
   if (listing.status !== 0) return [];
