@@ -99,9 +99,9 @@ test('resuming an agent forgotten in another session does not write its record b
   const engine = { provider: { plugin: 'engine', tier: 'core' }, parentModel: 'haiku', background: true, fork: false } as const
   await $.agent.spawn({ ...spawn, ...engine })
   store.seed('c1', { harness: 'codex', session: 'cs-1' })
-  await $.agent.spawn({ ...spawn, ...engine, resume: 'c1' } as never)
+  await $.agent.spawn({ ...spawn, ...engine, resume: { agentId: 'c1' } })
   store.held.set('agent:c1', { forgotten: true })
-  await $.agent.spawn({ ...spawn, ...engine, resume: 'c1' } as never)
+  await $.agent.spawn({ ...spawn, ...engine, resume: { agentId: 'c1' } })
   expect(store.held.get('agent:c1')).toEqual({ forgotten: true })
 })
 
@@ -113,7 +113,7 @@ test('resuming an agent forgotten elsewhere from a session that never held it do
   store.held.set('agent:c1', { forgotten: true })
   const spawn = { tool_use_id: 'toolu_1', subagentType: 'via:codex', prompt: 'go', description: 'd' }
   const engine = { provider: { plugin: 'engine', tier: 'core' }, parentModel: 'haiku', background: true, fork: false } as const
-  await $.agent.spawn({ ...spawn, ...engine, resume: 'c1' } as never)
+  await $.agent.spawn({ ...spawn, ...engine, resume: { agentId: 'c1' } })
   expect(store.held.get('agent:c1')).toEqual({ forgotten: true })
   expect(store.held.get('agent-ids')).toBeUndefined()
 })
@@ -123,7 +123,8 @@ test('a forget that lands while a turn starts answers that it was forgotten inst
   let pending: unknown[] | undefined
   on('store.get', { key: 'agent:a1' }, (_, e, next) => {
     if (pending === undefined) return next(e)
-    return { value: pending.length > 1 ? pending.shift() : pending[0] }
+    const value = pending.length > 1 ? pending.shift() : pending[0]
+    return { value, ...(e.isVersioned ? { version: store.held.version('agent:a1') } : {}) }
   })
   const store = arrange(on, spawns, split(lines))
   store.seed('a1', { session: 'pi-a1' })

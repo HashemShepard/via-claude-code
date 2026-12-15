@@ -24,7 +24,8 @@ export type Records = {
   cleared?: true
 }
 
-const KEPT = 50
+export const KEPT = 50
+const TRIES = 3
 const REPORT_KEPT = 16_000
 const keyOf = (agentId: string) => `agent:${agentId}`
 type Store = Pick<EngineInterface, 'store' | 'ui'>
@@ -57,6 +58,9 @@ export async function recordOf(world: Records, $: Store, agentId: string): Promi
   return stored
 }
 
+const isForgotten = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && (value as { forgotten?: unknown }).forgotten === true
+
 export async function forgottenElsewhere(world: Records, $: Store, agentId: string): Promise<boolean> {
   let held: unknown
   try {
@@ -65,7 +69,13 @@ export async function forgottenElsewhere(world: Records, $: Store, agentId: stri
     unsaved(world, $, error)
     return false
   }
-  return typeof held === 'object' && held !== null && (held as { forgotten?: unknown }).forgotten === true
+  return isForgotten(held)
+}
+
+export async function storedRecord($: Store, agentId: string): Promise<AgentRecord | 'forgotten' | undefined> {
+  const held = await $.store.get(keyOf(agentId))
+  if (isForgotten(held)) return 'forgotten'
+  return isRecord(held) ? held : undefined
 }
 
 function persist(world: Records, $: Store, write: () => Promise<void>): Promise<void> {
@@ -83,21 +93,39 @@ function stored(record: AgentRecord): AgentRecord {
   return saved
 }
 
-export function createRecord(world: Records, $: Store, agentId: string, record: AgentRecord): Promise<void> {
-  world.records.set(agentId, record)
-  return persist(world, $, async () => {
-    if (await forgottenElsewhere(world, $, agentId)) {
+type At = { key: string; version: number; newest: boolean }
+
+async function landed($: Store, { key, version, newest }: At, value: AgentRecord): Promise<boolean> {
+  if (!newest) return (await $.store.set(key, value, { ifVersion: version })).isSet
+  if (version !== 0 && !(await $.store.delete(key, { ifVersion: version })).isDeleted) return false
+  return (await $.store.set(key, value, { ifVersion: 0 })).isSet
+}
+
+async function written($: Store, agentId: string, record: AgentRecord, newest: boolean): Promise<void> {
+  const key = keyOf(agentId)
+  for (let tries = 0; tries < TRIES; tries += 1) {
+    if (record.forgotten) return
+    const held = await $.store.get(key, { isVersioned: true })
+    if (isForgotten(held.value)) {
       record.forgotten = true
       return
     }
+    if (await landed($, { key, version: held.version, newest }, stored(record))) return
+  }
+  throw new Error(`another session kept changing ${key}`)
+}
+
+export function createRecord(world: Records, $: Store, agentId: string, record: AgentRecord): Promise<void> {
+  world.records.set(agentId, record)
+  return persist(world, $, async () => {
     if (!world.cleared) {
       world.cleared = true
       await $.store.delete('agents').catch(() => undefined)
       await $.store.delete('agent-ids').catch(() => undefined)
       await $.store.delete('forgotten-ids').catch(() => undefined)
     }
-    await $.store.delete(keyOf(agentId)).catch(() => undefined)
-    await $.store.set(keyOf(agentId), stored(record))
+    await written($, agentId, record, true)
+    if (record.forgotten) return
     const kept = (await $.store.keys()).filter((key) => key.startsWith('agent:'))
     for (const old of kept.splice(0, Math.max(0, kept.length - KEPT))) await $.store.delete(old).catch(() => undefined)
   })
@@ -108,14 +136,7 @@ export function updateRecord(world: Records, $: Store, agentId: string, change: 
   if (held === undefined) return Promise.resolve()
   Object.assign(held, change)
   if (held.rebuilt || held.forgotten) return Promise.resolve()
-  const snapshot = stored(held)
-  return persist(world, $, async () => {
-    if (await forgottenElsewhere(world, $, agentId)) {
-      held.forgotten = true
-      return
-    }
-    await $.store.set(keyOf(agentId), snapshot)
-  })
+  return persist(world, $, () => written($, agentId, held, false))
 }
 
 export async function freshRecord(world: Records, $: Store, agentId: string): Promise<AgentRecord | undefined> {

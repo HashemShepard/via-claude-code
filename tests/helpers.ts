@@ -2,6 +2,7 @@ import type { AgentInfo, SessionMessage, TurnStepChunk, TurnStepInput } from 'cl
 import { expect, mock, type TestBody } from 'claude-code/testing'
 import type { AgentRecord } from '../hooks/agents/record'
 import type { World } from '../hooks/world'
+import { Versioned } from './store'
 
 type TestDollar = Parameters<TestBody>[0]
 export type TestOn = Parameters<TestBody>[1]
@@ -256,21 +257,14 @@ export function testWorld(given: Partial<World> = {}): World {
 }
 
 export function agentStore(on: TestOn, records: Record<string, Partial<AgentRecord> & { harness: string }> = {}) {
-  const held = new Map<string, unknown>(
-    Object.entries(records).map(([id, record]) => [`agent:${id}`, { handback: false, mode: 'default', ...record }]),
-  )
+  const held = new Versioned()
+  for (const [id, record] of Object.entries(records)) held.set(`agent:${id}`, { handback: false, mode: 'default', ...record })
   const ours = (key: string) => key.startsWith('agent')
-  on('store.get', (_, e, next) => (ours(e.key) ? { value: held.get(e.key) } : next(e)))
-  on('store.set', (_, e, next) => {
-    if (!ours(e.key)) return next(e)
-    held.set(e.key, e.value)
-    return { value: undefined }
-  })
-  on('store.delete', (_, e, next) => {
-    if (!ours(e.key)) return next(e)
-    held.delete(e.key)
-    return { value: undefined }
-  })
+  on('store.get', (_, e, next) =>
+    ours(e.key) ? { value: held.get(e.key), ...(e.isVersioned ? { version: held.version(e.key) } : {}) } : next(e),
+  )
+  on('store.set', (_, e, next) => (ours(e.key) ? { value: held.write(e.key, e.value, e.ifVersion) } : next(e)))
+  on('store.delete', (_, e, next) => (ours(e.key) ? { value: held.remove(e.key, e.ifVersion) } : next(e)))
   on('store.keys', () => ({ value: [...held.keys()] }))
   return {
     record: (id: string) => held.get(`agent:${id}`) as AgentRecord | undefined,

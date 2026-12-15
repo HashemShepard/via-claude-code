@@ -1,26 +1,59 @@
 import { expect, test } from 'claude-code/testing'
 import { createRecord, forgetRecord, type Records, recordOf, updateRecord } from '../hooks/agents/record'
+import { Versioned } from './store'
 
 type Engine = Parameters<typeof createRecord>[1]
 
-function memory() {
-  const held = new Map<string, unknown>()
+type Read = (key: string, isVersioned?: boolean) => void
+
+function memory(onRead: Read = () => undefined) {
+  const held = new Versioned()
   const logged: string[] = []
   const $ = {
     store: {
-      get: async (key: string) => held.get(key),
-      set: async (key: string, value: unknown) => {
-        held.set(key, value)
+      get: async (key: string, options?: { isVersioned?: true }) => {
+        const value = held.read(key, options?.isVersioned)
+        onRead(key, options?.isVersioned)
+        return value
       },
-      delete: async (key: string) => {
-        held.delete(key)
-      },
+      set: async (key: string, value: unknown, options?: { ifVersion: number }) => held.write(key, value, options?.ifVersion),
+      delete: async (key: string, options?: { ifVersion: number }) => held.remove(key, options?.ifVersion),
       keys: async () => [...held.keys()],
     },
     ui: { log: (text: string) => logged.push(text) },
   }
   return { held, $: $ as unknown as Engine, logged }
 }
+
+function forgetAfterRead(key: string) {
+  let armed = false
+  const store = memory((read) => {
+    if (!armed || read !== key) return
+    armed = false
+    store.held.set(key, { forgotten: true })
+  })
+  return { ...store, arm: () => (armed = true) }
+}
+
+test('a forget from another session that lands between the read and the write of an update stays', async () => {
+  const { held, $, arm } = forgetAfterRead('agent:a1')
+  const w: Records = { records: new Map() }
+  await createRecord(w, $, 'a1', { harness: 'pi', handback: false, mode: 'default' })
+  arm()
+  await updateRecord(w, $, 'a1', { session: 's1' })
+  expect(held.get('agent:a1')).toEqual({ forgotten: true })
+  expect(w.records.get('a1')?.forgotten).toBe(true)
+})
+
+test('a forget from another session that lands between the read and the write of a create stays', async () => {
+  const { held, $, arm } = forgetAfterRead('agent:a1')
+  held.set('agent:a1', { harness: 'pi', handback: false, mode: 'default' })
+  const w: Records = { records: new Map() }
+  arm()
+  await createRecord(w, $, 'a1', { harness: 'pi', handback: false, mode: 'auto' })
+  expect(held.get('agent:a1')).toEqual({ forgotten: true })
+  expect(w.records.get('a1')?.forgotten).toBe(true)
+})
 
 test('the store keeps the newest 50 agents by its own keys, with no index', async () => {
   const { held, $ } = memory()

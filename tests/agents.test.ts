@@ -260,7 +260,7 @@ test("a spawn records the session's folder, which a resume keeps", async ($, on)
   await $.agent.spawn({ ...spawn, ...engine })
   expect(store.record('c1')?.cwd).toBe('/work/first')
   cwd = '/work/second'
-  await $.agent.spawn({ ...spawn, ...engine, resume: 'c1' } as never)
+  await $.agent.spawn({ ...spawn, ...engine, resume: { agentId: 'c1' } })
   expect(store.record('c1')?.cwd).toBe('/work/first')
 })
 

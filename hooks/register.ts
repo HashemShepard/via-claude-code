@@ -1,5 +1,5 @@
 import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, On, Register } from 'claude-code'
-import { createRecord, recordOf, updateRecord } from './agents/record'
+import { type AgentRecord, createRecord, KEPT, recordOf, storedRecord, updateRecord } from './agents/record'
 import type { Adapter } from './harness/adapter'
 import { HARNESSES } from './harness/harnesses'
 import { isModel, promptOf } from './harness/prompt'
@@ -122,16 +122,34 @@ async function keepSpawn({ world, e }: Spawn, $: Host, adapter: Adapter, agentId
   else await createRecord(world, $, agentId, { ...terms, description: e.description, cwd })
 }
 
-async function resumeIn({ world, e }: Spawn, $: Host): Promise<void> {
-  if (e.resume === undefined) return
-  const resumed = await recordOf(world, $, e.resume.agentId)
-  if (resumed) world.records.set(e.resume.agentId, { ...resumed, mode: e.permissionMode ?? 'default' })
+async function resumable(world: World, $: Host, agentId: string, harness: string): Promise<AgentRecord | string> {
+  const held = world.records.get(agentId)
+  if (held?.session) return held
+  await world.writing
+  const kept = await storedRecord($, agentId).catch((error: unknown) => String(error))
+  if (kept === 'forgotten')
+    return `This agent was forgotten in another Claude Code session, so its ${harness} session is gone. Start a new agent.`
+  if (typeof kept === 'string')
+    return `via can't resume this ${harness} agent: it could not read its record (${kept}). Start a new agent with the same prompt.`
+  if (kept === undefined)
+    return `via can't resume this ${harness} agent: it keeps only its last ${KEPT} agents, and this one's ${harness} session is gone. Start a new agent with the same prompt.`
+  return held && !held.rebuilt && !kept.session ? held : kept
 }
+
+async function resumeIn({ world, e }: Spawn, $: Host, adapter: Adapter): Promise<string | undefined> {
+  if (e.resume === undefined) return undefined
+  const resumed = await resumable(world, $, e.resume.agentId, adapter.name)
+  if (typeof resumed === 'string') return resumed
+  world.records.set(e.resume.agentId, { ...resumed, mode: e.permissionMode ?? 'default' })
+  return undefined
+}
+
 async function spawnedOwn(spawn: Spawn, $: Host, adapter: Adapter | undefined): Promise<AgentSpawnResult> {
   const { world, e, next } = spawn
   const choice = adapter && !e.resume ? choiceOf(world, adapter, e.prompt) : undefined
   const shown = choice && !e.workflow ? [choice.model].filter(Boolean).join(' · ') : ''
-  if (adapter) await resumeIn(spawn, $)
+  const refused = adapter ? await resumeIn(spawn, $, adapter) : undefined
+  if (refused !== undefined) return { deny: refused }
   const started = await next(
     adapter && choice ? { ...e, model: choice.model ?? adapter.name, ...(shown ? { description: `${e.description} · ${shown}` } : {}) } : e,
   )
