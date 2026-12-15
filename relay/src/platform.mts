@@ -3,14 +3,13 @@ import { statSync } from 'node:fs'
 import type { Readable, Writable } from 'node:stream'
 import { spawn as crossSpawn } from 'cross-spawn'
 import { pathCandidates } from '../../hooks/harness/core/path.ts'
-import { descendantsOf, parsePairs } from './processes.mts'
 
 export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
 export type Platform = {
   spawnHarness(bin: string, args: readonly string[]): Harness
   readonly listsPidAndParent: { readonly command: string; readonly args: readonly string[] }
-  killTree(pid: number): void
+  killTree(pid: number, exited: boolean): void
   treeAlive(pid: number): boolean
   stillRunning(pids: readonly number[]): number[]
 }
@@ -102,20 +101,10 @@ export const createWin32 = (host: Win32Host = {}): Platform => {
     spawnHarness: (bin, args) =>
       crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
     listsPidAndParent,
-    killTree: (pid) => {
-      const result = runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
-      if (result.error) throw result.error
-      if (result.status !== 0 && result.status !== 128) {
-        const detail = result.stderr?.trim() || result.stdout?.trim() || `exit ${result.status}`
-        throw new Error(`taskkill failed for pid ${pid}: ${detail}`)
-      }
+    killTree: (pid, exited) => {
+      if (!exited) runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
     },
-    treeAlive: (pid) => {
-      if (alive(pid)) return true
-      const listed = runSync(listsPidAndParent.command, listsPidAndParent.args)
-      if (listed.status !== 0) return false
-      return descendantsOf(parsePairs(listed.stdout ?? ''), pid).some(alive)
-    },
+    treeAlive: alive,
     stillRunning: (pids) => pids.filter(alive).sort((a, b) => a - b),
   }
 }
