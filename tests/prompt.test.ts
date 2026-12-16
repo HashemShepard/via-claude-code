@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { agy } from '../hooks/harness/adapters/agy'
+import { claude } from '../hooks/harness/adapters/claude'
 import { codex } from '../hooks/harness/adapters/codex'
 import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
@@ -264,7 +265,7 @@ test('help and description say every ACP harness steers mid-run and takes interr
 })
 
 test('the description says via-help is a prompt to send, not a command to run', () => {
-  for (const adapter of [pi, codex, opencode, agy, muse, mcode, STUB]) {
+  for (const adapter of [pi, codex, opencode, agy, muse, mcode, claude, STUB]) {
     expect(descriptionOf(adapter, [])).toContain('A prompt of just `via-help` lists every option.')
   }
 })
