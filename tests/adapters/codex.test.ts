@@ -1863,5 +1863,5 @@ test("a codex run hands the relay its Agent description as the new session's tit
   arrange(on, spawns, undefined, { description: 'Review the parser' })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'run the tests' })
   await runTurn($)
-  expect(spawns[0]?.env?.RELAY_TITLE).toBe('Review the parser')
+  expect(spawns[0]?.env?.RELAY_TITLE).toBe('via: Review the parser')
 })

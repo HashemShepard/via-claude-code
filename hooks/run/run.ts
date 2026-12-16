@@ -58,7 +58,7 @@ async function relayed(
   const title = world.records.get(agentId)?.description
   const data = (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
   const extra = {
-    ...(title ? { RELAY_TITLE: title } : {}),
+    ...(title ? { RELAY_TITLE: `via: ${title}` } : {}),
     ...(data ? { RELAY_TRACE: `${data}/traces/${agentId}-${await $.clock.now()}.jsonl` } : {}),
   } satisfies RelayEnv
   return {

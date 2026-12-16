@@ -1063,7 +1063,7 @@ test('a spawn that saves its record while the first step reads the roster keeps 
   })
   release()
   await first
-  expect(spawns[0]?.env).toMatchObject({ RELAY_POLICY: 'deny', VIA_PI_TOOLS: 'read,grep,find,ls', RELAY_TITLE: 'd' })
+  expect(spawns[0]?.env).toMatchObject({ RELAY_POLICY: 'deny', VIA_PI_TOOLS: 'read,grep,find,ls', RELAY_TITLE: 'via: d' })
   expect(store.record('a1')?.mode).toBe('plan')
 })
 
