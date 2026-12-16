@@ -2,6 +2,7 @@ import type { EngineInterface } from 'claude-code'
 import { dataDir } from '../shared/data'
 import type { Adapter } from './adapter'
 import { lockedVersion } from './core/lock'
+import { pathCandidates } from './core/path'
 
 type Engine = Pick<EngineInterface, 'process' | 'env' | 'fs' | 'plugin'>
 export type Installs = {
@@ -151,4 +152,16 @@ export async function relayReady(world: Installs, $: Engine, adapter: Adapter, l
       return `${adapter.name} could not install ${latest ? `${name}@latest` : pin} (npm ci): ${String((error as { message?: unknown })?.message ?? error)}`
     },
   )
+}
+
+export async function onPath($: Pick<EngineInterface, 'env' | 'fs'>, bin: string): Promise<boolean> {
+  const found = await Promise.all(
+    pathCandidates(bin, (await $.env.get('PATH')) ?? '', await $.env.get('PATHEXT')).map((candidate) =>
+      $.fs.stat(candidate).then(
+        (s) => s.kind === 'file',
+        () => false,
+      ),
+    ),
+  )
+  return found.includes(true)
 }

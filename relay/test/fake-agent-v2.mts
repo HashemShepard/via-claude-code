@@ -81,6 +81,15 @@ const question = (mode: string): acp.CreateElicitationRequest => {
   }
 }
 
+let sessionOpened = false
+const QUOTA_POOLS: acp.QuotaPool[] = [
+  {
+    poolId: 'plan',
+    label: 'Plan usage',
+    state: 'available',
+    meters: [{ meterId: 'seven_day', label: 'Weekly limit', usedPercent: 51.6, window: 'P7D', resetsAt: '2026-12-17T01:00:01.000Z' }],
+  },
+]
 const textOf = (prompt: readonly acp.ContentBlock[]) => prompt.flatMap((b) => (acp.ContentBlock.isText(b) ? [b.text] : [])).join('')
 
 await acp
@@ -92,6 +101,7 @@ await acp
       protocolVersion: acp.PROTOCOL_VERSION,
       info: { name: 'fake-v2', version: '1.0.0' },
       capabilities: {
+        ...(process.env.FAKE_QUOTA ? { quota: {} } : {}),
         session: {
           prompt: { image: {} },
           ...(process.env.FAKE_TITLE ? { title: {} } : {}),
@@ -100,7 +110,13 @@ await acp
       },
     }
   })
+  .onRequest(acp.methods.agent.quota.status, () => {
+    log('quota')
+    if (process.env.FAKE_QUOTA === 'broken') throw acp.RequestError.internalError(undefined, 'usage service is down')
+    return { pools: process.env.FAKE_QUOTA === 'session' && !sessionOpened ? [] : QUOTA_POOLS }
+  })
   .onRequest(acp.methods.agent.session.new, () => {
+    sessionOpened = true
     log('new')
     if (process.env.FAKE_NEW === 'auth') throw acp.RequestError.authRequired()
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')

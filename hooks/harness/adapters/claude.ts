@@ -1,6 +1,7 @@
 import type { Adapter } from '../adapter'
+import { relayPools } from '../core/quota'
 import { relayEvents } from '../core/relay-events'
-import { type AcpSpec, acpForget, acpStart } from '../spec'
+import { type AcpSpec, acpForget, acpStart, acpUsage } from '../spec'
 
 const CLAUDE: AcpSpec = {
   name: 'claude',
@@ -18,6 +19,7 @@ const CLAUDE: AcpSpec = {
     auto: { agentMode: 'auto', policy: 'ask' },
   },
   thinking: 'effort',
+  quota: 'session',
 }
 
 const ALIASES = ['fable', 'opus', 'sonnet', 'haiku']
@@ -64,6 +66,13 @@ export const claude = {
       if (installed === undefined) throw new Error('claude-agent-acp is not installed')
       return acpForget(CLAUDE, { root, session, command: ['node', installed] })
     },
+  },
+  usage: {
+    request: ({ root, installed }) => {
+      if (installed === undefined) throw new Error('claude-agent-acp is not installed')
+      return acpUsage(CLAUDE, { root, command: ['node', installed] })
+    },
+    pools: relayPools,
   },
   events: () => relayEvents('claude'),
 } as const satisfies Adapter

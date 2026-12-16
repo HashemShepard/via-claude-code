@@ -1,4 +1,5 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
+import type { RelayLineOf } from '../../hooks/harness/core/wire-relay.ts'
 import type { Shell } from './shell.mts'
 
 type Banner = { readonly text: string; seen: string }
@@ -68,6 +69,23 @@ export const forgetSession = async (
     },
   )
   shell.out({ relay: 'forgotten', sessionId, how: gone ? 'gone' : how })
+  return shell.stop(0)
+}
+
+export const NO_QUOTA = 'the agent reports no quota over ACP'
+
+export const reportQuota = async (
+  shell: Shell,
+  ask: () => Promise<{ pools: RelayLineOf<'quota'>['pools'] }>,
+  open: () => Promise<unknown>,
+): Promise<void> => {
+  const read = () => ask().catch((error: unknown) => shell.fail(`could not read the quota: ${shell.reason(error)}`))
+  let { pools } = await read()
+  if (pools.length === 0 && shell.quota === 'session') {
+    await openSession(shell, undefined, open, open)
+    ;({ pools } = await read())
+  }
+  shell.out({ relay: 'quota', pools })
   return shell.stop(0)
 }
 

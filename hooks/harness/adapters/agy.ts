@@ -1,4 +1,5 @@
 import type { Adapter, Norm } from '../adapter'
+import { agyPools } from '../core/quota'
 import { relayEvents } from '../core/relay-events'
 import { type AcpSpec, acpStart } from '../spec'
 
@@ -36,6 +37,7 @@ export const agy = {
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(AGY, { root, prompt, readOnly: false, mode, steering, files, session, model: choice.model, thinking: choice.thinking }),
   reopen: { argv: (session) => ['agy', '--conversation', session], midRun: false },
+  usage: { request: () => ({ argv: ['agy', 'usage', '--json'], env: {} }), pools: agyPools },
   events: () => {
     const read = relayEvents('agy')
     const commands = new Set<string>()

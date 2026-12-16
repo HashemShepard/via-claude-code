@@ -327,6 +327,146 @@ test("a spawn records the session's folder, which a resume keeps", async ($, on)
   expect(store.record('c1')?.cwd).toBe('/work/first')
 })
 
+const FILE = { kind: 'file', size: 1, mtimeMs: 0, isLink: false } as const
+const CLAUDE_LOCK = JSON.stringify({ packages: { 'node_modules/@agentclientprotocol/claude-agent-acp': { version: '0.118.1' } } })
+const CODEX_LOCK = JSON.stringify({ packages: { 'node_modules/@agentclientprotocol/codex-acp': { version: '9.4.2' } } })
+const CODEX_POOLS = [
+  {
+    poolId: 'codex',
+    state: 'available',
+    meters: [
+      { meterId: 'primary', label: '5h limit', usedPercent: 0, window: 'PT5H', resetsAt: '2026-12-17T03:59:02.000Z' },
+      { meterId: 'secondary', label: 'Weekly limit', usedPercent: 22, window: 'P7D', resetsAt: '2026-12-19T03:59:58.000Z' },
+    ],
+  },
+  {
+    poolId: 'credits',
+    label: 'Credits',
+    state: 'exhausted',
+    meters: [{ meterId: 'balance', remaining: 0, unit: 'credits', status: 'exceeded' }],
+  },
+]
+const CLAUDE_POOLS = [
+  {
+    poolId: 'plan',
+    label: 'Plan usage',
+    state: 'available',
+    meters: [{ meterId: 'seven_day', label: 'Weekly limit', usedPercent: 52.3, window: 'P7D', resetsAt: '2026-12-17T01:00:01.000Z' }],
+  },
+]
+const AGY_USAGE = JSON.stringify({
+  conversation_id: '',
+  status: 'SUCCESS',
+  response: 'Gemini Models\tWeekly Limit Remaining\t19%\t2026-12-17T19:59:05Z\n',
+  command: {
+    name: 'usage',
+    data: {
+      groups: [
+        {
+          name: 'Gemini Models',
+          description: 'Models within this group: Gemini 4 Hydrogen',
+          buckets: [
+            {
+              id: 'gemini-weekly',
+              name: 'Weekly Limit Remaining',
+              window: 'weekly',
+              remaining_fraction: 0.18906639516353607,
+              reset_time: '2026-12-17T19:59:05Z',
+            },
+          ],
+        },
+      ],
+    },
+  },
+})
+const AGY_POOLS = [
+  {
+    poolId: 'Gemini Models',
+    label: 'Gemini Models',
+    description: 'Models within this group: Gemini 4 Hydrogen',
+    meters: [{ meterId: 'gemini-weekly', label: 'weekly limit', usedPercent: 81.1, resetsAt: '2026-12-17T19:59:05Z' }],
+  },
+]
+const quotaLine = (pools: unknown) => `${JSON.stringify({ relay: 'quota', pools })}\n`
+
+function installed(on: TestOn, bins: readonly string[]) {
+  mock.env(on, { ...ENV, PATH: '/bin' })
+  on('fs.stat', (_, e) => {
+    if (e.path.startsWith('/bin/') && !bins.includes(e.path.slice(5))) throw new Error('ENOENT')
+    return { value: FILE }
+  })
+  on('fs.read', (_, e) => ({ value: e.path.endsWith('/relay/claude-agent-acp/package-lock.json') ? CLAUDE_LOCK : CODEX_LOCK }))
+  pluginData(on)
+}
+
+test('usage asks each installed harness for what is left of its plan: Codex and claude through the relay, agy through its own CLI', async ($, on) => {
+  installed(on, ['codex', 'agy', 'opencode', 'claude'])
+  const ran = processes(on, (argv) => {
+    if (argv.join(' ') === 'agy usage --json') return { exitCode: 0, stdout: AGY_USAGE }
+    return { exitCode: 0, stdout: quotaLine(argv.some((word) => word.includes('claude-agent-acp')) ? CLAUDE_POOLS : CODEX_POOLS) }
+  })
+  const usage = await call($, { action: 'usage' })
+  expect(usage.isError).toBe(false)
+  expect(JSON.parse(usage.text)).toEqual([
+    { harness: 'codex', pools: CODEX_POOLS },
+    { harness: 'agy', pools: AGY_POOLS },
+    { harness: 'opencode', why: 'opencode reports no usage to via.' },
+    { harness: 'claude', pools: CLAUDE_POOLS },
+  ])
+  const asked = (word: string) => ran.find((r) => r.argv.some((arg) => arg.includes(word)))
+  expect(ran.length).toBe(3)
+  expect([asked('codex-acp'), asked('agy'), asked('claude-agent-acp')]).toEqual([
+    {
+      argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', expect.stringContaining('/acp/codex-acp-9.4.2/')],
+      cwd: '/home/u',
+      env: { RELAY_QUOTA: '1', RELAY_ACP: '2', CODEX_PATH: 'codex' },
+      stdin: '',
+    },
+    { argv: ['agy', 'usage', '--json'], cwd: '/home/u', env: {}, stdin: '' },
+    {
+      argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', expect.stringContaining('/acp/claude-agent-acp-0.118.1/')],
+      cwd: '/home/u',
+      env: { RELAY_QUOTA: 'session', RELAY_ACP: '2', CLAUDE_CODE_EXECUTABLE: 'claude' },
+      stdin: '',
+    },
+  ])
+})
+
+test('usage of one harness asks that harness alone, and says why when it gave no usage', async ($, on) => {
+  installed(on, ['codex', 'agy', 'claude'])
+  const ran = processes(on, (argv) => {
+    if (argv[0] === 'agy')
+      return {
+        exitCode: 0,
+        stdout: '{"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"w","remaining_fraction":null}]}]}}}',
+      }
+    if (argv.some((word) => word.includes('claude-agent-acp'))) return { exitCode: 0, stdout: quotaLine([]) }
+    return { exitCode: 1, stdout: `${JSON.stringify({ relay: 'error', message: 'the agent is not signed in' })}\n` }
+  })
+  for (const [harness, why] of [
+    ['codex', 'codex did not report its usage: the agent is not signed in.'],
+    ['agy', 'agy did not report its usage: via could not read what it printed.'],
+    ['claude', 'claude reported no usage data.'],
+  ] as const) {
+    const before = ran.length
+    expect(JSON.parse((await call($, { action: 'usage', harness })).text)).toEqual([{ harness, why }])
+    expect(ran.length - before).toBe(1)
+  }
+})
+
+test('usage refuses a harness via does not drive or that is not installed, by name', async ($, on) => {
+  installed(on, ['codex'])
+  processes(on)
+  expect(await call($, { action: 'usage', harness: 'cursor' })).toEqual({
+    text: 'via drives no harness named cursor: pi, codex, agy, opencode, muse, mcode or claude.',
+    isError: true,
+  })
+  expect(await call($, { action: 'usage', harness: 'agy' })).toEqual({
+    text: 'agy is not installed: via found no agy on PATH.',
+    isError: true,
+  })
+})
+
 test('the tool is registered at session start, behind ToolSearch', async ($, on) => {
   mock.env(on, { PATH: '', HOME: '/home/u' })
   on('session.model', () => ({ value: 'claude-haiku-5-5' }))

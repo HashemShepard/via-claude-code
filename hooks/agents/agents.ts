@@ -3,6 +3,7 @@ import type { World } from '../world'
 import { forget } from './forget'
 import { type AgentRecord, forgottenElsewhere, freshRecord } from './record'
 import { type Engine, failed, live, markedRunning, type Outcome, type Subject } from './subject'
+import { usage } from './usage'
 
 const AGENTS_TOOL = 'agents'
 
@@ -13,12 +14,14 @@ export const AGENTS_SPEC = {
     "- list: the running and recent agents in this session, each agent: harness, title, whether it is running, and the shell command that opens its session in the harness's own UI (or why it cannot be opened now). An earlier agent is opened or forgotten by its id.",
     '- open (agent): that command alone. Run it in a terminal pane for the person to watch or take over; via opens nothing.',
     "- forget (agent): deletes the agent's harness session and via's record of it, once the person says yes in a dialog. The agent can no longer be resumed.",
+    "- usage (harness, optional): what each installed harness reports is used of the person's plan, as pools of meters (percent used, when it resets). Codex, claude and agy report it; the others say why not. Check it before a large run, to pick a harness with room.",
   ].join('\n'),
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'open', 'forget'] },
+      action: { type: 'string', enum: ['list', 'open', 'forget', 'usage'] },
       agent: { type: 'string', description: 'The agent id from list (open and forget).' },
+      harness: { type: 'string', description: 'One harness by name, such as codex (usage). Omit for all installed.' },
     },
     required: ['action'],
     additionalProperties: false,
@@ -159,9 +162,15 @@ async function subjectOf($: Engine, world: World, agentId: string): Promise<Subj
   }
 }
 
-export async function agentsCall($: Engine, world: World, input: { action?: unknown; agent?: unknown }): Promise<Outcome> {
+export async function agentsCall(
+  $: Engine,
+  world: World,
+  input: { action?: unknown; agent?: unknown; harness?: unknown },
+): Promise<Outcome> {
   if (input.action === 'list') return { result: await list($, world) }
-  if (input.action !== 'open' && input.action !== 'forget') return failed('action must be list, open or forget.')
+  if (input.action === 'usage')
+    return usage($, world, typeof input.harness === 'string' && input.harness.trim() ? input.harness.trim() : undefined)
+  if (input.action !== 'open' && input.action !== 'forget') return failed('action must be list, open, forget or usage.')
   const agentId = typeof input.agent === 'string' ? input.agent.trim() : ''
   if (!agentId) return failed(`${input.action} needs an agent: an id from list.`)
   const subject = await subjectOf($, world, agentId)

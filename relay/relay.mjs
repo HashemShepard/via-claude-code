@@ -10967,6 +10967,17 @@ var forgetSession = async (shell, sessionId, offered, call) => {
   shell.out({ relay: "forgotten", sessionId, how: gone ? "gone" : how });
   return shell.stop(0);
 };
+var NO_QUOTA = "the agent reports no quota over ACP";
+var reportQuota = async (shell, ask2, open2) => {
+  const read = () => ask2().catch((error2) => shell.fail(`could not read the quota: ${shell.reason(error2)}`));
+  let { pools } = await read();
+  if (pools.length === 0 && shell.quota === "session") {
+    await openSession(shell, void 0, open2, open2);
+    ({ pools } = await read());
+  }
+  shell.out({ relay: "quota", pools });
+  return shell.stop(0);
+};
 var lostSession = (shell, error2) => {
   const message = shell.reason(error2);
   const rawData = error2?.data;
@@ -11799,6 +11810,7 @@ var drive = async (run) => {
     await forgetV1(run, init);
     return void 0;
   }
+  if (shell.quota) return shell.fail(NO_QUOTA);
   const resume = env.RELAY_SESSION;
   const opened = await openSession(
     shell,
@@ -16181,6 +16193,15 @@ var drive2 = async (ctx, shell, st) => {
     await forgetV2(ctx, shell, offered);
     return void 0;
   }
+  if (shell.quota) {
+    if (init.capabilities?.quota == null) return shell.fail(NO_QUOTA);
+    await reportQuota(
+      shell,
+      () => ctx.request(methods2.agent.quota.status, {}),
+      () => ctx.request(methods2.agent.session.new, { cwd: cwd2, mcpServers: [] })
+    );
+    return void 0;
+  }
   const resume = env.RELAY_SESSION;
   st.sessionId = resume;
   const opened = await openSession(
@@ -16481,7 +16502,9 @@ var policy = env.RELAY_POLICY ?? "deny";
 if (!["allow", "deny", "ask"].includes(policy)) fail(`RELAY_POLICY must be allow, deny or ask, not ${policy}`);
 var cwd = process.cwd();
 var forget = env.RELAY_DELETE;
-var stdin = forget ? void 0 : stdinLines();
+var quota = env.RELAY_QUOTA;
+if (quota !== void 0 && quota !== "1" && quota !== "session") fail(`RELAY_QUOTA must be 1 or session, not ${quota}`);
+var stdin = forget || quota ? void 0 : stdinLines();
 var requested = stdin === void 0 ? "" : requestLine(await stdin.request ?? "");
 var prompt = requested ?? fail("stdin must start with the request, one JSON string on its own line");
 trace("prompt", prompt);
@@ -16645,6 +16668,7 @@ var result = await (env.RELAY_ACP === "2" ? connectV2 : connectV1)({
   prompt,
   cwd,
   forget,
+  quota,
   out,
   fail,
   end,

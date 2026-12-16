@@ -42,7 +42,7 @@ async function askForget($: Engine, forgetting: Forgetting): Promise<Outcome | u
   return undefined
 }
 
-function relayLines(stdout: string): RelayLine[] {
+export function relayLines(stdout: string): RelayLine[] {
   return stdout
     .split('\n')
     .flatMap((line): RelayLine[] => {
@@ -56,7 +56,7 @@ function relayLines(stdout: string): RelayLine[] {
     .filter((line) => typeof line.relay === 'string')
 }
 
-function failureWhy(said: readonly RelayLine[], ran: Ran): unknown {
+export function failureWhy(said: readonly RelayLine[], ran: Ran): unknown {
   return said.find((line) => line.relay === 'error')?.message ?? (ran.stderr.trim().split('\n').pop() || `exit ${ran.exitCode}`)
 }
 

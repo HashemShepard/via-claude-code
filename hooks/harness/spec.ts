@@ -48,6 +48,7 @@ export type AcpSpec = {
   readonly acp?: 2
   readonly modes: AcpModes
   readonly thinking?: string
+  readonly quota?: '1' | 'session'
 }
 
 export type AcpRun = {
@@ -79,6 +80,16 @@ export function acpForget(
   return {
     argv: relayArgv(config.root, config.command ?? spec.command),
     env: { ...({ RELAY_DELETE: config.session, ...(spec.acp === 2 ? { RELAY_ACP: '2' } : {}) } satisfies RelayEnv), ...(spec.env ?? {}) },
+  }
+}
+
+export function acpUsage(
+  spec: AcpSpec,
+  config: { root: string; command?: readonly string[] },
+): { argv: readonly string[]; env: Record<string, string> } {
+  return {
+    argv: relayArgv(config.root, config.command ?? spec.command),
+    env: { ...({ RELAY_QUOTA: spec.quota ?? '1', ...(spec.acp === 2 ? { RELAY_ACP: '2' } : {}) } satisfies RelayEnv), ...(spec.env ?? {}) },
   }
 }
 

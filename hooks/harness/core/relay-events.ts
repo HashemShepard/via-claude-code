@@ -99,6 +99,7 @@ const relayKinds: RelayHandlers = {
   agent_exit: () => [],
   done: () => [],
   forgotten: () => [],
+  quota: () => [],
 }
 
 const relayLine = (state: RelayState, event: Heard): Norm[] => {

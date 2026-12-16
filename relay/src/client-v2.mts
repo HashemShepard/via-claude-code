@@ -6,7 +6,7 @@ import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
-import { forgetSession, openSession, pause } from './session.mts'
+import { forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
 import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
@@ -69,6 +69,15 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const offered = init.capabilities?.session
   if (shell.forget) {
     await forgetV2(ctx, shell, offered)
+    return undefined
+  }
+  if (shell.quota) {
+    if (init.capabilities?.quota == null) return shell.fail(NO_QUOTA)
+    await reportQuota(
+      shell,
+      () => ctx.request(acp.methods.agent.quota.status, {}),
+      () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers: [] }),
+    )
     return undefined
   }
   const resume = env.RELAY_SESSION

@@ -68,7 +68,9 @@ if (!['allow', 'deny', 'ask'].includes(policy)) fail(`RELAY_POLICY must be allow
 const cwd = process.cwd()
 
 const forget = env.RELAY_DELETE
-const stdin = forget ? undefined : stdinLines()
+const quota = env.RELAY_QUOTA
+if (quota !== undefined && quota !== '1' && quota !== 'session') fail(`RELAY_QUOTA must be 1 or session, not ${quota}`)
+const stdin = forget || quota ? undefined : stdinLines()
 const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?? '')
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
@@ -247,6 +249,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   prompt,
   cwd,
   forget,
+  quota,
   out,
   fail,
   end,

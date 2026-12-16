@@ -1,7 +1,8 @@
 import { isRecord } from '../../shared/json'
 import type { Adapter, Choice, Mode } from '../adapter'
+import { relayPools } from '../core/quota'
 import { relayEvents } from '../core/relay-events'
-import { type AcpMode, type AcpSpec, acpForget, acpMode, acpStart } from '../spec'
+import { type AcpMode, type AcpSpec, acpForget, acpMode, acpStart, acpUsage } from '../spec'
 
 const CODEX: AcpSpec = {
   name: 'codex',
@@ -105,6 +106,13 @@ export const codex = {
       return acpForget(CODEX, { root, session, command: ['node', installed] })
     },
     note: 'Codex deletes it for good, archive included.',
+  },
+  usage: {
+    request: ({ root, installed }) => {
+      if (installed === undefined) throw new Error('codex-acp is not installed')
+      return acpUsage(CODEX, { root, command: ['node', installed] })
+    },
+    pools: relayPools,
   },
   events: () => relayEvents('codex'),
 } as const satisfies Adapter

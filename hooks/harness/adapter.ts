@@ -3,6 +3,7 @@ import type { ProcessSpawnRequest } from 'claude-code'
 export type { Ask, Mode, Norm, Question } from './core/norm'
 
 import type { Mode, Norm } from './core/norm'
+import type { QuotaPool } from './core/wire-relay'
 
 export type Choice = {
   model?: string
@@ -46,6 +47,10 @@ export type Adapter = {
   readonly forget?: {
     request(config: { root: string; session: string; installed?: string }): { argv: readonly string[]; env: Record<string, string> }
     readonly note?: string
+  }
+  readonly usage?: {
+    request(config: { root: string; installed?: string }): { argv: readonly string[]; env: Record<string, string> }
+    pools(stdout: string): readonly QuotaPool[] | undefined
   }
   start(config: {
     choice: Choice

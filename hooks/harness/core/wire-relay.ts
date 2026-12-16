@@ -11,6 +11,7 @@ export type RelayEnv = {
   readonly RELAY_CONFIG?: string
   readonly RELAY_OPTIONS?: string
   readonly RELAY_DELETE?: string
+  readonly RELAY_QUOTA?: '1' | 'session'
   readonly RELAY_TITLE?: string
   readonly RELAY_TRACE?: string
 }
@@ -22,6 +23,27 @@ export type AskOption = { readonly [F in AskOptionRead]: string }
 export type RelayQuestion =
   | { readonly mode: 'form'; readonly message: string; readonly requestedSchema?: unknown }
   | { readonly mode: 'url'; readonly message: string; readonly url: string; readonly elicitationId: string }
+
+export type QuotaMeter = {
+  readonly meterId: string
+  readonly label?: string | null
+  readonly usedPercent?: number | null
+  readonly used?: number | null
+  readonly limit?: number | null
+  readonly remaining?: number | null
+  readonly unit?: string | null
+  readonly window?: string | null
+  readonly resetsAt?: string | null
+  readonly status?: string | null
+}
+
+export type QuotaPool = {
+  readonly poolId: string
+  readonly label?: string | null
+  readonly description?: string | null
+  readonly state?: string | null
+  readonly meters: readonly QuotaMeter[]
+}
 
 export type RelayLine =
   | { readonly relay: 'session'; readonly sessionId: string; readonly cwd: string }
@@ -43,6 +65,7 @@ export type RelayLine =
   | { readonly relay: 'question_closed'; readonly id: string }
   | { readonly relay: 'agent_exit'; readonly code: number | null }
   | { readonly relay: 'forgotten'; readonly sessionId: string; readonly how: 'archived' | 'deleted' | 'gone' }
+  | { readonly relay: 'quota'; readonly pools: readonly QuotaPool[] }
   | { readonly relay: 'error'; readonly message: string }
   | { readonly relay: 'done'; readonly stopReason: string | null }
 

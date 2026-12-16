@@ -22,6 +22,7 @@ export type Shell = {
   readonly prompt: string
   readonly cwd: string
   readonly forget: string | undefined
+  readonly quota: '1' | 'session' | undefined
   readonly out: (event: RelayLine | v2.UpdateSessionNotification) => void
   readonly fail: (message: string) => never
   readonly end: (message: string) => never

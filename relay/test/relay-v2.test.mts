@@ -624,6 +624,51 @@ test("an image in a v2 agent message is saved to RELAY_FILES, and printed with t
   assert.deepEqual(readFileSync(saved), Buffer.from(PNG, 'base64'))
 })
 
+const POOLS = [
+  {
+    poolId: 'plan',
+    label: 'Plan usage',
+    state: 'available',
+    meters: [{ meterId: 'seven_day', label: 'Weekly limit', usedPercent: 51.6, window: 'P7D', resetsAt: '2026-12-17T01:00:01.000Z' }],
+  },
+]
+
+test('RELAY_QUOTA prints the pools a v2 agent reports, and opens no session for them', async () => {
+  const log = logFile()
+  const run = await v2({ RELAY_QUOTA: '1', FAKE_QUOTA: 'ready', FAKE_LOG: log }, '')
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(relayEvent(run.events, 'quota'), { relay: 'quota', pools: POOLS })
+  assert.deepEqual(logged(log).slice(1), ['quota'])
+})
+
+test('RELAY_QUOTA=session opens a session for an agent that has no pools before one, then asks again', async () => {
+  const log = logFile()
+  const run = await v2({ RELAY_QUOTA: 'session', FAKE_QUOTA: 'session', FAKE_LOG: log }, '')
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(relayEvent(run.events, 'quota'), { relay: 'quota', pools: POOLS })
+  assert.deepEqual(logged(log).slice(1), ['quota', 'new', 'quota'])
+})
+
+test('RELAY_QUOTA=1 reports an empty list as it is: only RELAY_QUOTA=session opens a session', async () => {
+  const log = logFile()
+  const run = await v2({ RELAY_QUOTA: '1', FAKE_QUOTA: 'session', FAKE_LOG: log }, '')
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(relayEvent(run.events, 'quota'), { relay: 'quota', pools: [] })
+  assert.deepEqual(logged(log).slice(1), ['quota'])
+})
+
+test('RELAY_QUOTA fails by name when the agent offers no quota, or its read fails', async () => {
+  const none = await v2({ RELAY_QUOTA: '1' }, '')
+  assert.equal(none.status, 1)
+  assert.equal(relayEvent(none.events, 'error')?.message, 'the agent reports no quota over ACP')
+  const broken = await v2({ RELAY_QUOTA: '1', FAKE_QUOTA: 'broken' }, '')
+  assert.equal(broken.status, 1)
+  assert.match(String(relayEvent(broken.events, 'error')?.message), /^could not read the quota: .*usage service is down/)
+  const odd = await v2({ RELAY_QUOTA: 'yes', FAKE_QUOTA: 'ready' }, '')
+  assert.equal(odd.status, 1)
+  assert.equal(relayEvent(odd.events, 'error')?.message, 'RELAY_QUOTA must be 1 or session, not yes')
+})
+
 test('RELAY_DELETE asks a v2 agent to archive or delete the session, as it offers', async () => {
   for (const [offer, how] of [
     ['archive', 'archived'],

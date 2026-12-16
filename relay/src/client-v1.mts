@@ -5,7 +5,7 @@ import { converse, listenForInbox } from './client-v1-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
-import { forgetSession, noteBanner, openSession, pause } from './session.mts'
+import { forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
 import type { Driver } from './shell.mts'
 import { translator } from './v1.mts'
 
@@ -55,6 +55,7 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
     await forgetV1(run, init)
     return undefined
   }
+  if (shell.quota) return shell.fail(NO_QUOTA)
   const resume = env.RELAY_SESSION
   const opened = await openSession(
     shell,

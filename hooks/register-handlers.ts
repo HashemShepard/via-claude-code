@@ -1,8 +1,8 @@
 import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
 import { updateRecord } from './agents/record'
-import { pathCandidates } from './harness/core/path'
 import { HARNESSES } from './harness/harnesses'
+import { onPath } from './harness/install'
 import { cachedModels, refreshModels } from './harness/models'
 import { descriptionOf } from './harness/prompt'
 import { waitChild } from './nested/core/children'
@@ -39,18 +39,6 @@ export async function sizeWindow($: Pick<EngineInterface, 'env' | 'session'>, ma
 
 export async function clearRaised($: Pick<EngineInterface, 'env'>): Promise<void> {
   if ((await $.env.get('CLAUDE_CODE_MAX_CONTEXT_TOKENS')) === RAISED) await $.env.set('CLAUDE_CODE_MAX_CONTEXT_TOKENS', undefined)
-}
-
-async function onPath($: Pick<EngineInterface, 'env' | 'fs'>, bin: string): Promise<boolean> {
-  const found = await Promise.all(
-    pathCandidates(bin, (await $.env.get('PATH')) ?? '', await $.env.get('PATHEXT')).map((candidate) =>
-      $.fs.stat(candidate).then(
-        (s) => s.kind === 'file',
-        () => false,
-      ),
-    ),
-  )
-  return found.includes(true)
 }
 
 const modeAsks = (v: { decision: string; rule?: string; hook?: string; setting?: string; plugin?: string }) =>
@@ -163,7 +151,7 @@ export function onTools(on: On, world: World, step: string): void {
   ).catch(() => ({
     deny: 'via could not report this harness tool call.',
   }))
-  on('tool.call', { tool: AGENTS as 'Bash' }, ($, e) => agentsCall($, world, e as { action?: unknown; agent?: unknown }))
+  on('tool.call', { tool: AGENTS as 'Bash' }, ($, e) => agentsCall($, world, e as { action?: unknown; agent?: unknown; harness?: unknown }))
   on('tool.call', { tool: 'AskUserQuestion' }, ($, e, next) => showQuestions(world, $, e, next))
 }
 

@@ -799,6 +799,14 @@ test('RELAY_DELETE deletes that session and nothing else: no new session, no pro
   assert.equal(run.status, 0)
 })
 
+test('RELAY_QUOTA with a v1 agent fails by name: the relay reads quota over ACP v2 only', async () => {
+  const log = logFile()
+  const run = await fake({ RELAY_QUOTA: '1', FAKE_LOG: log })
+  assert.equal(run.status, 1)
+  assert.equal(relayEvent(run.events, 'error')?.message, 'the agent reports no quota over ACP')
+  assert.equal(logged(log).includes('new'), false)
+})
+
 test('RELAY_DELETE archives the session where the agent offers that, rather than deleting it', async () => {
   const log = logFile()
   const run = await fake({ RELAY_DELETE: 's9', FAKE_DELETE: 'archive', FAKE_LOG: log })
