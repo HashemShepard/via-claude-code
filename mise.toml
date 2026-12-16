@@ -1,4 +1,4 @@
 # `mise install` once; pnpm's store is shared, so each worktree's install is a few links.
 [tools]
 pnpm = "12.29.0"
-lefthook = "2.3.2"
+lefthook = "2.3.3"

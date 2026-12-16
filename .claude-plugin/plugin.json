@@ -29,7 +29,7 @@
   },
   "license": "MIT",
   "engines": {
-    "claude-code": ">=2.1.348"
+    "claude-code": ">=2.1.349"
   },
   "types": "./types/index.d.ts",
   "network": {

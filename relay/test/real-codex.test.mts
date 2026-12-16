@@ -69,7 +69,8 @@ test('a scripted shell command arrives as a tool call with its output, and Codex
   const [call] = toolCalls(run.events)
   assert.equal(call?.toolCallId, 'call_shell')
   assert.equal(call?.kind, 'execute')
-  assert.equal(get(call, 'rawInput', 'command'), 'echo shell-ok')
+  assert.equal(call?.title, 'echo shell-ok')
+  assert.match(String(get(call, 'rawInput', 'command')), / -l?c 'echo shell-ok'$/)
   assert.deepEqual(
     readByClaude(run.events).filter((norm) => norm.k === 'called'),
     [{ k: 'called', id: 'call_shell', output: 'shell-ok', failed: false }],
