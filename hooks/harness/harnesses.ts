@@ -5,5 +5,6 @@ import { mcode } from './adapters/mcode'
 import { muse } from './adapters/muse'
 import { opencode } from './adapters/opencode'
 import { pi } from './adapters/pi'
+import { vibe } from './adapters/vibe'
 
-export const HARNESSES = [pi, codex, agy, opencode, muse, mcode, claude] as const
+export const HARNESSES = [pi, codex, agy, opencode, muse, mcode, claude, vibe] as const

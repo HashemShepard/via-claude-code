@@ -42,6 +42,7 @@ Lines go at the top of the prompt and hold for follow-ups. Message a running age
 | `via:opencode` | [OpenCode](https://opencode.ai) | yes | yes |
 | `via:pi` | [pi](https://pi.dev) | reading tools | read-only |
 | `via:mcode` | MiniMax Code CLI | refused | refused |
+| `via:vibe` | Mistral Vibe CLI | refused | refused |
 | `via:muse` | Muse CLI | yes | read-only |
 | `via:claude` | A second Claude Code session | refused | yes |
 

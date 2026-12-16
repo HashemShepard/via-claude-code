@@ -10,7 +10,7 @@ const AGENTS_TOOL = 'agents'
 export const AGENTS_SPEC = {
   name: AGENTS_TOOL,
   description: [
-    "This session's via agents (Codex, OpenCode, agy, pi, muse, mcode and claude runs from Agent calls with a via: type), newest first. For an agent of an older session, use the harness's own resume or delete.",
+    "This session's via agents (Codex, OpenCode, agy, pi, muse, mcode, claude and vibe runs from Agent calls with a via: type), newest first. For an agent of an older session, use the harness's own resume or delete.",
     "- list: the running and recent agents in this session, each agent: harness, title, whether it is running, and the shell command that opens its session in the harness's own UI (or why it cannot be opened now). An earlier agent is opened or forgotten by its id.",
     '- open (agent): that command alone. Run it in a terminal pane for the person to watch or take over; via opens nothing.',
     "- forget (agent): deletes the agent's harness session and via's record of it, once the person says yes in a dialog. The agent can no longer be resumed.",
