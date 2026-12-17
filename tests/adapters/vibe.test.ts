@@ -99,7 +99,7 @@ test('a config line is refused: a vibe session offers no option that tunes the m
 
 for (const [mode, agentMode, policy] of [
   ['acceptEdits', 'accept-edits', 'ask'],
-  ['auto', 'ask', 'ask'],
+  ['auto', 'accept-edits', 'ask'],
   ['dontAsk', 'ask', 'deny'],
   ['bypassPermissions', 'auto-approve', 'allow'],
 ] as const) {

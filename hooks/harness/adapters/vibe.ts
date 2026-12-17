@@ -13,7 +13,7 @@ const VIBE: AcpSpec = {
     dontAsk: { agentMode: 'ask', policy: 'deny' },
     default: { agentMode: 'ask', policy: 'ask' },
     acceptEdits: { agentMode: 'accept-edits', policy: 'ask' },
-    auto: { agentMode: 'ask', policy: 'ask' },
+    auto: { agentMode: 'accept-edits', policy: 'ask' },
   },
 }
 
