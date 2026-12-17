@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.15.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.14.0...via-v0.15.0) (2026-12-17)
+
+
+### Changes that you must make
+
+* Update Claude Code to 2.1.351 or later. via 0.14.0 needed 2.1.347. ([eb4a8e3](https://github.com/SeanLF/via-claude-code/commit/eb4a8e3d0204d057335f1b97cc3a16f972bef607))
+
+
+### New
+
+* **Mistral Vibe:** a new agent, `via:vibe`, does the work with Mistral's Vibe CLI on your Mistral sign-in. Install Vibe with `uv tool install mistral-vibe`, then run `vibe` once to sign in. Pick the model with a `model:` line: a model your Mistral plan does not include is refused, and the refusal names the ones it does. Vibe has no read-only mode, so via refuses `tools: read` and plan mode for it. In auto mode Vibe makes edits without asking and asks you before each command. ([f2092a9](https://github.com/SeanLF/via-claude-code/commit/f2092a9aead536f3a6a2e6bbf1abf3265379d7e7)) ([3642671](https://github.com/SeanLF/via-claude-code/commit/36426714c1a7cd5342fd48ae0ffbf06b1662045c))
+* **Claude Code:** a new agent, `via:claude`, does the work in a second Claude Code session, with its own tools, settings and plugins. ([#94](https://github.com/SeanLF/via-claude-code/issues/94)) ([77581e9](https://github.com/SeanLF/via-claude-code/commit/77581e9cbb612bd76f266d97d4f33a2b0604f5de))
+* **Usage:** ask Claude how much of each plan is left. Codex, Claude Code and Antigravity report it. The other harnesses say that they report nothing. ([b300b73](https://github.com/SeanLF/via-claude-code/commit/b300b73715c90752bcd24a1b4e2140103c236e68))
+* **Session names:** each session that via starts is named `via: <task>` in its harness, so you can find via's sessions in the harness's own list. ([3492bad](https://github.com/SeanLF/via-claude-code/commit/3492bad2429b030da22b36303403e1cc3fd9bc01))
+
+
+### Fixes
+
+* A `model:` line for `via:vibe` holds for that run only. Before, Vibe saved it as your default model. An `effort` that differs from Vibe's current thinking level is still saved as Vibe's default for that model: Vibe has no way to set it for one run. ([852004b](https://github.com/SeanLF/via-claude-code/commit/852004b3125ca2a874337b892df15a943586ec48))
+* via refuses to run a harness in a mode that the harness does not offer. Before, Vibe accepted such a mode and ran in its own default mode. ([852004b](https://github.com/SeanLF/via-claude-code/commit/852004b3125ca2a874337b892df15a943586ec48))
+* A harness that takes up to 3 seconds to exit no longer makes via warn about a process left running. ([cd0828c](https://github.com/SeanLF/via-claude-code/commit/cd0828cd3c578af595be0bc26554e1b89b472f8d))
+* A Codex permission question names the command that Codex wants to run (codex-acp 2.16.1). ([0c78f8b](https://github.com/SeanLF/via-claude-code/commit/0c78f8bf1c31220bf035d7aa60a4517cd67bb7e4))
+* The README is a fifth of its old length. ([de37dc5](https://github.com/SeanLF/via-claude-code/commit/de37dc56083d588838803283bfc80f50d924ca29))
+
 ## [0.14.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.13.0...via-v0.14.0) (2026-12-15)
 
 
