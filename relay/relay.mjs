@@ -10872,8 +10872,14 @@ var readTuning = (shell) => {
 };
 
 // relay/src/client-v1-config.mts
-var applyMode = (link, modeId) => link.ctx.request(methods.agent.session.setMode, { sessionId: link.sessionId, modeId }).catch((error2) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error2)}`));
+var applyMode = (link, modeId, offered) => {
+  const listed = offered?.availableModes.map((mode) => mode.id) ?? [];
+  if (listed.length > 0 && !listed.includes(modeId)) return link.shell.fail(`the agent offers modes ${listed.join(", ")}, not ${modeId}`);
+  return link.ctx.request(methods.agent.session.setMode, { sessionId: link.sessionId, modeId }).catch((error2) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error2)}`));
+};
 var sendOption = async (link, tuned, wanted) => {
+  const option = tuned.configOptions.find((o) => o.id === wanted.configId);
+  if (option !== void 0 && "currentValue" in option && option.currentValue === wanted.value) return;
   const set = await link.ctx.request(methods.agent.session.setConfigOption, {
     sessionId: link.sessionId,
     configId: wanted.configId,
@@ -10904,13 +10910,13 @@ var surfaceOf = (link, tuned, wanted) => ({
 });
 var configure = async (link, tuning, session) => {
   const { modeId, options, extra } = tuning;
-  if (modeId) await applyMode(link, modeId);
+  if (modeId) await applyMode(link, modeId, session.opened.modes);
   const tuned = { configOptions: session.opened.configOptions ?? [] };
   const model = env.RELAY_MODEL;
   if (model) await sendOption(link, tuned, { configId: "model", value: model, forModel: "" });
   const forModel = modelSuffix(tuned.configOptions.find((o) => o.id === "model"));
   await tune(surfaceOf(link, tuned, { forModel, first: session.first }), options, extra);
-  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId);
+  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId, session.opened.modes);
   return tuned.configOptions;
 };
 
@@ -15885,6 +15891,7 @@ var applyMode2 = async (link, tuned, mode) => {
   tuned.configOptions = set.configOptions ?? tuned.configOptions;
 };
 var sendOption2 = async (link, tuned, wanted, body) => {
+  if (tuned.configOptions.find((o) => o.configId === wanted.configId)?.currentValue === body.value) return;
   const set = await link.ctx.request(methods2.agent.session.setConfigOption, { sessionId: link.id, configId: wanted.configId, ...body }).catch((error2) => link.shell.fail(refusedOption(wanted, link.shell.reason(error2))));
   tuned.configOptions = set.configOptions ?? tuned.configOptions;
 };

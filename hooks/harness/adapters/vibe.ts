@@ -28,7 +28,7 @@ export const vibe = {
   steer: true,
   defaultModel: false,
   models:
-    "vibe has no command that lists models: it offers those of the person's Mistral plan, and a refused model line names them. Vibe saves a model line as its own default model too.",
+    "vibe has no command that lists models: it offers those of the person's Mistral plan, and a refused model line names them. An effort is saved as Vibe's own thinking default for that model.",
   relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(VIBE, {
@@ -41,6 +41,7 @@ export const vibe = {
       session,
       model: choice.model,
       thinking: choice.thinking,
+      ...(choice.model ? { env: { VIBE_ACTIVE_MODEL: choice.model } } : {}),
     }),
   reopen: { argv: (session) => ['vibe', '--resume', session], midRun: false },
   forget: { request: ({ root, session }) => acpForget(VIBE, { root, session }) },

@@ -437,6 +437,21 @@ test('a config line refused where the agent offers no option that tunes the mode
   })
 })
 
+test('a mode the session does not list is refused before it is sent, naming the ones it lists', async () => {
+  const run = await configured({ FAKE_MODES: 'ask,accept-edits', RELAY_AGENT_MODE: 'smart-approve' })
+  assert.deepEqual(outcome(run), { status: 1, error: 'the agent offers modes ask, accept-edits, not smart-approve', set: [] })
+  assert.deepEqual((await configured({ FAKE_MODES: 'ask,accept-edits', RELAY_AGENT_MODE: 'accept-edits' })).set, ['mode accept-edits'])
+})
+
+test('a model or option the session already has is not sent again, so an agent that saves each change saves nothing', async () => {
+  assert.deepEqual(outcome(await configured({ RELAY_MODEL: 'gpt-6-luna', RELAY_CONFIG: JSON.stringify({ reasoning_effort: 'medium' }) })), {
+    status: 0,
+    error: undefined,
+    set: [],
+  })
+  assert.deepEqual((await configured({ RELAY_MODEL: 'gpt-6.1-sol' })).set, ['set model=gpt-6.1-sol'])
+})
+
 test("a refused model, mode or config option keeps the agent's reason, not only 'Invalid params'", async () => {
   const refused = async (env: Record<string, string>) => {
     const run = await configured({ FAKE_REFUSE: '1', ...env })

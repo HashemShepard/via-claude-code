@@ -3,12 +3,17 @@ import type { Link, Opened, Tuned } from './client-v1-state.mts'
 import { env } from './env.mts'
 import { checkSelect, isReserved, modelSuffix, noOption, refusedOption, type Surface, type Tuning, tune, type Wanted } from './options.mts'
 
-const applyMode = (link: Link, modeId: string) =>
-  link.ctx
+const applyMode = (link: Link, modeId: string, offered: Opened['modes']) => {
+  const listed = offered?.availableModes.map((mode) => mode.id) ?? []
+  if (listed.length > 0 && !listed.includes(modeId)) return link.shell.fail(`the agent offers modes ${listed.join(', ')}, not ${modeId}`)
+  return link.ctx
     .request(acp.methods.agent.session.setMode, { sessionId: link.sessionId, modeId })
     .catch((error: unknown) => link.shell.fail(`the agent refused mode ${modeId}: ${link.shell.reason(error)}`))
+}
 
 const sendOption = async (link: Link, tuned: Tuned, wanted: Wanted): Promise<void> => {
+  const option = tuned.configOptions.find((o) => o.id === wanted.configId)
+  if (option !== undefined && 'currentValue' in option && option.currentValue === wanted.value) return
   const set = await link.ctx
     .request(acp.methods.agent.session.setConfigOption, {
       sessionId: link.sessionId,
@@ -48,12 +53,12 @@ export const configure = async (
   session: { opened: Opened; first: boolean },
 ): Promise<acp.SessionConfigOption[]> => {
   const { modeId, options, extra } = tuning
-  if (modeId) await applyMode(link, modeId)
+  if (modeId) await applyMode(link, modeId, session.opened.modes)
   const tuned: Tuned = { configOptions: session.opened.configOptions ?? [] }
   const model = env.RELAY_MODEL
   if (model) await sendOption(link, tuned, { configId: 'model', value: model, forModel: '' })
   const forModel = modelSuffix(tuned.configOptions.find((o) => o.id === 'model'))
   await tune(surfaceOf(link, tuned, { forModel, first: session.first }), options, extra)
-  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId)
+  if (modeId && Object.keys(options).length > 0) await applyMode(link, modeId, session.opened.modes)
   return tuned.configOptions
 }

@@ -18,6 +18,7 @@ const applyMode = async (link: Link, tuned: Tuned, mode: string): Promise<void> 
 type ConfigBody = { readonly type: 'id'; readonly value: string } | { readonly type: 'boolean'; readonly value: boolean }
 
 const sendOption = async (link: Link, tuned: Tuned, wanted: Wanted, body: ConfigBody): Promise<void> => {
+  if (tuned.configOptions.find((o) => o.configId === wanted.configId)?.currentValue === body.value) return
   const set = await link.ctx
     .request(acp.methods.agent.session.setConfigOption, { sessionId: link.id, configId: wanted.configId, ...body })
     .catch((error: unknown) => link.shell.fail(refusedOption(wanted, link.shell.reason(error))))

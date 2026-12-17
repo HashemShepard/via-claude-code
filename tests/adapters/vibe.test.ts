@@ -77,6 +77,7 @@ test('a vibe agent runs `vibe-acp` behind the relay over ACP v1 in its ask mode,
   expect(spawns[0]?.argv).toEqual([...RELAY, 'vibe-acp'])
   expect(spawns[0]?.env).toMatchObject({ RELAY_AGENT_MODE: 'ask', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' })
   expect(spawns[0]?.env).not.toHaveProperty('RELAY_ACP')
+  expect(spawns[0]?.env).not.toHaveProperty('VIBE_ACTIVE_MODEL')
   expect(result.answer).toBe('Fixed. Done.\n\n— answered by vibe, mistral-large-4-0')
 })
 
@@ -86,6 +87,7 @@ test("a model line and an AgentInfo effort become the relay's model and vibe's t
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'model: mistral-large-4-0\ngo' })
   await runTurn($)
   expect(spawns[0]?.env?.RELAY_MODEL).toBe('mistral-large-4-0')
+  expect(spawns[0]?.env?.VIBE_ACTIVE_MODEL).toBe('mistral-large-4-0')
   expect(configOf(spawns[0])).toEqual({ thinking: 'high' })
 })
 

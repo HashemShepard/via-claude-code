@@ -73,6 +73,14 @@ await acp
     return {
       sessionId: 's1',
       ...(process.env.FAKE_OPTIONS ? { configOptions: OPTIONS } : {}),
+      ...(process.env.FAKE_MODES
+        ? {
+            modes: {
+              currentModeId: 'ask',
+              availableModes: process.env.FAKE_MODES.split(',').map((id) => ({ id, name: id })),
+            },
+          }
+        : {}),
       ...(process.env.FAKE_BANNER ? { _meta: { piAcp: { startupInfo: process.env.FAKE_BANNER } } } : {}),
     }
   })

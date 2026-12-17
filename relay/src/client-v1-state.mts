@@ -8,7 +8,7 @@ type Turn = { busy: boolean; sentPrompt: boolean; spokeIdle: boolean }
 export type Base = { readonly shell: Shell; readonly toV2: Translator; readonly turn: Turn; readonly banners: Banners }
 export type Run = Base & { readonly ctx: acp.ClientContext }
 export type Link = { readonly ctx: acp.ClientContext; readonly shell: Shell; readonly sessionId: string }
-export type Opened = { configOptions?: acp.SessionConfigOption[] | null }
+export type Opened = { configOptions?: acp.SessionConfigOption[] | null; modes?: acp.SessionModeState | null }
 export type Tuned = { configOptions: acp.SessionConfigOption[] }
 export type Chat = {
   readonly run: Run
