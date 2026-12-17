@@ -11535,13 +11535,13 @@ var warnSurvivor = async (print, sessionId, pid, listed) => {
     pids = platform.stillRunning(listed);
     group = platform.treeAlive(pid);
     if (!group && pids.length === 0) return;
-    if (waited >= 1e3) break;
+    if (waited >= 3e3) break;
     await wait(50);
   }
   notice(
     print,
     sessionId,
-    pids.length > 0 ? `A process the harness started was still running 1 s after the run ended (pid ${pids.join(", ")}).` : group ? `A process the harness started was still running 1 s after the run ended (process group ${pid}).` : void 0
+    pids.length > 0 ? `A process the harness started was still running 3 s after the run ended (pid ${pids.join(", ")}).` : group ? `A process the harness started was still running 3 s after the run ended (process group ${pid}).` : void 0
   );
 };
 var flushStdout = async () => {

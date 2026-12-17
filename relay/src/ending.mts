@@ -54,16 +54,16 @@ export const warnSurvivor = async (
     pids = platform.stillRunning(listed)
     group = platform.treeAlive(pid)
     if (!group && pids.length === 0) return
-    if (waited >= 1000) break
+    if (waited >= 3000) break
     await wait(50)
   }
   notice(
     print,
     sessionId,
     pids.length > 0
-      ? `A process the harness started was still running 1 s after the run ended (pid ${pids.join(', ')}).`
+      ? `A process the harness started was still running 3 s after the run ended (pid ${pids.join(', ')}).`
       : group
-        ? `A process the harness started was still running 1 s after the run ended (process group ${pid}).`
+        ? `A process the harness started was still running 3 s after the run ended (process group ${pid}).`
         : undefined,
   )
 }

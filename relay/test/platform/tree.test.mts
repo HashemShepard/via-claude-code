@@ -32,7 +32,7 @@ test('a normal run with a process the harness started still running after the ki
         update: {
           sessionUpdate: 'notice',
           severity: 'warning',
-          title: `A process the harness started was still running 1 s after the run ended (pid ${leftover}).`,
+          title: `A process the harness started was still running 3 s after the run ended (pid ${leftover}).`,
         },
       },
     ])
@@ -63,7 +63,7 @@ test(
           update: {
             sessionUpdate: 'notice',
             severity: 'warning',
-            title: `A process the harness started was still running 1 s after the run ended (pid ${leftover}).`,
+            title: `A process the harness started was still running 3 s after the run ended (pid ${leftover}).`,
           },
         },
       ])
