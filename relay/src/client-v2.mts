@@ -6,7 +6,7 @@ import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
-import { mcpV2 } from './peer-servers.mts'
+import { mcpV2, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
 import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
 
@@ -68,7 +68,7 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const { cwd } = shell
   const init = await initialize(ctx, shell, st)
   const offered = init.capabilities?.session
-  const mcpServers = mcpV2(shell.peer, init)
+  const mcpServers = mcpV2(shell.peer, init, ctx)
   if (shell.forget) {
     await forgetV2(ctx, shell, offered)
     return undefined
@@ -165,6 +165,7 @@ export const connectV2: Driver = async (shell) => {
     .client({ name: 'via' })
     .onRequest(acp.methods.client.session.requestPermission, (ctx) => askPermission(shell, st, ctx.params))
     .onRequest(acp.methods.client.elicitation.create, (ctx) => elicitOpen(shell, st, ctx.params, ctx.signal))
+    .onRequest(acp.methods.client.mcp.message, peerProvider.handleRequest)
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(shell, st, ctx.params))
     .connectWith(watchedStream(shell, st), (ctx) => drive(ctx, shell, st))
   const stopReason = ended?.stopReason ?? null

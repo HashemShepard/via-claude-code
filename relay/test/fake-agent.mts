@@ -8,6 +8,8 @@ import { PNG } from './support/png.mts'
 const echo = process.env.FAKE_ECHO === '1'
 const log = (what: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${what}\n`)
 let offered: acp.ClientCapabilities | undefined
+const mcp = new acp.McpOverAcpCaller({ clientInfo: { name: 'fake-agent', version: '1' } })
+let acpServers: acp.McpServerAcpDeclaration[] = []
 const select = (id: string, category: string, currentValue: string, values: readonly string[]): acp.SessionConfigOption => ({
   id,
   name: id,
@@ -39,6 +41,7 @@ if (process.env.FAKE_INIT) log(`started ${process.pid}`)
 const STOPS = ['end_turn', 'max_tokens', 'max_turn_requests', 'refusal', 'cancelled'] as const satisfies readonly acp.StopReason[]
 await acp
   .agent()
+  .onNotification(acp.methods.agent.mcp.message, mcp.handleNotification)
   .onRequest(acp.methods.agent.initialize, async (ctx) => {
     if (process.env.FAKE_INIT === 'never') await new Promise<never>(() => {})
     if (process.env.FAKE_INIT === 'hold') await released(String(process.env.FAKE_RELEASE))
@@ -57,7 +60,7 @@ await acp
         loadSession: true,
         promptCapabilities: { image: echo },
         sessionCapabilities,
-        ...(process.env.FAKE_HTTP ? { mcpCapabilities: { http: true } } : {}),
+        mcpCapabilities: { ...(process.env.FAKE_HTTP ? { http: true } : {}), ...(process.env.FAKE_ACP ? { acp: true } : {}) },
       },
     }
   })
@@ -76,6 +79,7 @@ await acp
   .onRequest(acp.methods.agent.session.new, (ctx) => {
     if (process.env.FAKE_DELETE) log('new')
     if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
+    acpServers = ctx.params.mcpServers.filter(acp.isMcpServerAcp)
     if (process.env.FAKE_MCP) log(`peer-env ${JSON.stringify({ url: process.env.VIA_PEER_URL, token: process.env.VIA_PEER_TOKEN })}`)
     return {
       sessionId: 's1',
@@ -143,6 +147,16 @@ await acp
         const ps = spawnSync('ps', ['-o', 'comm=', '-p', String(leftover.pid)], { encoding: 'utf8' })
         if (ps.status !== 0 || ps.stdout.trim() === 'sleep') break
       }
+    }
+    if (process.env.FAKE_ACP_CALLS) {
+      for (const args of JSON.parse(process.env.FAKE_ACP_CALLS) as Record<string, unknown>[]) {
+        const outcome = await mcp.request(ctx.client, String(acpServers[0]?.serverId), 'tools/call', { name: 'message', arguments: args })
+        await ctx.client.notify(acp.methods.client.session.update, {
+          sessionId: 's1',
+          update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `acp ${JSON.stringify(outcome)}` } },
+        })
+      }
+      return { stopReason: 'end_turn' }
     }
     if (process.env.FAKE_HANG) log('prompt')
     if (process.env.FAKE_HANG && (process.env.FAKE_HANG !== 'once' || prompts++ === 0)) {

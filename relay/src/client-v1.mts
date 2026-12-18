@@ -5,7 +5,7 @@ import { converse, listenForInbox } from './client-v1-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
-import { mcpV1 } from './peer-servers.mts'
+import { mcpV1, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
 import type { Driver } from './shell.mts'
 import { translator } from './v1.mts'
@@ -58,7 +58,7 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
   }
   if (shell.quota) return shell.fail(NO_QUOTA)
   const resume = env.RELAY_SESSION
-  const mcpServers = mcpV1(shell.peer, init)
+  const mcpServers = mcpV1(shell.peer, init, ctx)
   const opened = await openSession(
     shell,
     resume,
@@ -112,6 +112,7 @@ export const connectV1: Driver = async (shell) => {
       acp.methods.client.elicitation.create,
       (ctx) => shell.elicit(ctx.params, ctx.signal) as Promise<acp.CreateElicitationResponse> | acp.CreateElicitationResponse,
     )
+    .onRequest(acp.methods.client.mcp.message, peerProvider.handleRequest)
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(base, ctx.params))
     .connectWith(acp.ndJsonStream(shell.output, shell.input), (ctx) => drive({ ...base, ctx }))
   return { stopReason: last?.stopReason ?? null }

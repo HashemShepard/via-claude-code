@@ -272,7 +272,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   cwd,
   forget,
   quota,
-  peer: peers?.endpoint,
+  peer: peers,
   out,
   fail,
   end,

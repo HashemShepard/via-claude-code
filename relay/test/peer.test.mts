@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { relayEvent, runRelay, sandbox } from './support/relay-run.mts'
+import { answer, type Printed, relayEvent, runRelay, sandbox, startRelay } from './support/relay-run.mts'
 
 const v1Agent = ['node', fileURLToPath(new URL('./fake-agent.mts', import.meta.url))]
 const v2Agent = ['node', fileURLToPath(new URL('./fake-agent-v2.mts', import.meta.url))]
+
+const isPeer = (line: Printed) => 'relay' in line && line.relay === 'peer'
 
 const logged = (log: string, prefix: string): unknown[] =>
   readFileSync(log, 'utf8')
@@ -56,3 +58,49 @@ test('RELAY_PEER other than 1 fails before the harness starts', async () => {
   assert.notEqual(run.status, 0)
   assert.equal(relayEvent(run.events, 'error')?.message, 'RELAY_PEER must be 1, not /old/mcp/peer.mts')
 })
+
+const ACP_CALLS = JSON.stringify([
+  { to: 'main', message: 'done' },
+  { to: 'reviewer', message: 'look' },
+])
+
+const overAcp = async (agent: string[], env: Record<string, string>) => {
+  const dirs = sandbox()
+  const log = join(dirs.root, 'log')
+  const run = startRelay({
+    agent,
+    prompt: 'hi',
+    cwd: dirs.work,
+    env: { FAKE_HTTP: '1', FAKE_ACP: '1', FAKE_MCP: '1', FAKE_LOG: log, RELAY_PEER: '1', FAKE_ACP_CALLS: ACP_CALLS, ...env },
+  })
+  const first = await run.until(isPeer)
+  run.send({ peer: (first as { id: string }).id, ok: true, text: 'sent' })
+  const second = await run.until((line) => isPeer(line) && line !== first)
+  run.send({ peer: (second as { id: string }).id, ok: false, text: 'no reviewer here' })
+  await run.exited
+  return { servers: logged(log, 'mcp'), peers: [first, second], said: answer(run.events) }
+}
+
+for (const [version, agent, env] of [
+  ['v1', v1Agent, {}],
+  ['v2', v2Agent, { RELAY_ACP: '2', FAKE_TURN: 'acp' }],
+] as const) {
+  test(`with RELAY_PEER, an ACP ${version} harness that takes ACP MCP servers gets via over its own ACP connection, with no address, even when it takes HTTP too`, async () => {
+    const seen = await overAcp(agent, env)
+    const [servers] = seen.servers as { type: string; name: string; serverId: string; url?: string }[][]
+    assert.equal(servers?.length, 1)
+    assert.equal(servers?.[0]?.type, 'acp')
+    assert.equal(servers?.[0]?.name, 'via')
+    assert.equal(typeof servers?.[0]?.serverId, 'string')
+    assert.equal(servers?.[0]?.url, undefined)
+    assert.deepEqual(
+      seen.peers.map((line) => ({ ...line, id: undefined })),
+      [
+        { relay: 'peer', id: undefined, to: 'main', message: 'done' },
+        { relay: 'peer', id: undefined, to: 'reviewer', message: 'look' },
+      ],
+    )
+    assert.match(seen.said, /acp \{"result":\{"content":\[\{"type":"text","text":"sent"\}\]/)
+    assert.match(seen.said, /acp \{"result":\{"content":\[\{"type":"text","text":"no reviewer here"\}\],"isError":true/)
+  })
+}

@@ -53,6 +53,8 @@ let deferring = false
 let closing = false
 let closed = false
 const asking = new AbortController()
+const mcp = new acp.McpOverAcpCaller({ clientInfo: { name: 'fake-v2', version: '1' } })
+let acpServers: acp.McpServerAcpDeclaration[] = []
 const turns = new EventEmitter()
 
 const released = async (fifo: string) => {
@@ -94,6 +96,7 @@ const textOf = (prompt: readonly acp.ContentBlock[]) => prompt.flatMap((b) => (a
 
 await acp
   .agent({ name: 'fake-v2' })
+  .onNotification(acp.methods.agent.mcp.message, mcp.handleNotification)
   .onRequest(acp.methods.agent.initialize, (ctx) => {
     log(`init ${JSON.stringify({ info: ctx.params.info, capabilities: ctx.params.capabilities })}`)
     const forgets = process.env.FAKE_DELETE
@@ -104,7 +107,7 @@ await acp
         ...(process.env.FAKE_QUOTA ? { quota: {} } : {}),
         session: {
           prompt: { image: {} },
-          ...(process.env.FAKE_HTTP ? { mcp: { http: {} } } : {}),
+          mcp: { ...(process.env.FAKE_HTTP ? { http: {} } : {}), ...(process.env.FAKE_ACP ? { acp: {} } : {}) },
           ...(process.env.FAKE_TITLE ? { title: {} } : {}),
           ...(forgets === 'archive' ? { archive: {}, delete: {} } : forgets === 'delete' ? { delete: {} } : {}),
         },
@@ -120,6 +123,7 @@ await acp
     sessionOpened = true
     log('new')
     if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
+    acpServers = (ctx.params.mcpServers ?? []).filter(acp.isMcpServerAcp)
     if (process.env.FAKE_NEW === 'auth') throw acp.RequestError.authRequired()
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')
     if (process.env.FAKE_NEW === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
@@ -238,6 +242,18 @@ await acp
         await once(cancels, 'cancel')
         hanging = false
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled', usage: USAGE })
+        return
+      }
+      if (turn === 'acp') {
+        for (const args of JSON.parse(String(process.env.FAKE_ACP_CALLS)) as Record<string, unknown>[]) {
+          const outcome = await mcp.request(ctx.client, String(acpServers[0]?.serverId), 'tools/call', { name: 'message', arguments: args })
+          await say({
+            sessionUpdate: 'agent_message_chunk',
+            messageId: 'a1',
+            content: { type: 'text', text: `acp ${JSON.stringify(outcome)}` },
+          })
+        }
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE })
         return
       }
       if (turn === 'background' && messages === 1) {

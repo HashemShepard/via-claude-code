@@ -51,8 +51,14 @@ test('the relay serves the message tool over localhost HTTP: token-guarded, a ca
   const rpc = async (method: string, params?: unknown) => {
     const response = await post({ jsonrpc: '2.0', id: ++ids, method, params })
     assert.equal(response.status, 200)
-    assert.match(String(response.headers.get('content-type')), /^application\/json/)
-    return (await response.json()) as { id: number; result?: unknown; error?: { code: number } }
+    const body = await response.text()
+    const json = response.headers.get('content-type')?.startsWith('text/event-stream')
+      ? body
+          .split('\n')
+          .find((line) => line.startsWith('data: '))
+          ?.slice('data: '.length)
+      : body
+    return JSON.parse(String(json)) as { id: number; result?: unknown; error?: { code: number } }
   }
   const callMessage = async (args: Record<string, unknown>) =>
     (await rpc('tools/call', { name: 'message', arguments: args })).result as ToolResult
@@ -61,7 +67,7 @@ test('the relay serves the message tool over localhost HTTP: token-guarded, a ca
   assert.equal(refused.status, 401)
   assert.equal(await refused.text(), '')
   assert.equal((await post({ jsonrpc: '2.0', id: 0, method: 'tools/list' }, 'Bearer nope')).status, 401)
-  assert.equal((await fetch(url, { headers: { authorization } })).status, 406)
+  assert.equal((await fetch(url, { headers: { authorization } })).status, 405)
 
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
   assert.deepEqual(init.result, {
@@ -88,7 +94,7 @@ test('the relay serves the message tool over localhost HTTP: token-guarded, a ca
   })
   const unnamed = await callMessage({ to: 'main' })
   assert.equal(unnamed.isError, true)
-  assert.match(String(unnamed.content[0]?.text), /Input validation error: .* at message$/)
+  assert.match(String(unnamed.content[0]?.text), /^Input validation error: .*message: Invalid input: expected string, received undefined$/)
   const huge = await callMessage({ to: 'main', message: 'x'.repeat(65_537) })
   assert.equal(huge.isError, true)
   assert.match(String(huge.content[0]?.text), /65536/)
