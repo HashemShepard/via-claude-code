@@ -31,7 +31,7 @@ Needs Node 22.18+ and npm, and one harness below, signed in. Restart Claude Code
 | `config: <option>=<value>` line | One of its model options |
 | `via-help` as the prompt | Its options and models |
 
-Lines go at the top of the prompt and hold for follow-ups. Message a running agent to steer it; start with `interrupt:` to stop its current step. Ask Claude to list, open or forget your via agents. Ask how much of each plan is left: Codex, Claude and agy report it. Each session via starts is named `via: <task>` in its harness.
+Lines go at the top of the prompt and hold for follow-ups. Message a running agent to steer it; start with `interrupt:` to stop its current step. Ask Claude to list, open or forget your via agents. Ask how much of each plan is left: Codex, Claude and agy report it. In Claude Code and Codex, each session via starts is named `via: <task>`.
 
 ## Harnesses
 
