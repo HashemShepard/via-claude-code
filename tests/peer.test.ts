@@ -10,8 +10,7 @@ const OPENING: RelayLine[] = [
   { relay: 'model', name: 'openrouter/kimi' },
   { relay: 'steered' },
 ]
-const LONG_FIRST = 'The parser drops the last line of every file it reads, so the test fixture never matches'
-const MESSAGE = `${LONG_FIRST}\nSee hooks/parser.ts:12.`
+const MESSAGE = 'The parser drops the last line of every file it reads, so the test fixture never matches\nSee hooks/parser.ts:12.'
 const peer = (line: Omit<Extract<RelayLine, { relay: 'peer' }>, 'relay'>): RelayLine => ({ relay: 'peer', ...line })
 const replyOf = (peer: string, ok: boolean, text: string) => JSON.stringify({ peer, ok, text })
 const STOPPED = 'the via agent stopped before the call finished'
@@ -73,7 +72,7 @@ for (const [what, { answer, ok, text }] of Object.entries(CALLED)) {
       expect(use).toEqual({
         id: expect.any(String),
         name: 'SendMessage',
-        input: { to: 'main', summary: LONG_FIRST.slice(0, 60), message: MESSAGE },
+        input: { to: 'main', message: MESSAGE },
       })
       expect(spawns[0]?.lines?.slice(1)).toEqual([])
       const rest = run($, { ...STEP, index: 1 })
@@ -153,7 +152,7 @@ test("a harness's message while its own tool call is held answers that call at o
   const first = await runTurn($)
   expect(first.calls).toEqual([{ result: 'The harness tool is still running; sending its message now.' }])
   const [, send] = used(first.chunks)
-  expect(send).toEqual({ id: expect.any(String), name: 'SendMessage', input: { to: 'main', summary: 'ping', message: 'ping' } })
+  expect(send).toEqual({ id: expect.any(String), name: 'SendMessage', input: { to: 'main', message: 'ping' } })
   await $.tool.call({ tool: 'SendMessage', ...(send?.input as object), tool_use_id: send?.id, agentId: 'a1' } as never)
   const next = await run($, { ...STEP, index: first.result.index + 1 })
   expect(used(next.chunks).map((use) => use.input)).toEqual([{ kind: 'wait', title: 'Waiting for via message' }])

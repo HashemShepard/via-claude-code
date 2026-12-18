@@ -17,7 +17,7 @@ export type Mark =
 export type Send = Extract<Mark, { kind: 'send' }>
 export type PeerUse = {
   readonly name: 'SendMessage'
-  readonly input: { readonly to: string; readonly summary: string; readonly message: string }
+  readonly input: { readonly to: string; readonly message: string }
 }
 export type CallInput = { kind: string; title: string; path?: string; question?: Question }
 
