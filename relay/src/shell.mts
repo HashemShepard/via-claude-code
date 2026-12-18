@@ -1,6 +1,7 @@
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type * as v1 from '@agentclientprotocol/sdk/unstable'
 import type { AskOption, QuestionReply, RelayLine } from '../../hooks/harness/core/wire-relay.ts'
+import type { PeerEndpoint } from './peer-servers.mts'
 
 export type AskedCall = {
   readonly sessionId?: string
@@ -23,6 +24,7 @@ export type Shell = {
   readonly cwd: string
   readonly forget: string | undefined
   readonly quota: '1' | 'session' | undefined
+  readonly peer: PeerEndpoint | undefined
   readonly out: (event: RelayLine | v2.UpdateSessionNotification) => void
   readonly fail: (message: string) => never
   readonly end: (message: string) => never

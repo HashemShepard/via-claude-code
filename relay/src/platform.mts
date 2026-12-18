@@ -7,7 +7,7 @@ import { pathCandidates } from '../../hooks/harness/core/path.ts'
 export type Harness = ChildProcessByStdio<Writable, Readable, null>
 
 export type Platform = {
-  spawnHarness(bin: string, args: readonly string[]): Harness
+  spawnHarness(bin: string, args: readonly string[], extra: Readonly<Record<string, string>>): Harness
   readonly listsPidAndParent?: { readonly command: string; readonly args: readonly string[] }
   killTree(pid: number, exited: boolean): void
   treeAlive(pid: number): boolean
@@ -15,7 +15,8 @@ export type Platform = {
 }
 
 const posix: Platform = {
-  spawnHarness: (bin, args) => spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'], detached: true }),
+  spawnHarness: (bin, args, extra) =>
+    spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'], detached: true, env: { ...process.env, ...extra } }),
   listsPidAndParent: { command: 'ps', args: ['-A', '-o', 'pid=,ppid='] },
   killTree: (pid) => {
     try {
@@ -89,8 +90,13 @@ export const createWin32 = (host: Win32Host = {}): Platform => {
   const runSync = host.runSync ?? defaultRunSync
   const alive = host.isPidAlive ?? pidAlive
   return {
-    spawnHarness: (bin, args) =>
-      crossSpawn(resolveCommand(bin), args, { stdio: ['pipe', 'pipe', 'inherit'], detached: false, windowsHide: true }),
+    spawnHarness: (bin, args, extra) =>
+      crossSpawn(resolveCommand(bin), args, {
+        stdio: ['pipe', 'pipe', 'inherit'],
+        detached: false,
+        windowsHide: true,
+        env: { ...process.env, ...extra },
+      }),
     killTree: (pid, exited) => {
       if (!exited) runSync('taskkill', ['/T', '/F', '/PID', String(pid)])
     },

@@ -24,6 +24,7 @@ test('a read that threw ends its step with an explicit answer, and is not kept',
     jobs: new Map([['fixture', job]]),
     calls: new Map(),
     handed: new Map(),
+    peers: new Map(),
   }
   const event = { turnId: 't1', index: 0, agentId: 'fixture' }
   const never = () => new Promise<void>(() => {})
@@ -48,6 +49,7 @@ test('a tool call waits on a silent harness through the bounded wait, and a fail
     jobs: new Map([['fixture', job]]),
     calls: new Map([['toolu_one', { agentId: 'fixture', id: 'one' }]]),
     handed: new Map(),
+    peers: new Map(),
   }
   let waits = 0
   const wait = () => {
@@ -78,6 +80,7 @@ test('a tool call whose clock cannot be read ends its step as a failed wait does
     jobs: new Map([['fixture', job]]),
     calls: new Map([['toolu_one', { agentId: 'fixture', id: 'one' }]]),
     handed: new Map(),
+    peers: new Map(),
   }
   const answer = await answerCall(world, {
     toolUseId: 'toolu_one',
@@ -95,6 +98,7 @@ const fixture = (job: Job, calls: Steps['calls'] = new Map()): Steps => ({
   jobs: new Map([['fixture', job]]),
   calls,
   handed: new Map(),
+  peers: new Map(),
 })
 
 test("a read that only Claude Code's wait saw fail still names the cause in the next step", async () => {

@@ -1,4 +1,4 @@
-import type { Job, Mark, Steps } from './jobs'
+import type { Item, Job, Mark, Steps } from './jobs'
 import { type Clock, clockOf, closedAt, endedBefore, endOf, fail, lend, over, type Pulled, pull, pulled, reason } from './pull'
 import { holdQuiet, QUIET_CALL } from './quiet'
 import { take } from './reading'
@@ -56,16 +56,23 @@ function afterClock(call: Call, since: Clock, at: Clock): Answer | undefined {
   return { result: `The harness tool is still running after ${CALL_HOLD_MS / 60_000} minutes; waiting on in the next step.` }
 }
 
+function asideOf(item: Item | undefined): { mark: Mark; says: string } | undefined {
+  if (item?.kind === 'spawn') return { mark: item, says: 'showing its subagent now.' }
+  if (item?.kind === 'call-start' && item.input.question) return { mark: item, says: 'asking its question now.' }
+  if (item?.kind === 'peer') return { mark: item, says: 'sending its message now.' }
+  return undefined
+}
+
 function showAside(call: Call, from: number): { from: number; answer?: Answer } {
   for (let at = from; at < call.job.log.length; at += 1) {
     const item = call.job.reading.taken.has(at) ? undefined : call.job.log[at]
     if (item?.kind === 'call-end' && item.id === call.ref.id) return { from: at }
-    if (item?.kind === 'spawn' || (item?.kind === 'call-start' && item.input.question)) {
-      const prefix = 'The harness tool is still running; '
+    const aside = asideOf(item)
+    if (aside !== undefined) {
       call.job.reading = take(call.job.reading, at)
-      owe(call.job, item, call.waiting)
+      owe(call.job, aside.mark, call.waiting)
       call.w.calls.delete(call.toolUseId)
-      return { from: at, answer: { result: prefix + (item.kind === 'spawn' ? 'showing its subagent now.' : 'asking its question now.') } }
+      return { from: at, answer: { result: `The harness tool is still running; ${aside.says}` } }
     }
   }
   return { from: call.job.log.length }

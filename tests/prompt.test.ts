@@ -33,7 +33,7 @@ test('a pi-tools list that can write sets the wrapper without VIA_PI_NA', async 
   expect(spawns[0]?.input).toBe('go')
 })
 
-test('a prompt with no pi-tools line sets no wrapper', async ($, on) => {
+test('a prompt with no pi-tools line sets no tools', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
@@ -91,7 +91,7 @@ test('a follow-up turn keeps the thinking level the AgentInfo effort sets', asyn
   expect(spawns[1]?.input).toBe('and now the tests')
 })
 
-test('a pi-tools line in the body after the task is left in the prompt and sets no wrapper', async ($, on) => {
+test('a pi-tools line in the body after the task is left in the prompt and sets no tools', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'review this log\npi-tools: *' })

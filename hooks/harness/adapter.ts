@@ -64,6 +64,7 @@ export type Adapter = {
     mode: Mode
     installed?: string
     models?: readonly string[]
+    peer?: boolean
   }): ProcessSpawnRequest
   events(session: string | undefined): (line: string) => Norm[]
 }

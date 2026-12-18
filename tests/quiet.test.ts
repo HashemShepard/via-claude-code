@@ -18,7 +18,14 @@ function gate(): Gate {
 
 function fixture(run: () => AsyncGenerator<Item, StepResult>) {
   const job = steps.startJob('t1', run)
-  const world: Steps = { tool: TOOL, spawns: new Map(), jobs: new Map([['fixture', job]]), calls: new Map(), handed: new Map() }
+  const world: Steps = {
+    tool: TOOL,
+    spawns: new Map(),
+    jobs: new Map([['fixture', job]]),
+    calls: new Map(),
+    handed: new Map(),
+    peers: new Map(),
+  }
   return { job, world }
 }
 

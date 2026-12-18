@@ -2,7 +2,7 @@ import type { AgentInfo, TurnStepChunk, TurnStepResult } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import { pi } from '../hooks/harness/adapters/pi'
 import { answerCall } from '../hooks/run/core/answer-call'
-import { CHILD_CALL, pump, startJob, waitStep } from '../hooks/run/core/steps'
+import { CHILD_CALL, PEER_CALL, pump, startJob, waitStep } from '../hooks/run/core/steps'
 import { turnStep } from '../hooks/run/turn'
 import type { World } from '../hooks/world'
 import { child, heldProcess } from './child'
@@ -693,6 +693,7 @@ test('an Esc that finds the run parked between steps ends the run, so its harnes
     calls: new Map([['toolu_1', { agentId: 'a1', id: 'c1' }]]),
     spawns: new Map(),
     handed: new Map(),
+    peers: new Map(),
   }
   const esc = new AbortController()
   esc.abort()
@@ -765,6 +766,23 @@ test("via settles only the mode's ask on its own Agent call: a deny or a rule's 
   expect((await check(`${CHILD_CALL}t1_1`)).decision).toBe('deny')
   verdict = { decision: 'ask', rule: 'Agent(*)' }
   expect((await check(`${CHILD_CALL}t1_1`)).decision).toBe('ask')
+})
+
+test("via settles only the mode's ask on its own peer SendMessage: a deny or a rule's ask still stands", async ($, on) => {
+  arrange(on, [], split(lines))
+  on('agent.spawn', () => ({ model: 'pi', agentId: 'a1' }))
+  let verdict: { decision: 'allow' | 'ask' | 'deny'; rule?: string } = { decision: 'ask' }
+  on('tool.check', () => verdict)
+  await spawnPi($, 'auto')
+  const check = (tool_use_id: string, agentId = 'a1') =>
+    $.tool.check({ tool: 'SendMessage', input: { to: 'main', message: 'hi' }, tool_use_id, agentId })
+  expect((await check(`${PEER_CALL}t1_1`)).decision).toBe('allow')
+  expect((await check('toolu_model_1')).decision).toBe('ask')
+  expect((await check(`${PEER_CALL}t1_1`, 'x1')).decision).toBe('ask')
+  verdict = { decision: 'deny' }
+  expect((await check(`${PEER_CALL}t1_1`)).decision).toBe('deny')
+  verdict = { decision: 'ask', rule: 'SendMessage' }
+  expect((await check(`${PEER_CALL}t1_1`)).decision).toBe('ask')
 })
 
 const relayLines = (events: unknown[]) => `${events.map((event) => JSON.stringify(event)).join('\n')}\n`

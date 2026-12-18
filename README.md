@@ -62,6 +62,7 @@ A harness runs its own tools as you, in its nearest match to your Claude Code mo
 | `defaultModel` | | pi's model when the prompt names none |
 | `codexAcp` | `pinned` | `latest` installs the newest Codex adapter each session |
 | `raiseContextWindow` | off | Lets a via agent pass 1M tokens of context |
+| `peerMessages` | off | Gives each harness a `message` tool to reach the lead, a teammate or another session |
 
 ## How it's built
 

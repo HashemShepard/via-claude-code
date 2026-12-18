@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      # relay/relay.mjs is the committed bundle the plugin runs, so a change to its source or to the
+      # relay/relay.mjs and relay/peer.mjs are the committed bundles the plugin runs, so a change to its source or to the
       # bundled SDK must come with a rebuilt bundle.
       # Biome formats and lints, and keeps each context's core (hooks/*/core) from importing client code or Claude Code's types.
       - name: Lint, and the relay bundle matches its source
@@ -72,7 +72,7 @@ jobs:
           npx -y pnpm@12.29.0 exec tsc -p relay
           npx -y pnpm@12.29.0 exec tsc -p mcp
           npx -y pnpm@12.29.0 build:relay
-          git diff --exit-code relay/relay.mjs
+          git diff --exit-code relay/relay.mjs relay/peer.mjs relay/THIRD_PARTY_LICENSES
           npx -y pnpm@12.29.0 test:relay
           npx -y pnpm@12.29.0 test:mcp
           rm -rf node_modules

@@ -11,6 +11,7 @@
       "mcp/**",
       "tests/**",
       "relay/src/**",
+      "relay/pi-peer.ts",
       "relay/test/**",
       "relay/checks/**",
       "checks/**",
@@ -49,7 +50,7 @@
   },
   "overrides": [
     {
-      "includes": ["hooks/**", "relay/src/**", "mcp/*.mts"],
+      "includes": ["hooks/**", "relay/src/**", "relay/pi-peer.ts", "mcp/*.mts"],
       "linter": {
         "rules": {
           "complexity": {

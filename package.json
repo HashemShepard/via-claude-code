@@ -7,7 +7,7 @@
     "check:types": "tsc -p checks",
     "test": "claude plugin test . < /dev/null",
     "validate": "claude plugin validate --strict . < /dev/null",
-    "build:relay": "esbuild relay/src/relay.mts --bundle --platform=node --format=esm --target=node22 --legal-comments=inline --outfile=relay/relay.mjs --banner:js='// Built from relay/src/relay.mts by pnpm build:relay; do not edit.'",
+    "build:relay": "esbuild relay/src/relay.mts --bundle --minify --platform=node --format=esm --target=node22 --legal-comments=inline --outfile=relay/relay.mjs --banner:js='// Built from relay/src/relay.mts by pnpm build:relay; do not edit.' && esbuild relay/src/peer.mts --bundle --minify --platform=node --format=esm --target=node22 --legal-comments=inline --outfile=relay/peer.mjs --banner:js='// Built from relay/src/peer.mts by pnpm build:relay; do not edit.' && node relay/checks/licenses.mts",
     "lint": "biome ci . && node checks/comments.mts",
     "format": "biome check --write .",
     "test:relay": "node --test 'relay/test/**/*.test.mts'",
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@agentclientprotocol/sdk": "2.15.0",
     "@biomejs/biome": "2.6.11",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "26.6.12",
     "cross-spawn": "8.0.0",
     "esbuild": "0.28.2",

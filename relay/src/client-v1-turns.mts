@@ -69,7 +69,7 @@ const reopen = async (chat: Chat): Promise<void> => {
     .request(acp.methods.agent.session.close, { sessionId })
     .catch((error: unknown) => shell.fail(`could not stop the interrupted step: ${shell.reason(error)}`))
   const reopened = await ctx
-    .request(acp.methods.agent.session.resume, { sessionId, cwd: shell.cwd, mcpServers: [] })
+    .request(acp.methods.agent.session.resume, { sessionId, cwd: shell.cwd, mcpServers: chat.mcpServers })
     .catch((error: unknown) => shell.fail(`could not reopen the session after an interrupt: ${shell.reason(error)}`))
   chat.run.toV2.sessionOpened(sessionId, reopened)
   await configure(chat.link, chat.tuning, { opened: reopened as Opened, first: false })

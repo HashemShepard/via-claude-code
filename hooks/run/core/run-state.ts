@@ -1,5 +1,6 @@
 import type { Ask, Norm } from '../../harness/core/norm'
 import type { Mark } from './jobs'
+import { peerUse } from './peer'
 import type { Totals } from './report'
 import type { StepChunk, StepUsage } from './step'
 import { StepWriter } from './writer'
@@ -157,6 +158,8 @@ const onRouted: (state: RunState, ports: RunPorts, event: Extract<Norm, { k: 'ch
 
 const onTold: Handler<'told'> = (s, _c, event) => s.writer.told(event.t)
 
+const onPeer: Handler<'peer'> = (_s, _c, event) => [{ kind: 'peer', id: event.id, use: peerUse(event) }]
+
 const onTool: Handler<'tool'> = (s, _c, event) => [s.writer.say(event.t)]
 
 const handlers: Handlers = {
@@ -182,6 +185,7 @@ const handlers: Handlers = {
   child: onRouted,
   of: onRouted,
   told: onTold,
+  peer: onPeer,
 }
 
 export function take(state: RunState, ports: RunPorts, event: Norm): Out {

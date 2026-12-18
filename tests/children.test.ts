@@ -251,6 +251,7 @@ test("a child's progress and step rows stream before its final message", async (
     calls: new Map(),
     spawns: new Map(),
     handed: new Map(),
+    peers: new Map(),
   }
   const step = { turnId: 't1', index: 0, agentId: 'n1' }
   const signal = new AbortController().signal
@@ -466,6 +467,7 @@ test('a spawn mark ends the step with an Agent call in the background, remembere
     calls: new Map(),
     spawns: new Map<string, string>(),
     handed: new Map(),
+    peers: new Map(),
   }
   const step = pump(w, {
     job,

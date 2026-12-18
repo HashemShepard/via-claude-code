@@ -104,6 +104,7 @@ await acp
         ...(process.env.FAKE_QUOTA ? { quota: {} } : {}),
         session: {
           prompt: { image: {} },
+          ...(process.env.FAKE_HTTP ? { mcp: { http: {} } } : {}),
           ...(process.env.FAKE_TITLE ? { title: {} } : {}),
           ...(forgets === 'archive' ? { archive: {}, delete: {} } : forgets === 'delete' ? { delete: {} } : {}),
         },
@@ -115,9 +116,10 @@ await acp
     if (process.env.FAKE_QUOTA === 'broken') throw acp.RequestError.internalError(undefined, 'usage service is down')
     return { pools: process.env.FAKE_QUOTA === 'session' && !sessionOpened ? [] : QUOTA_POOLS }
   })
-  .onRequest(acp.methods.agent.session.new, () => {
+  .onRequest(acp.methods.agent.session.new, (ctx) => {
     sessionOpened = true
     log('new')
+    if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
     if (process.env.FAKE_NEW === 'auth') throw acp.RequestError.authRequired()
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')
     if (process.env.FAKE_NEW === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')

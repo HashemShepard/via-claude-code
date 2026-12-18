@@ -61,7 +61,7 @@ export const pi = {
       entry: 'node_modules/pi-acp/dist/index.js',
     },
   },
-  start: ({ choice, prompt, session, root, steering, files, mode, installed }) => {
+  start: ({ choice, prompt, session, root, steering, files, mode, installed, peer }) => {
     if (installed === undefined) throw new Error('pi-acp is not installed')
     return acpStart(PI, {
       root,
@@ -76,9 +76,9 @@ export const pi = {
       command: ['node', installed],
       env: {
         PI_SKIP_VERSION_CHECK: '1',
+        ...(choice.tools || peer ? { PI_ACP_PI_COMMAND: `${root}/relay/pi-tools.sh` } : {}),
         ...(choice.tools
           ? {
-              PI_ACP_PI_COMMAND: `${root}/relay/pi-tools.sh`,
               VIA_PI_TOOLS: choice.tools,
               ...(readsOnly(choice.tools) ? { VIA_PI_NA: '1' } : {}),
             }

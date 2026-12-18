@@ -2,13 +2,22 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import type { AskOption, InboxLine, Policy, QuestionReply, RelayLine, RelayQuestion } from '../../hooks/harness/core/wire-relay.ts'
+import type {
+  AskOption,
+  InboxLine,
+  PeerReply,
+  Policy,
+  QuestionReply,
+  RelayLine,
+  RelayQuestion,
+} from '../../hooks/harness/core/wire-relay.ts'
 import { connectV1 } from './client-v1.mts'
 import { connectV2 } from './client-v2.mts'
 import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
 import { env } from './env.mts'
 import { attached } from './images.mts'
 import { inboxLine, requestLine } from './inbox-line.mts'
+import type { Peers } from './peer.mts'
 import { type Harness, platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
@@ -75,9 +84,20 @@ const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
+if (env.RELAY_PEER !== undefined && env.RELAY_PEER !== '1') fail(`RELAY_PEER must be 1, not ${env.RELAY_PEER}`)
+const RUN = `${process.pid}-${Date.now().toString(36)}`
+const peers: Peers | undefined =
+  env.RELAY_PEER === '1'
+    ? await (import(new URL('./peer.mjs', import.meta.url).href) as Promise<typeof import('./peer.mts')>)
+        .then((peer) => peer.openPeers(RUN, out))
+        .catch((error: unknown) => fail(`could not listen for peer calls: ${reason(error)}`))
+    : undefined
+const peerEnv: Readonly<Record<string, string>> =
+  peers === undefined ? {} : { VIA_PEER_URL: peers.endpoint.url, VIA_PEER_TOKEN: peers.endpoint.token }
+
 const agent = (() => {
   try {
-    return platform.spawnHarness(bin as string, args)
+    return platform.spawnHarness(bin as string, args, peerEnv)
   } catch (error) {
     return fail(`could not start ${bin}: ${reason(error)}`)
   }
@@ -92,6 +112,7 @@ const stop = async (code: number, warn = false) => {
   let closed: Closed | undefined
   let timedOut = false
   const ended = async () => {
+    await peers?.close()
     await cancel()
     closed = await close()
   }
@@ -118,7 +139,6 @@ agent.on('exit', (code) => {
   process.exit(code ?? 1)
 })
 
-const RUN = `${process.pid}-${Date.now().toString(36)}`
 const toolCalls = toolCallMemory()
 const asked = new Map<string, Answer>()
 let asks = 0
@@ -152,7 +172,7 @@ const choose = (options: readonly AskOption[], kind: string): Picked => {
   return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } }
 }
 
-type Held = Exclude<InboxLine, { stop: true }>
+type Held = Exclude<InboxLine, { stop: true } | PeerReply>
 
 const deliver = (value: Held, handlers: Inbox): void => {
   if (typeof value === 'string') {
@@ -185,7 +205,9 @@ const readInboxLine = (raw: string, lineNumber: number): void => {
   }
   trace('inbox', read.line)
   const value = read.line
-  if (typeof value !== 'string' && 'stop' in value) void stop(0)
+  if (typeof value !== 'string' && 'peer' in value) {
+    if (!peers?.reply(value)) trace('inbox', { skipped: 'no peer call with this id', peer: value.peer })
+  } else if (typeof value !== 'string' && 'stop' in value) void stop(0)
   else if (handlers === undefined) held.push(value)
   else deliver(value, handlers)
 }
@@ -250,6 +272,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   cwd,
   forget,
   quota,
+  peer: peers?.endpoint,
   out,
   fail,
   end,

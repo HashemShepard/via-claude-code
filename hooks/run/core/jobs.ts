@@ -13,7 +13,12 @@ export type Mark =
   | { kind: 'question-closed'; id: string }
   | { kind: 'spawn'; child: string; type: string; title: string; prompt?: string }
   | { kind: 'send'; to: string; summary: string; message: string; question?: string }
+  | { kind: 'peer'; id: string; use: PeerUse }
 export type Send = Extract<Mark, { kind: 'send' }>
+export type PeerUse = {
+  readonly name: 'SendMessage'
+  readonly input: { readonly to: string; readonly summary: string; readonly message: string }
+}
 export type CallInput = { kind: string; title: string; path?: string; question?: Question }
 
 export type Job = {
@@ -34,4 +39,5 @@ export type Steps<Handed extends Line = Line> = {
   jobs: Map<string, Job>
   calls: Map<string, { agentId: string; id: string; input?: CallInput; question?: true }>
   handed: Map<string, Handed[]>
+  peers: Map<string, { agentId: string; id: string }>
 }

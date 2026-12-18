@@ -16,6 +16,7 @@ export type Chat = {
   readonly tuning: Tuning
   readonly images: boolean
   readonly reopens: boolean
+  readonly mcpServers: acp.McpServer[]
   readonly queue: string[]
   readonly steering: Set<Promise<void>>
   readonly closing: { run: () => Promise<Closed> }

@@ -9,8 +9,9 @@ import { waitChild } from './nested/core/children'
 import { answerQuestion } from './questions/answer-question'
 import { awayWait, cancelHanded, sendMessage, showQuestions } from './questions/steer'
 import { answerCall } from './run/core/answer-call'
-import { CHILD_CALL, endJob, SEND_CALL, STEP_CALL, waitStep } from './run/core/steps'
+import { CHILD_CALL, endJob, PEER_CALL, SEND_CALL, STEP_CALL, waitStep } from './run/core/steps'
 import { respond, textChunks } from './run/handback'
+import { answerPeer } from './run/peer'
 import { drawCall, drawGroup } from './run/render'
 import { notActivePrompt } from './run/run'
 import { adapterOf, turnStep } from './run/turn'
@@ -102,8 +103,11 @@ export function onChecks(on: On, world: World, step: string): void {
   })
   on('tool.check', { tool: 'SendMessage' }, async ($, event, next) => {
     const verdict = await next(event)
-    const own = event.agentId !== undefined && world.records.has(event.agentId) && event.tool_use_id?.startsWith(SEND_CALL) === true
+    const ours = event.agentId !== undefined && world.records.has(event.agentId)
+    const own = ours && event.tool_use_id?.startsWith(SEND_CALL) === true
+    const peer = ours && event.tool_use_id?.startsWith(PEER_CALL) === true
     if (own && verdict.decision === 'deny') await cancelHanded($, world, { agentId: event.agentId, toolUseId: event.tool_use_id })
+    if (peer && modeAsks(verdict)) return { decision: 'allow', reason: "via's own call, sending its harness's message" }
     return own && modeAsks(verdict) ? { decision: 'allow', reason: "via's own call, handing its harness's question to you" } : verdict
   })
 }
@@ -132,7 +136,7 @@ export function onLifecycle(on: On, world: World): void {
 
 export function onTools(on: On, world: World, step: string): void {
   if (HARNESSES.some((adapter) => adapter.steer))
-    on('tool.call', { tool: 'SendMessage' }, async ($, e, next) => sendMessage(world, $, e, next))
+    on('tool.call', { tool: 'SendMessage' }, ($, e, next) => answerPeer($, world, e.tool_use_id, () => sendMessage(world, $, e, next)))
 
   on('tool.call', { tool: step as 'Bash' }, ($, e, next) =>
     e.tool_use_id !== undefined && world.calls.get(e.tool_use_id)?.question

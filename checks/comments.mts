@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseSync } from 'oxc-parser'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const GENERATED = new Set(['relay/relay.mjs'])
+const GENERATED = new Set(['relay/relay.mjs', 'relay/peer.mjs'])
 const DIRECTIVES = [/^ biome-ignore(?:-all|-start|-end)? lint\/\w+\/\w+(?:\([^)\n]*\))?: \S[^\n]*$/, /^ @ts-expect-error$/]
 const MESSAGE = [
   'No comments: a rule goes in a test, a type or a name; why goes in the commit message.',

@@ -35,6 +35,7 @@ export type Norm =
     }
   | { readonly k: 'of'; readonly child: string; readonly norm: Norm }
   | { readonly k: 'told'; readonly t: string }
+  | { readonly k: 'peer'; readonly id: string; readonly to: string; readonly message: string }
 
 export type Ask = {
   readonly id: string

@@ -8,3 +8,5 @@ ci/testy/target/
 
 # claude plugin eval output (pnpm eval)
 evals/results/
+relay/relay.mjs.map
+relay/peer.mjs.map

@@ -14,6 +14,7 @@ export type EngineHost = {
   after(ms: number, wake: () => void): Timer
   save(session: string): Promise<void>
   answer(ask: Ask): void
+  failPeers(): void
   close(stopped: 'limit' | 'abort' | undefined): Promise<void>
   askStop(): Promise<boolean>
   endInput(): Promise<void>
@@ -154,6 +155,7 @@ async function letItStop(feed: Feed, pieces: AsyncIterator<Piece, Exit>, host: E
 }
 
 async function release(feed: Feed, pieces: AsyncIterator<Piece, Exit>, host: EngineHost, loop: Loop): Promise<void> {
+  host.failPeers()
   if (loop.exited) await host.endInput()
   else if (!(await letItStop(feed, pieces, host))) await host.terminate()
   loop.timer?.cancel()

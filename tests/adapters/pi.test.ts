@@ -96,7 +96,7 @@ test('a read-only tool list sets VIA_PI_NA on the wrapper; a list with a writing
   expect(spawns[1]?.env?.VIA_PI_NA).toBeUndefined()
 })
 
-test('no tools line sets no wrapper env', async ($, on) => {
+test('no tools line and peer messages off sets no wrapper env', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
@@ -262,3 +262,17 @@ test("an edit's row shows its changed lines under its path", async ($, on) => {
   expect(calls).toEqual([{ result: 'a.txt\n- world\n+ there' }])
   expect(result.answer).toBe('done\n\n— answered by pi, openrouter/kimi')
 })
+
+test(
+  'no tools line with peer messages on runs pi through the wrapper, which loads the peer extension',
+  { options: { peerMessages: true } },
+  async ($, on) => {
+    const spawns: Spawn[] = []
+    arrange(on, spawns)
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    await runTurn($)
+    expectPiSpawn(spawns[0], ROOT, { peer: true })
+    expect(spawns[0]?.env?.PI_ACP_PI_COMMAND).toBe(`${ROOT}/relay/pi-tools.sh`)
+    expect(spawns[0]?.env?.VIA_PI_TOOLS).toBeUndefined()
+  },
+)

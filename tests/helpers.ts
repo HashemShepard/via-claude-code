@@ -80,7 +80,13 @@ export async function runTurn($: TestDollar, step: TurnStepInput = STEP) {
   }
 }
 
-export type PiChoice = { readonly model?: string; readonly thinking?: string; readonly tools?: string; readonly session?: string }
+export type PiChoice = {
+  readonly model?: string
+  readonly thinking?: string
+  readonly tools?: string
+  readonly session?: string
+  readonly peer?: true
+}
 const PI_READ_TOOLS = new Set(['read', 'grep', 'find', 'ls'])
 
 export function expectPiSpawn(spawn: Spawn | undefined, root: string, choice: PiChoice = {}) {
@@ -91,12 +97,13 @@ export function expectPiSpawn(spawn: Spawn | undefined, root: string, choice: Pi
     RELAY_STEER: 'steering',
     RELAY_FILES: `${DATA}/files/pi-a1`,
     PI_SKIP_VERSION_CHECK: '1',
+    ...(choice.peer ? { RELAY_PEER: '1' } : {}),
+    ...(choice.peer || choice.tools ? { PI_ACP_PI_COMMAND: `${root}/relay/pi-tools.sh` } : {}),
     ...(choice.session ? { RELAY_SESSION: choice.session } : {}),
     ...(choice.model ? { RELAY_MODEL: choice.model } : {}),
     ...(choice.thinking ? { RELAY_CONFIG: JSON.stringify({ thought_level: choice.thinking }) } : {}),
     ...(choice.tools
       ? {
-          PI_ACP_PI_COMMAND: `${root}/relay/pi-tools.sh`,
           VIA_PI_TOOLS: choice.tools,
           ...(readOnly ? { VIA_PI_NA: '1' } : {}),
         }
@@ -259,6 +266,7 @@ export function testWorld(given: Partial<World> = {}): World {
     defaultModel: '',
     latest: new Set(),
     timeoutMinutes: 30,
+    peerMessages: false,
     raiseContextWindow: false,
     turns: new Map(),
     starting: [],
@@ -274,6 +282,8 @@ export function testWorld(given: Partial<World> = {}): World {
     jobs: new Map(),
     calls: new Map(),
     handed: new Map(),
+    peers: new Map(),
+    stdins: new Map(),
     asking: new Map(),
     asked: 0,
     interactive: true,

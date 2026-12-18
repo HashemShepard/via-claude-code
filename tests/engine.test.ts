@@ -25,6 +25,7 @@ function host(
       saved.push(session)
     },
     answer: () => {},
+    failPeers: () => {},
     close: async (stopped) => {
       closed.push(stopped)
     },

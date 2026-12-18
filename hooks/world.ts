@@ -4,6 +4,7 @@ import type { Installs } from './harness/install'
 import type { Children } from './nested/core/children'
 import type { Asking, Handed, Inbox } from './questions/state'
 import type { Steps } from './run/core/jobs'
+import type { Pipe } from './run/pipe'
 
 export type Turn = { prompt: string; done?: true; wake?: true }
 
@@ -17,8 +18,10 @@ export type World = Steps<Handed> &
     latest: ReadonlySet<string>
     timeoutMinutes: number
     raiseContextWindow: boolean
+    peerMessages: boolean
     turns: Map<string, Turn>
     starting: string[]
     others: Set<string>
     inboxes: Map<string, Inbox>
+    stdins: Map<string, Pipe>
   }

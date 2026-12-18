@@ -34,6 +34,7 @@ export function dropHanded(world: Pick<Steps, 'handed'>, job: Job | undefined, a
 export const CHILD_CALL = 'toolu_via_child_'
 export const STEP_CALL = 'toolu_step_'
 export const SEND_CALL = 'toolu_via_send_'
+export const PEER_CALL = 'toolu_via_peer_'
 
 export async function waitStep(world: Steps, agentId: string, turnId: string, after: (wake: () => void) => Timer): Promise<void> {
   const job = world.jobs.get(agentId)
@@ -100,6 +101,13 @@ function spawnMove({ w: world, job, e: event, block }: Lane, spawn: Extract<Mark
   return toolMove(event, block(-1 - job.count), { id, name: 'Agent', input, usage: null })
 }
 
+function peerMove({ w: world, job, e: event, block }: Lane, peer: Extract<Mark, { kind: 'peer' }>): Move {
+  job.count += 1
+  const id = callId(PEER_CALL, event.turnId, job.count)
+  world.peers.set(id, { agentId: event.agentId ?? '', id: peer.id })
+  return toolMove(event, block(-1 - job.count), { id, name: peer.use.name, input: peer.use.input, usage: null })
+}
+
 function callStartMove({ w: world, job, e: event, block }: Lane, call: Extract<Mark, { kind: 'call-start' }>): Move {
   job.count += 1
   const id = callId(STEP_CALL, event.turnId, job.count)
@@ -121,6 +129,7 @@ function move(lane: Lane, item: Item): Move {
   }
   if (item.kind === 'send') return sendMove(lane, item)
   if (item.kind === 'spawn') return spawnMove(lane, item)
+  if (item.kind === 'peer') return peerMove(lane, item)
   if (item.kind === 'call-start') return callStartMove(lane, item)
   return { chunks: ['index' in item ? { ...item, index: block(item.index) } : item] }
 }

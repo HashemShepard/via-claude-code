@@ -7,8 +7,9 @@ import type { Inbox } from '../questions/state'
 import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'
 import { dataDir } from '../shared/data'
 import type { World } from '../world'
-import { engine, type RunResult } from './core/engine'
+import { type EngineHost, engine, type RunResult } from './core/engine'
 import type { Mark } from './core/jobs'
+import { failPeers } from './peer'
 import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from './pipe'
 
 const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
@@ -50,7 +51,7 @@ function opened($: Pick<EngineInterface, 'process'>, line: Pipe, requested: Prom
 
 async function relayed(
   $: Pick<EngineInterface, 'clock' | 'env' | 'plugin' | 'process'>,
-  world: Pick<World, 'records'>,
+  world: Pick<World, 'records' | 'peerMessages'>,
   agentId: string,
   request: ProcessSpawnRequest,
 ): Promise<ProcessSpawnRequest> {
@@ -58,6 +59,7 @@ async function relayed(
   const title = world.records.get(agentId)?.description
   const data = (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
   const extra = {
+    ...(world.peerMessages ? { RELAY_PEER: '1' as const } : {}),
     ...(title ? { RELAY_TITLE: `via: ${title}` } : {}),
     ...(data ? { RELAY_TRACE: `${data}/traces/${agentId}-${await $.clock.now()}.jsonl` } : {}),
   } satisfies RelayEnv
@@ -67,6 +69,36 @@ async function relayed(
       ...request.env,
       ...extra,
     },
+  }
+}
+
+type Hosted = Pick<RunInput, 'agentId' | 'inbox' | 'save'> & { line: Pipe; models: readonly string[] }
+
+function hostOf(world: World, adapter: Adapter, $: Pick<EngineInterface, 'process' | 'clock' | 'ui'>, hosted: Hosted): EngineHost {
+  const { agentId, inbox, save, line, models } = hosted
+  return {
+    name: adapter.name,
+    timeoutMinutes: world.timeoutMinutes,
+    after: (ms, wake) => $.clock.after(ms, wake),
+    save,
+    answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
+    failPeers: () => failPeers($, world, { agentId, line }),
+    close: async (stopped) => {
+      if (world.stdins.get(agentId) === line) world.stdins.delete(agentId)
+      closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')
+      if (inbox) closeInbox(agentId, world.inboxes)
+    },
+    interrupt: () => inbox?.interrupt,
+    askStop: () =>
+      sendLine($, line, STOP_LINE).then(
+        () => true,
+        () => false,
+      ),
+    endInput: () => endInput($, line),
+    terminate: () => terminate($, line),
+    steersLeft: (steered) => undeliveredSteers(inbox, steered),
+    undelivered: (steered) => undeliveredNotice(inbox, steered, adapter.name),
+    nearest: (model) => nearestModels(model, models),
   }
 }
 
@@ -88,49 +120,26 @@ export async function* run(
     mode,
     installed,
     models,
+    peer: world.peerMessages,
   })
   const type = `${$.plugin.name}:${adapter.name}`
   const line = inbox?.pipe ?? pipe()
+  world.stdins.set(agentId, line)
   const feed = feedOf($, opened($, line, relayed($, world, agentId, request)))
-  return yield* engine(
-    feed,
-    {
+  return yield* engine(feed, hostOf(world, adapter, $, { agentId, inbox, save, line, models }), {
+    ports: {
       name: adapter.name,
-      timeoutMinutes: world.timeoutMinutes,
-      after: (ms, wake) => $.clock.after(ms, wake),
-      save,
-      answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
-      close: async (stopped) => {
-        closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')
-        if (inbox) closeInbox(agentId, world.inboxes)
+      interrupted: () => {
+        if (inbox) inbox.interrupt = undefined
       },
-      interrupt: () => inbox?.interrupt,
-      askStop: () =>
-        sendLine($, line, STOP_LINE).then(
-          () => true,
-          () => false,
-        ),
-      endInput: () => endInput($, line),
-      terminate: () => terminate($, line),
-      steersLeft: (steered) => undeliveredSteers(inbox, steered),
-      undelivered: (steered) => undeliveredNotice(inbox, steered, adapter.name),
-      nearest: (model) => nearestModels(model, models),
+      route: (event) => route(world, agentId, type, event),
     },
-    {
-      ports: {
-        name: adapter.name,
-        interrupted: () => {
-          if (inbox) inbox.interrupt = undefined
-        },
-        route: (event) => route(world, agentId, type, event),
-      },
-      parse: adapter.events(session),
-      block,
-      session,
-      prompt,
-      model: choice.model,
-      models,
-      signal,
-    },
-  )
+    parse: adapter.events(session),
+    block,
+    session,
+    prompt,
+    model: choice.model,
+    models,
+    signal,
+  })
 }

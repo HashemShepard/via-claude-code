@@ -68,6 +68,11 @@ const finished = (state: RelayState, stopReason: unknown, raw: unknown): Norm[] 
   ]
 }
 
+const peer = (_: RelayState, event: Extract<Heard, { relay: 'peer' }>): Norm[] =>
+  typeof event.id === 'string' && typeof event.to === 'string' && event.to && typeof event.message === 'string' && event.message
+    ? [{ k: 'peer', id: event.id, to: event.to, message: event.message }]
+    : []
+
 const relayKinds: RelayHandlers = {
   session: (state, event) => {
     if (typeof event.cwd === 'string' && event.cwd) state.cwd = event.cwd.replace(/\/+$/, '')
@@ -100,6 +105,7 @@ const relayKinds: RelayHandlers = {
   done: () => [],
   forgotten: () => [],
   quota: () => [],
+  peer,
 }
 
 const relayLine = (state: RelayState, event: Heard): Norm[] => {

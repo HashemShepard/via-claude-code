@@ -14,6 +14,7 @@ export type RelayEnv = {
   readonly RELAY_QUOTA?: '1' | 'session'
   readonly RELAY_TITLE?: string
   readonly RELAY_TRACE?: string
+  readonly RELAY_PEER?: '1'
 }
 
 export type AskOptionRead = 'optionId' | 'name' | 'kind'
@@ -66,6 +67,7 @@ export type RelayLine =
   | { readonly relay: 'agent_exit'; readonly code: number | null }
   | { readonly relay: 'forgotten'; readonly sessionId: string; readonly how: 'archived' | 'deleted' | 'gone' }
   | { readonly relay: 'quota'; readonly pools: readonly QuotaPool[] }
+  | { readonly relay: 'peer'; readonly id: string; readonly to: string; readonly message: string }
   | { readonly relay: 'error'; readonly message: string }
   | { readonly relay: 'done'; readonly stopReason: string | null }
 
@@ -83,9 +85,12 @@ export type QuestionReply =
   | { readonly action: 'decline' }
   | { readonly action: 'cancel' }
 
+export type PeerReply = { readonly peer: string; readonly ok: boolean; readonly text: string }
+
 export type InboxLine =
   | string
   | { readonly interrupt: string }
   | { readonly stop: true }
   | { readonly answer: string; readonly optionId: string | null }
   | { readonly question: string; readonly answer: QuestionReply }
+  | PeerReply

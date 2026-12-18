@@ -53,7 +53,12 @@ await acp
         : { ...titled, delete: {} }
     return {
       protocolVersion: ctx.params.protocolVersion,
-      agentCapabilities: { loadSession: true, promptCapabilities: { image: echo }, sessionCapabilities },
+      agentCapabilities: {
+        loadSession: true,
+        promptCapabilities: { image: echo },
+        sessionCapabilities,
+        ...(process.env.FAKE_HTTP ? { mcpCapabilities: { http: true } } : {}),
+      },
     }
   })
   .onRequest(acp.methods.agent.session.load, async (ctx) => {
@@ -68,8 +73,10 @@ await acp
       })
     return {}
   })
-  .onRequest(acp.methods.agent.session.new, () => {
+  .onRequest(acp.methods.agent.session.new, (ctx) => {
     if (process.env.FAKE_DELETE) log('new')
+    if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
+    if (process.env.FAKE_MCP) log(`peer-env ${JSON.stringify({ url: process.env.VIA_PEER_URL, token: process.env.VIA_PEER_TOKEN })}`)
     return {
       sessionId: 's1',
       ...(process.env.FAKE_OPTIONS ? { configOptions: OPTIONS } : {}),
