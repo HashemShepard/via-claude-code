@@ -1,3 +1,5 @@
+Built by pnpm build:relay from what relay/relay.mjs and relay/peer.mjs bundle; do not edit.
+
 relay/relay.mjs and relay/peer.mjs bundle these packages.
 
 == @agentclientprotocol/sdk 2.15.0

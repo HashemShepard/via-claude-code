@@ -1,1 +1,3 @@
 relay/relay.mjs linguist-generated=true
+relay/peer.mjs linguist-generated=true
+relay/THIRD_PARTY_LICENSES linguist-generated=true

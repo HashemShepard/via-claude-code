@@ -64,5 +64,5 @@ if (unlicensed.length > 0) {
 const covered = BUNDLES.map((bundle) => `relay/${bundle}.mjs`).join(' and ')
 writeFileSync(
   join(ROOT, 'relay/THIRD_PARTY_LICENSES'),
-  `${[`${covered} bundle these packages.`, ...sections.map((section) => `== ${section.title}\n\n${section.text}`)].join('\n\n')}\n`,
+  `${[`Built by pnpm build:relay from what ${covered} bundle; do not edit.`, `${covered} bundle these packages.`, ...sections.map((section) => `== ${section.title}\n\n${section.text}`)].join('\n\n')}\n`,
 )
