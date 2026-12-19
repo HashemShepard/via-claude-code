@@ -1,6 +1,7 @@
 import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
 import type { Adapter, Choice, Mode } from '../harness/adapter'
 import { nearestModels } from '../harness/core/prompt'
+import { hostFrom } from '../harness/core/remote'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { closeChildren, nestedFor, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
@@ -11,6 +12,7 @@ import { type EngineHost, engine, type RunResult } from './core/engine'
 import type { Mark } from './core/jobs'
 import { failPeers, listPeers } from './peer'
 import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from './pipe'
+import { remoteRequest } from './remote'
 
 const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
 
@@ -50,19 +52,25 @@ function opened($: Pick<EngineInterface, 'process'>, line: Pipe, requested: Prom
 }
 
 async function relayed(
-  $: Pick<EngineInterface, 'clock' | 'env' | 'plugin' | 'process'>,
-  world: Pick<World, 'records' | 'peerMessages'>,
-  agentId: string,
+  $: Pick<EngineInterface, 'clock' | 'env' | 'plugin' | 'process' | 'fs'>,
+  world: Pick<World, 'records' | 'peerMessages' | 'remotes'>,
+  run: { readonly agentId: string; readonly host?: string },
   request: ProcessSpawnRequest,
 ): Promise<ProcessSpawnRequest> {
   if (request.argv[1] !== `${$.plugin.root}/relay/relay.mjs`) return request
+  const { agentId, host } = run
   const title = world.records.get(agentId)?.description
-  const data = (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
+  const data = host === undefined && (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
   const extra = {
     ...(world.peerMessages ? { RELAY_PEER: '1' as const } : {}),
     ...(title ? { RELAY_TITLE: `via: ${title}` } : {}),
     ...(data ? { RELAY_TRACE: `${data}/traces/${agentId}-${await $.clock.now()}.jsonl` } : {}),
   } satisfies RelayEnv
+  if (host !== undefined) {
+    const { env, ...rest } = request
+    const remote = { ...request, env: { ...env, ...extra, RELAY_STDIN_END: 'stop' } satisfies RelayEnv }
+    return { ...rest, ...(await remoteRequest($, world, hostFrom(host), remote)) }
+  }
   return {
     ...request,
     env: {
@@ -132,7 +140,7 @@ export async function* run(
   const type = `${$.plugin.name}:${adapter.name}`
   const line = inbox?.pipe ?? pipe()
   world.stdins.set(agentId, line)
-  const feed = feedOf($, opened($, line, relayed($, world, agentId, request)))
+  const feed = feedOf($, opened($, line, relayed($, world, { agentId, host: choice.host }, request)))
   return yield* engine(feed, hostOf(world, adapter, $, { agentId, inbox, save, line, models }), {
     ports: {
       name: adapter.name,

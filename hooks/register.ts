@@ -166,6 +166,7 @@ export const register: Register = (on, options) => {
     starting: [],
     records: new Map(),
     installs: new Map(),
+    remotes: new Map(),
     others: new Set(),
     inboxes: new Map(),
     channels: new Map(),

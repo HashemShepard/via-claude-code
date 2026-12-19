@@ -1,4 +1,5 @@
 import type { Adapter } from '../harness/adapter'
+import { type Host, hostFrom, quote, ssh, sshOpen } from '../harness/core/remote'
 import { HARNESSES } from '../harness/harnesses'
 import type { World } from '../world'
 import { forget } from './forget'
@@ -32,8 +33,6 @@ export const AGENTS_SPEC = {
     additionalProperties: false,
   },
 }
-
-const quote = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)
 
 type OursEntry = Subject & { id: string; startTime: number }
 
@@ -84,18 +83,21 @@ type OpeningArgs = {
   services?: Services
 }
 
-async function checkService($: Engine, service: Service): Promise<boolean> {
+async function checkService($: Engine, service: Service, host: Host | undefined): Promise<boolean> {
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
-  const status = await $.process.run([...service.argv], { ...(home ? { cwd: home } : {}), timeoutMs: 15_000 }).catch(() => undefined)
+  const argv = host ? ssh(host.dest, service.argv.map(quote).join(' ')) : [...service.argv]
+  const status = await $.process.run(argv, { ...(home ? { cwd: home } : {}), timeoutMs: 15_000 }).catch(() => undefined)
   return status !== undefined && status.exitCode === 0 && service.running(status.stdout)
 }
 
-async function serviceUp($: Engine, services: Services, name: string, service: Service): Promise<boolean> {
-  if (!services.has(name)) services.set(name, checkService($, service))
-  return (await services.get(name)) ?? false
+async function serviceUp($: Engine, services: Services, service: Service, on: { name: string; host?: Host }): Promise<boolean> {
+  const key = `${on.name}@${on.host?.dest ?? ''}`
+  if (!services.has(key)) services.set(key, checkService($, service, on.host))
+  return (await services.get(key)) ?? false
 }
 
-function commandOf(cwd: string | undefined, reopen: Reopen, session: string): Opening {
+function commandOf(cwd: string | undefined, reopen: Reopen, session: string, host: Host | undefined): Opening {
+  if (host) return { command: sshOpen(host, reopen.argv(session)), ...(reopen.note ? { note: reopen.note } : {}) }
   const argv = reopen.argv(session).map(quote).join(' ')
   return {
     command: cwd ? `cd ${quote(cwd)} && ${argv}` : argv,
@@ -119,9 +121,10 @@ async function opening($: Engine, args: OpeningArgs): Promise<Opening> {
   if (reopen === undefined) return { why: `${adapter.name} has no way to open a session in its own UI.` }
   if (!reopen.midRun && (w.jobs.has(agentId) || args.running))
     return { why: `it is running: open it once its run ends, as a second ${adapter.name} on a session that is being written is unsafe.` }
+  const host = record?.choice?.host === undefined ? undefined : hostFrom(record.choice.host)
   const service = reopen.service
-  if (service && !(await serviceUp($, services, adapter.name, service))) return { why: service.why }
-  return commandOf(args.cwd, reopen, session)
+  if (service && !(await serviceUp($, services, service, { name: adapter.name, ...(host ? { host } : {}) }))) return { why: service.why }
+  return commandOf(args.cwd, reopen, session, host)
 }
 
 async function list($: Engine, world: World): Promise<string> {

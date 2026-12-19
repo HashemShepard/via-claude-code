@@ -1,5 +1,8 @@
+import { HOST_VALUE } from './remote'
+
 export type PromptAdapter = {
   readonly name: string
+  readonly relay?: { readonly install?: unknown }
   readonly readOnly: 'enforced' | 'none'
   readonly thinking: readonly string[] | 'offered'
   readonly tools?: readonly string[]
@@ -20,9 +23,10 @@ const VALUE = {
   model: /^[A-Za-z0-9_.:/*~@+][A-Za-z0-9_.:/*~@+-]*$/,
   tools: /^[A-Za-z0-9_*+,:.-]+$/,
   config: /^[A-Za-z0-9_.-]+=\S*$/,
+  host: HOST_VALUE,
 }
 type PromptKey = keyof typeof VALUE
-const NEUTRAL_LINE = /^(model|tools|thinking|effort|mode|config):[ \t]*(.*?)[ \t]*$/
+const NEUTRAL_LINE = /^(model|tools|thinking|effort|mode|config|host):[ \t]*(.*?)[ \t]*$/
 const ALIAS_LINE = /^([A-Za-z]+)-([A-Za-z]+):[ \t]*(.*?)[ \t]*$/
 const HELP_LINE = /^([A-Za-z]+)-help[ \t]*$/i
 
@@ -31,6 +35,7 @@ export type PromptSpec = {
   model?: string
   tools?: string
   config?: Record<string, string>
+  host?: string
   help?: boolean
   error?: string
 }
@@ -51,7 +56,7 @@ function isHeader(line: string, adapter: PromptAdapter): boolean {
 }
 
 const unknownKey = (adapter: PromptAdapter) =>
-  `unknown key; known keys are model, tools and config (or ${adapter.name}-model, ${adapter.name}-tools and ${adapter.name}-config).`
+  `unknown key; known keys are model, tools, config and host (or ${adapter.name}-model, ${adapter.name}-tools, ${adapter.name}-config and ${adapter.name}-host).`
 
 const THINKING_GONE = "thinking: is gone: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max)."
 
@@ -80,9 +85,16 @@ function toolsWhy(held: Held, adapter: PromptAdapter): string | undefined {
   return undefined
 }
 
+function hostWhy(_held: Held, adapter: PromptAdapter): string | undefined {
+  return adapter.relay?.install === undefined
+    ? undefined
+    : `${adapter.name} runs its ACP adapter from via's install on this machine, so it cannot run on another one.`
+}
+
 const WHY: Partial<Record<PromptKey, (held: Held, adapter: PromptAdapter) => string | undefined>> = {
   config: configWhy,
   tools: toolsWhy,
+  host: hostWhy,
 }
 
 function heldOf(line: string, adapter: PromptAdapter): Held {
@@ -98,7 +110,9 @@ function whyRefused(held: Held, adapter: PromptAdapter): string | undefined {
   if (!VALUE[held.key as PromptKey].test(held.value))
     return held.key === 'config'
       ? 'expected <option>=<value>, such as fast-mode=on, or <option>= to drop it.'
-      : 'expected one whitespace-free value.'
+      : held.key === 'host'
+        ? 'expected <host> or <host>:<folder>, as ssh names the host, such as me@box:~/app.'
+        : 'expected one whitespace-free value.'
   return WHY[held.key as PromptKey]?.(held, adapter)
 }
 
@@ -109,6 +123,7 @@ function keep(asked: Asked, held: Held): void {
     const at = held.value.indexOf('=')
     asked.config = { ...asked.config, [held.value.slice(0, at)]: held.value.slice(at + 1) }
   } else if (held.key === 'tools') asked.tools ??= held.value
+  else if (held.key === 'host') asked.host ??= held.value
   else asked.model ??= held.value
 }
 
@@ -200,6 +215,13 @@ function steerLines(adapter: HelpAdapter): string[] {
   ]
 }
 
+const hostLines = (adapter: HelpAdapter): string[] =>
+  adapter.relay?.install === undefined
+    ? [
+        `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.bin} and node must be on its PATH. Set it in the first message: the session stays on that machine.`,
+      ]
+    : []
+
 export function helpOf(adapter: HelpAdapter, models: readonly string[]): string {
   const lines = [
     ...modelLines(adapter, models),
@@ -207,6 +229,7 @@ export function helpOf(adapter: HelpAdapter, models: readonly string[]): string 
     modeLine(adapter),
     toolsLine(adapter),
     ...configLines(adapter),
+    ...hostLines(adapter),
     ...steerLines(adapter),
     `A genuine answer ends with — answered by ${adapter.name}, <model>. Example:`,
   ]

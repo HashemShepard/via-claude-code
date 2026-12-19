@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 
 type Take = (raw: string, lineNumber: number) => void
 
-export type Stdin = { readonly request: Promise<string | undefined>; each(take: Take): void }
+export type Stdin = { readonly request: Promise<string | undefined>; readonly ended: Promise<void>; each(take: Take): void }
 
 export const stdinLines = (): Stdin => {
   const reader = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY })
@@ -21,9 +21,17 @@ export const stdinLines = (): Stdin => {
     } else if (take === undefined) waiting.push(raw)
     else take(raw, ++later)
   })
-  reader.on('close', () => first(undefined))
+  let close: () => void = () => {}
+  const ended = new Promise<void>((resolve) => {
+    close = resolve
+  })
+  reader.on('close', () => {
+    first(undefined)
+    close()
+  })
   return {
     request,
+    ended,
     each: (next) => {
       take = next
       for (const raw of waiting.splice(0)) next(raw, ++later)

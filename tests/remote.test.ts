@@ -1,0 +1,179 @@
+import { expect, mock, type TestBody, test } from 'claude-code/testing'
+import { codex } from '../hooks/harness/adapters/codex'
+import { opencode } from '../hooks/harness/adapters/opencode'
+import { helpOf, promptOf } from '../hooks/harness/core/prompt'
+import { quote } from '../hooks/harness/core/remote'
+import { child } from './child'
+import { agentInfo, agentStore, ENV, idle, NODE, pluginData, ROOT, runTurn, STEP } from './helpers'
+
+type TestOn = Parameters<TestBody>[1]
+type Ran = { argv: string[]; stdin?: string }
+type Spawn = { argv: string[]; input: string | undefined; env?: Record<string, string> }
+type Spec = { env: Record<string, string>; cwd?: string; argv: string[] }
+
+const SID = 'ses_remote'
+const DONE = [
+  { relay: 'session', sessionId: SID },
+  { sessionId: SID, update: { content: { text: 'DONE', type: 'text' }, messageId: 'm1', sessionUpdate: 'agent_message_chunk' } },
+  idle(SID, 'end_turn', { inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
+  { relay: 'done', stopReason: 'end_turn' },
+]
+const lines = (events: unknown[]) => `${events.map((e) => JSON.stringify(e)).join('\n')}\n`
+const RELAY_AT = /^node "\$HOME"\/\.cache\/via-relay\/([0-9a-f]{16})\/relay\.mjs --spec ([A-Za-z0-9+/=]+)$/
+const decoded = (word: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(word), (c) => c.charCodeAt(0)))) as Spec
+
+function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unknown> } = {}) {
+  const ran: Ran[] = []
+  const spawns: Spawn[] = []
+  let placed = o.placed ?? false
+  pluginData(on)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e, next) => next(e))
+  on('session.messages', () => ({ value: [] }))
+  on('fs.read', (_, e) => ({ value: `contents of ${e.path}` }))
+  on('process.run', (_, e) => {
+    if (e.argv[0] === 'node') return { value: NODE }
+    ran.push({ argv: [...e.argv], ...(e.init?.stdin === undefined ? {} : { stdin: e.init.stdin }) })
+    const testing = e.argv.at(-1)?.startsWith('test -f') === true
+    const exitCode = testing && !placed ? 1 : 0
+    if (!testing) placed = true
+    const stdout = e.argv.at(-1) === 'opencode service status' ? 'http://127.0.0.1:4096\n' : ''
+    return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const store = agentStore(on, { a1: { harness: 'opencode', mode: 'default', ...o.seeded } })
+  on('agent.list', () => ({
+    value: store.record('a1') ? [agentInfo({ id: 'a1', description: 'r', type: 'via:opencode', taskStatus: 'completed' })] : [],
+  }))
+  child(on, async function* (_, e) {
+    spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
+    yield { stream: 'stdout' as const, text: lines(DONE) }
+    return { value: { code: 0, signal: null } }
+  })
+  return { ran, spawns, store }
+}
+
+test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put there once, the run in one shell-safe --spec word', async ($, on) => {
+  const { ran, spawns } = remote(on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:/srv/app\nrun the tests' })
+  await runTurn($)
+  const [test1, place] = ran
+  expect(test1?.argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
+  const hash = /via-relay\/([0-9a-f]{16})\/peer\.mjs/.exec(test1?.argv[6] ?? '')?.[1]
+  expect(hash).toMatch(/^[0-9a-f]{16}$/)
+  expect(place?.argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
+  expect(JSON.parse(place?.stdin ?? '{}')).toEqual({
+    'relay.mjs': `contents of ${ROOT}/relay/relay.mjs`,
+    'peer.mjs': `contents of ${ROOT}/relay/peer.mjs`,
+  })
+  const argv = spawns[0]?.argv ?? []
+  expect(argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
+  const [, at, word] = RELAY_AT.exec(argv[6] ?? '') ?? []
+  expect(at).toBe(hash)
+  const spec = decoded(word ?? '')
+  expect(spec.cwd).toBe('/srv/app')
+  expect(spec.argv).toEqual(['opencode', 'acp'])
+  expect(spec.env.RELAY_STDIN_END).toBe('stop')
+  expect(spec.env.RELAY_POLICY).toBeDefined()
+  expect(Object.keys(spec.env).filter((key) => key === 'RELAY_FILES' || key === 'RELAY_TRACE')).toEqual([])
+  expect(spawns[0]?.input).toBe('run the tests')
+  expect(spawns[0]?.env ?? {}).toEqual({})
+})
+
+test("the host holds for the agent's later turns, and the relay is not put there again", async ($, on) => {
+  const { ran, spawns } = remote(on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\nfirst' })
+  await runTurn($)
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'second' })
+  await runTurn($, { ...STEP, turnId: 't2' })
+  expect(spawns.map((s) => s.argv.slice(0, 6))).toEqual([
+    ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'],
+    ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'],
+  ])
+  expect(decoded(RELAY_AT.exec(spawns[1]?.argv[6] ?? '')?.[2] ?? '').env.RELAY_SESSION).toBe(SID)
+  expect(decoded(RELAY_AT.exec(spawns[0]?.argv[6] ?? '')?.[2] ?? '').cwd).toBeUndefined()
+  expect(ran).toHaveLength(2)
+})
+
+test('when ssh cannot reach the host, the run fails with what ssh said', async ($, on) => {
+  pluginData(on)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e, next) => next(e))
+  on('session.messages', () => ({ value: [] }))
+  on('fs.read', (_, e) => ({ value: `contents of ${e.path}` }))
+  on('process.run', (_, e) => ({
+    value:
+      e.argv[0] === 'node'
+        ? NODE
+        : {
+            exitCode: 255,
+            stdout: '',
+            stderr: 'ssh: Could not resolve hostname box\n',
+            isStdoutTruncated: false,
+            isStderrTruncated: false,
+          },
+  }))
+  agentStore(on, { a1: { harness: 'opencode', mode: 'default' } })
+  on('agent.list', () => ({ value: [agentInfo({ id: 'a1', description: 'r', type: 'via:opencode' })] }))
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
+  expect((await runTurn($)).result.answer).toContain('could not put the relay on box: ssh: Could not resolve hostname box')
+})
+
+test('a host line is refused for a harness whose ACP adapter via installs here, and for a value ssh could read as an option', () => {
+  expect(promptOf('host: box\ngo', opencode)).toEqual({ prompt: 'go', host: 'box' })
+  expect(promptOf('opencode-host: me@box.tail:~/app\ngo', opencode)).toEqual({ prompt: 'go', host: 'me@box.tail:~/app' })
+  expect(promptOf('host: box\ngo', codex).error).toBe(
+    'Invalid codex prompt line "host: box": codex runs its ACP adapter from via\'s install on this machine, so it cannot run on another one.',
+  )
+  expect(promptOf('host: -oProxyCommand=x\ngo', opencode).error).toContain('expected <host> or <host>:<folder>')
+})
+
+test('once an agent has a session, a host line that moves it is refused: the session lives where it ran', async ($, on) => {
+  remote(on, { placed: true, seeded: { session: SID, choice: { host: 'box' } } })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: other\ngo' })
+  expect((await runTurn($)).result.answer).toBe(
+    'This opencode agent runs on box, where its session is: a host line cannot move it. Start a new agent to run on other.',
+  )
+})
+
+test('a host line for an agent whose session is on this machine is refused', async ($, on) => {
+  remote(on, { placed: true, seeded: { session: SID } })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
+  expect((await runTurn($)).result.answer).toBe(
+    'This opencode agent runs on this machine, where its session is: a host line cannot move it. Start a new agent to run on box.',
+  )
+})
+
+test('open gives the ssh command that opens a remote agent in its folder; forget has the relay on that host delete it', async ($, on) => {
+  mock.env(on, ENV)
+  const { ran, store } = remote(on, {
+    placed: true,
+    seeded: { session: SID, cwd: '/w', description: 'r', choice: { host: 'me@box:/srv/app' } },
+  })
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    const questions = e.questions as { question: string }[]
+    return { result: { questions, answers: { [questions[0]?.question ?? '']: 'Forget it' } } }
+  })
+  const call = async (input: Record<string, unknown>) =>
+    String((await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', ...input } as never)).result)
+  expect(await call({ action: 'open', agent: 'a1' })).toMatch(/^ssh -t me@box 'cd \/srv\/app && opencode -s ses_remote'/)
+  expect(ran.at(-1)?.argv).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'me@box', 'opencode service status'])
+  ran.length = 0
+  const forgot = await call({ action: 'forget', agent: 'a1' })
+  const [, , word] = RELAY_AT.exec(ran.at(-1)?.argv[6] ?? '') ?? []
+  expect(decoded(word ?? '')).toEqual({ env: { RELAY_DELETE: SID }, cwd: '/srv/app', argv: ['opencode', 'acp'] })
+  expect(forgot).toContain('Not forgotten')
+})
+
+test("help names the host line where it works, and leaves it out where the harness's adapter is installed here", () => {
+  expect(helpOf(opencode, [])).toContain(
+    'host: <host>[:<folder>]  optional. Runs opencode on that machine over ssh (BatchMode, so a key or agent login), in that folder; opencode and node must be on its PATH. Set it in the first message: the session stays on that machine.',
+  )
+  expect(helpOf(codex, [])).not.toContain('host:')
+})
+
+test("open cds into a ~/ folder in the host's home, the rest of the path quoted", async ($, on) => {
+  mock.env(on, ENV)
+  remote(on, { placed: true, seeded: { session: SID, choice: { host: "box:~/it's" } } })
+  const opened = await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', action: 'open', agent: 'a1' } as never)
+  expect(String(opened.result).split('\n')[0]).toBe(`ssh -t box ${quote(`cd ~/${quote("it's")} && opencode -s ses_remote`)}`)
+})

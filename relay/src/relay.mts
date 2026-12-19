@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type {
@@ -16,7 +17,7 @@ import { connectV2 } from './client-v2.mts'
 import { inboxLine, requestLine } from './core/inbox-line.mts'
 import { toolCallMemory } from './core/tool-calls.mts'
 import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
-import { env } from './env.mts'
+import { env, spec } from './env.mts'
 import { attached } from './images.mts'
 import type { Peers } from './peer.mts'
 import { type Harness, platform } from './platform.mts'
@@ -69,11 +70,19 @@ const reason = (error: unknown) => {
   return cause && !said.includes(cause) ? `${said}: ${cause}` : said
 }
 
+if (spec === 'invalid') fail('--spec must be a base64 JSON run: { env, cwd?, argv }')
 const dash = process.argv.indexOf('--')
-const [bin, ...args] = dash < 0 ? [] : process.argv.slice(dash + 1)
+const [bin, ...args] = typeof spec === 'object' ? spec.argv : dash < 0 ? [] : process.argv.slice(dash + 1)
 if (bin === undefined) fail('usage: relay.mjs -- <agent command...>')
 const policy = (env.RELAY_POLICY ?? 'deny') as Policy
 if (!['allow', 'deny', 'ask'].includes(policy)) fail(`RELAY_POLICY must be allow, deny or ask, not ${policy}`)
+if (typeof spec === 'object' && spec.cwd !== undefined) {
+  try {
+    process.chdir(spec.cwd === '~' || spec.cwd.startsWith('~/') ? join(homedir(), spec.cwd.slice(1)) : spec.cwd)
+  } catch {
+    fail(`the folder ${spec.cwd} is not on this machine`)
+  }
+}
 const cwd = process.cwd()
 
 const forget = env.RELAY_DELETE
@@ -84,6 +93,7 @@ const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
+if (env.RELAY_STDIN_END !== undefined && env.RELAY_STDIN_END !== 'stop') fail(`RELAY_STDIN_END must be stop, not ${env.RELAY_STDIN_END}`)
 if (env.RELAY_PEER !== undefined && env.RELAY_PEER !== '1') fail(`RELAY_PEER must be 1, not ${env.RELAY_PEER}`)
 const RUN = `${process.pid}-${Date.now().toString(36)}`
 const peers: Peers | undefined =
@@ -133,6 +143,7 @@ const stop = async (code: number, warn = false) => {
   process.exit(code)
 }
 process.on('SIGTERM', () => void stop(0))
+if (env.RELAY_STDIN_END === 'stop') void stdin?.ended.then(() => stop(0))
 process.on('SIGINT', () => void stop(0))
 agent.on('exit', (code) => {
   out({ relay: 'agent_exit', code })

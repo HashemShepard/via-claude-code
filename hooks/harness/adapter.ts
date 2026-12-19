@@ -10,6 +10,7 @@ export type Choice = {
   tools?: string
   thinking?: string
   config?: Readonly<Record<string, string>>
+  host?: string
 }
 
 export type Adapter = {

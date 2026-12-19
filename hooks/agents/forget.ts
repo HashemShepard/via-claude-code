@@ -1,6 +1,8 @@
 import type { Adapter } from '../harness/adapter'
+import { hostFrom } from '../harness/core/remote'
 import type { RelayLineOf, Unchecked } from '../harness/core/wire-relay'
 import { relayReady } from '../harness/install'
+import { remoteRequest } from '../run/remote'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { type AgentRecord, forgetRecord, freshRecord } from './record'
@@ -80,8 +82,16 @@ async function deleteSession($: Engine, forgetting: Forgetting): Promise<Outcome
   if (typeof ready === 'string') return failed(`Not forgotten: ${ready}`)
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   const request = forget.request({ root: $.plugin.root, session, installed: ready.installed })
-  const ran = await $.process
-    .run([...request.argv], { env: request.env, stdin: '', ...(home ? { cwd: home } : {}), timeoutMs: 60_000 })
+  const host = forgetting.record?.choice?.host
+  const ran = await (host === undefined ? Promise.resolve(request) : remoteRequest($, forgetting.w, hostFrom(host), request))
+    .then((run) =>
+      $.process.run([...run.argv], {
+        env: 'env' in run ? run.env : undefined,
+        stdin: '',
+        ...(home ? { cwd: home } : {}),
+        timeoutMs: 60_000,
+      }),
+    )
     .catch((error: unknown) => ({ exitCode: -1, stdout: '', stderr: String(error) }))
   const said = relayLines(ran.stdout)
   const done = said.find((line): line is Forgotten => forgot(line, session))

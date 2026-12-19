@@ -42,10 +42,11 @@ export type RelayOptions = {
   readonly cwd: string
   readonly backstopMs?: number
   readonly writes?: number
+  readonly args?: readonly string[]
 }
 
-export function startRelay({ agent, prompt, env, cwd, backstopMs = 30_000, writes = 1 }: RelayOptions) {
-  const run = spawn('node', [relay, '--', ...agent], { cwd, env: { PATH: process.env.PATH, ...env } })
+export function startRelay({ agent, prompt, env, cwd, backstopMs = 30_000, writes = 1, args }: RelayOptions) {
+  const run = spawn('node', [relay, ...(args ?? ['--', ...agent])], { cwd, env: { PATH: process.env.PATH, ...env } })
   const events: Printed[] = []
   let partial = ''
   let stderr = ''

@@ -11,6 +11,7 @@ export function mergedOf(held: Choice | undefined, asked: PromptSpec, thinking: 
     ...held,
     ...(asked.model ? { model: asked.model } : {}),
     ...(asked.tools ? { tools: asked.tools } : {}),
+    ...(asked.host ? { host: asked.host } : {}),
     thinking,
     ...(asked.config ? { config: configOf({ ...held?.config, ...asked.config }) } : {}),
   }
@@ -20,7 +21,14 @@ export function differs(merged: Choice, held: Choice | undefined): boolean {
   return (
     merged.model !== held?.model ||
     merged.tools !== held?.tools ||
+    merged.host !== held?.host ||
     merged.thinking !== held?.thinking ||
     JSON.stringify(merged.config) !== JSON.stringify(held?.config)
   )
+}
+
+export function moved(record: { session?: string; choice?: Choice }, asked: PromptSpec, name: string): string | undefined {
+  const held = record.choice?.host
+  if (asked.host === undefined || record.session === undefined || asked.host === held) return undefined
+  return `This ${name} agent runs on ${held ?? 'this machine'}, where its session is: a host line cannot move it. Start a new agent to run on ${asked.host}.`
 }

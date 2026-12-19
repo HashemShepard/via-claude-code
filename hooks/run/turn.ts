@@ -9,7 +9,7 @@ import { childRun } from '../nested/children'
 import { cancelRefused } from '../questions/refused'
 import { openInbox } from '../questions/steer'
 import type { Turn, World } from '../world'
-import { differs, mergedOf } from './choice'
+import { differs, mergedOf, moved } from './choice'
 import { fromTeammates, unwrapped } from './core/envelope'
 import type { Job, Mark } from './core/jobs'
 import { endJob, jobResult, pump, startJob } from './core/steps'
@@ -136,6 +136,8 @@ async function mergedChoice(turned: Turned, $: Engine, asked: PromptSpec): Promi
   const { w, agentId, adapter, record } = turned
   const effort = effortThinking(adapter, (await $.agent.list()).find((a) => a.id === agentId)?.effort)
   if (effort.refused) return effort.refused
+  const refused = moved(record, asked, adapter.name)
+  if (refused) return refused
   const merged = mergedOf(record.choice, asked, effort.thinking)
   if (merged.config && ((record.mode === 'plan' && adapter.plan !== 'native') || merged.tools === 'read')) {
     return `A read-only ${adapter.name} run takes no config lines: an option could loosen what read-only enforces. Start a new agent without \`tools: read\`, outside plan mode, to use them.`

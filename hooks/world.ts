@@ -8,11 +8,13 @@ import type { Pipe } from './run/pipe'
 
 export type Turn = { prompt: string; done?: true; wake?: true }
 
+import type { Remotes } from './run/remote'
 export type World = Steps<Handed> &
   Children &
   Records &
   Installs &
-  Asking & {
+  Asking &
+  Remotes & {
     adapters: ReadonlyMap<string, Adapter>
     defaultModel: string
     latest: ReadonlySet<string>
