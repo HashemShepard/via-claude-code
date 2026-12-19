@@ -1,5 +1,5 @@
-import type { Ask } from '../harness/adapter'
-import { unhidden } from '../shared/text'
+import type { Ask } from '../../harness/core/norm'
+import { unhidden } from '../../shared/text'
 
 const VERB: Record<string, string> = { execute: 'run', edit: 'edit', delete: 'delete', move: 'move', fetch: 'fetch', read: 'read' }
 const shown = (text: string) => unhidden(text.replace(/\r?\n/g, ' ⏎ ')).trim()

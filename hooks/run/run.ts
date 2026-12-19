@@ -1,7 +1,7 @@
 import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
 import type { Adapter, Choice, Mode } from '../harness/adapter'
+import { nearestModels } from '../harness/core/prompt'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
-import { nearestModels } from '../harness/prompt'
 import { closeChildren, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
 import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'

@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 import type { Adapter } from './adapter'
-import { isModel } from './prompt'
+import { isModel } from './core/prompt'
 
 const key = (adapter: Pick<Adapter, 'name'>) => `models.${adapter.name}`
 

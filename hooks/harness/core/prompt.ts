@@ -1,4 +1,20 @@
-import type { HelpAdapter, PromptAdapter } from './adapter'
+export type PromptAdapter = {
+  readonly name: string
+  readonly readOnly: 'enforced' | 'none'
+  readonly thinking: readonly string[] | 'offered'
+  readonly tools?: readonly string[]
+  readonly toolList?: string
+  readonly options?: true
+}
+
+export type HelpAdapter = PromptAdapter & {
+  readonly bin: string
+  readonly about: string
+  readonly plan?: 'native'
+  readonly steer: boolean
+  readonly defaultModel: boolean
+  readonly models?: string
+}
 
 const VALUE = {
   model: /^[A-Za-z0-9_.:/*~@+][A-Za-z0-9_.:/*~@+-]*$/,

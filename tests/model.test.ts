@@ -6,7 +6,7 @@ import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
-import { helpOf } from '../hooks/harness/prompt'
+import { helpOf } from '../hooks/harness/core/prompt'
 
 type On = Parameters<TestBody>[1]
 

@@ -8,7 +8,7 @@ import { muse } from '../hooks/harness/adapters/muse'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
 import { vibe } from '../hooks/harness/adapters/vibe'
-import { descriptionOf, helpOf, nearestModels, promptOf } from '../hooks/harness/prompt'
+import { descriptionOf, helpOf, nearestModels, promptOf } from '../hooks/harness/core/prompt'
 import { unwrapped } from '../hooks/register'
 
 const HELP = helpOf(pi, [])

@@ -7,7 +7,7 @@ import { dataDir } from '../shared/data'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { readReply } from './core/answers'
-import { permissionOf, permissionText } from './permission'
+import { permissionOf, permissionText } from './core/permission'
 import { CANCEL, type Reply, saidOf } from './person'
 import type { Asking, Handed, Inbox } from './state'
 

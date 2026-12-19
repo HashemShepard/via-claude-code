@@ -1,5 +1,5 @@
 import type { Choice } from '../harness/adapter'
-import type { PromptSpec } from '../harness/prompt'
+import type { PromptSpec } from '../harness/core/prompt'
 
 function configOf(options: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
   const kept = Object.entries(options).filter(([, value]) => value !== '')
