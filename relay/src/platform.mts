@@ -14,9 +14,13 @@ export type Platform = {
   stillRunning(pids: readonly number[]): number[]
 }
 
+const harnessEnv = (extra: Readonly<Record<string, string>>) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('RELAY_'))),
+  ...extra,
+})
+
 const posix: Platform = {
-  spawnHarness: (bin, args, extra) =>
-    spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'], detached: true, env: { ...process.env, ...extra } }),
+  spawnHarness: (bin, args, extra) => spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'], detached: true, env: harnessEnv(extra) }),
   listsPidAndParent: { command: 'ps', args: ['-A', '-o', 'pid=,ppid='] },
   killTree: (pid) => {
     try {
@@ -95,7 +99,7 @@ export const createWin32 = (host: Win32Host = {}): Platform => {
         stdio: ['pipe', 'pipe', 'inherit'],
         detached: false,
         windowsHide: true,
-        env: { ...process.env, ...extra },
+        env: harnessEnv(extra),
       }),
     killTree: (pid, exited) => {
       if (!exited) runSync('taskkill', ['/T', '/F', '/PID', String(pid)])

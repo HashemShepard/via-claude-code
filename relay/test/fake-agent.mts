@@ -7,6 +7,8 @@ import { PNG } from './support/png.mts'
 
 const echo = process.env.FAKE_ECHO === '1'
 const log = (what: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${what}\n`)
+const relaySettings = Object.keys(process.env).filter((key) => key.startsWith('RELAY_'))
+if (process.env.FAKE_LOG_ENV) log(`env ${relaySettings.sort().join(',')}`)
 let offered: acp.ClientCapabilities | undefined
 const mcp = new acp.McpOverAcpCaller({ clientInfo: { name: 'fake-agent', version: '1' } })
 let acpServers: acp.McpServerAcpDeclaration[] = []

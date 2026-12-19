@@ -927,3 +927,19 @@ test("a dialog's call id means nothing to a harness whose spec names no dialog p
   run.send({ answer: ask.id, optionId: 'reject_once' })
   assert.equal(await run.exited, 0, run.stderr)
 })
+
+test("the harness gets none of the relay's own RELAY_ settings, so a via it starts inherits none", async () => {
+  const b = sandbox()
+  const log = logFile()
+  const run = await runRelay({
+    agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: { FAKE_ECHO: '1', FAKE_LOG: log, FAKE_LOG_ENV: '1', RELAY_STEER: 'prompt', RELAY_DIALOGS: 'pi-ui-', RELAY_SESSION_NOTE: 'x' },
+  })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(
+    logged(log).filter((line) => line.startsWith('env ')),
+    ['env '],
+  )
+})
