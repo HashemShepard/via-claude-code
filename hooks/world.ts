@@ -25,5 +25,6 @@ export type World = Steps<Handed> &
     starting: string[]
     others: Set<string>
     inboxes: Map<string, Inbox>
+    waking: Map<string, string>
     stdins: Map<string, Pipe>
   }

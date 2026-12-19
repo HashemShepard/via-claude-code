@@ -6,14 +6,13 @@ import { HARNESSES } from './harness/harnesses'
 import { woken } from './nested/core/children'
 import { steer, typed } from './questions/steer'
 import { clearRaised, onChecks, onLifecycle, onRender, onStarting, onTools, onTurnStep, sizeWindow } from './register-handlers'
-import { unwrapped } from './run/core/envelope'
 import { CHILD_CALL } from './run/core/steps'
 import type { World } from './world'
 
 const STEP = 'mcp__plugin_via_step__step'
 
 function choiceOf(world: World, adapter: Adapter, prompt: string): { model?: string } {
-  const asked = promptOf(unwrapped(prompt), adapter)
+  const asked = promptOf(prompt, adapter)
   const fallback = adapter.defaultModel && isModel(world.defaultModel) ? world.defaultModel : undefined
   return { model: asked.model ?? fallback }
 }
@@ -92,6 +91,7 @@ async function spawnedOwn(spawn: Spawn, $: Host, adapter: Adapter | undefined): 
   const shown = choice && !e.workflow ? [choice.model].filter(Boolean).join(' · ') : ''
   const refused = adapter ? await resumeIn(spawn, $, adapter) : undefined
   if (refused !== undefined) return { deny: refused }
+  if (adapter && e.resume && e.prompt) world.waking.set(e.resume.agentId, e.prompt)
   const started = await next(
     adapter && choice ? { ...e, model: choice.model ?? adapter.name, ...(shown ? { description: `${e.description} · ${shown}` } : {}) } : e,
   )
@@ -137,13 +137,16 @@ function onTurnStart(on: On, world: World): void {
           .catch(() => undefined)
       else await clearRaised($).catch(() => undefined)
     } else {
-      const rest = woken(event.text, world.nested)
+      const sent = world.waking.get(event.agentId)
+      world.waking.delete(event.agentId)
+      const text = sent ?? event.text
+      const rest = woken(text, world.nested)
       if (rest === '') {
         world.turns.set(event.turnId, { prompt: '', wake: true })
         return next(event)
       }
-      const prompt = rest ?? event.text
-      if (unwrapped(prompt)) world.turns.set(event.turnId, { prompt })
+      const prompt = rest ?? text
+      if (prompt) world.turns.set(event.turnId, { prompt })
     }
     return next(event)
   })
@@ -169,6 +172,7 @@ export const register: Register = (on, options) => {
     remotes: new Map(),
     others: new Set(),
     inboxes: new Map(),
+    waking: new Map(),
     channels: new Map(),
     nested: new Map(),
     parents: new Map(),

@@ -9,7 +9,6 @@ import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
 import { vibe } from '../hooks/harness/adapters/vibe'
 import { descriptionOf, helpOf, nearestModels, promptOf } from '../hooks/harness/core/prompt'
-import { unwrapped } from '../hooks/run/core/envelope'
 
 const HELP = helpOf(pi, [])
 
@@ -293,86 +292,40 @@ test('a model line starting with - is refused, so it can never be read as a flag
   expect(promptOf('tools: -bash,read\ngo', pi).error).toBeUndefined()
 })
 
-test("a teammate's message reaches the harness as Claude Code wrote it, naming its sender; its prompt lines are read from inside", async ($, on) => {
-  const spawns: Spawn[] = []
-  arrange(on, spawns, split(lines))
-  const text = '<teammate-message teammate_id="team-lead" summary="x">\nmodel: openrouter/kimi\nlist files\n</teammate-message>'
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text })
-  await run($)
-  expectPiSpawn(spawns[0], ROOT, { model: 'openrouter/kimi' })
-  expect(spawns[0]?.input).toBe(text)
-})
-
-test("a teammate's slash command reaches the harness bare, so it still runs as a command", async ($, on) => {
-  const spawns: Spawn[] = []
-  arrange(on, spawns, split(lines))
-  await $.turn.start({
-    turnId: 't1',
-    agentId: 'a1',
-    text: '<teammate-message teammate_id="team-lead">\nmodel: openrouter/kimi\n/compact\n</teammate-message>',
-  })
-  await run($)
-  expectPiSpawn(spawns[0], ROOT, { model: 'openrouter/kimi' })
-  expect(spawns[0]?.input).toBe('/compact')
-})
-
-test('two wrapped teammate messages become one prompt; text around an envelope is left as written', () => {
-  const two =
-    '<teammate-message teammate_id="a">\nfirst\n</teammate-message>\n<teammate-message teammate_id="b">\nsecond\n</teammate-message>'
-  expect(unwrapped(two)).toBe('first\n\nsecond')
-  const mixed = 'see <teammate-message teammate_id="a">x</teammate-message> here'
-  expect(unwrapped(mixed)).toBe(mixed)
-})
-
-test("an envelope's quoted > and CRLF lines stay out of the task, and unclosed openers cost linear time", () => {
-  expect(unwrapped('<teammate-message summary="a > b">\nmodel: x\ngo\n</teammate-message>')).toBe('model: x\ngo')
-  expect(unwrapped('<teammate-message teammate_id="a">\r\nmodel: x\r\ngo\r\n</teammate-message>')).toBe('model: x\r\ngo')
-  const unclosed = '<teammate-message a="1">x'.repeat(50_000)
-  const started = performance.now()
-  expect(unwrapped(unclosed)).toBe(unclosed)
-  expect(performance.now() - started).toBeLessThan(1000)
-  const nested = '<teammate-message a="1"><teammate-message b="2">x</teammate-message></teammate-message>'
-  expect(unwrapped(nested)).toBe(nested)
-})
-
-test('an envelope with an unterminated quote in its attributes is left as written', () => {
-  const unterminated = '<teammate-message summary="unterminated>\nhello\n</teammate-message>'
-  expect(unwrapped(unterminated)).toBe(unterminated)
-})
-
-test('an empty envelope unwraps to empty text', () => {
-  expect(unwrapped('<teammate-message teammate_id="a"></teammate-message>')).toBe('')
-})
-
-test('text starting with the plural teammate-messages prefix is left as written', () => {
-  const plural = '<teammate-messages teammate_id="a">\nhello\n</teammate-messages>'
-  expect(unwrapped(plural)).toBe(plural)
-})
-
-test('whitespace between two envelopes does not become prompt text', () => {
-  const spaced =
-    '<teammate-message teammate_id="a">\nfirst\n</teammate-message> \n\t\n<teammate-message teammate_id="b">\nsecond\n</teammate-message>'
-  expect(unwrapped(spaced)).toBe('first\n\nsecond')
-})
+const SPAWN = {
+  subagentType: 'via:pi',
+  description: 'd',
+  provider: { plugin: 'engine', tier: 'core' },
+  parentModel: 'haiku',
+  background: true,
+  fork: false,
+} as const
 
 const resumed = (message: string) =>
   `The coordinator sent a message while you were working:\n${message}\n\nAddress this before completing your current task.`
 
-test('a follow-up SendMessage reaches the harness unwrapped, so its prompt lines and slash commands lead', async ($, on) => {
+test("a message that wakes an idle agent is read as it was sent, so its prompt lines and slash command lead, not Claude Code's wrapper", async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text: resumed('model: openrouter/kimi\n/compact') })
+  const sent = 'model: openrouter/kimi\n/compact'
+  on('agent.spawn', async () => {
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: resumed(sent) })
+    return { model: 'pi', agentId: 'a1' }
+  })
+  await $.agent.spawn({ ...SPAWN, tool_use_id: 'toolu_again', prompt: sent, resume: { agentId: 'a1' } })
   await run($)
-  expectPiSpawn(spawns[0], ROOT, { model: 'openrouter/kimi' })
+  expect(spawns[0]?.env?.RELAY_MODEL).toBe('openrouter/kimi')
   expect(spawns[0]?.input).toBe('/compact')
 })
 
-test('only the whole coordinator wrapper is taken off; a message quoting it is left as written', () => {
-  expect(unwrapped(resumed('Reply with TWO.'))).toBe('Reply with TWO.')
-  const quoted = `Look: ${resumed('x')}`
-  expect(unwrapped(quoted)).toBe(quoted)
-  const unended = 'The coordinator sent a message while you were working:\nx'
-  expect(unwrapped(unended)).toBe(unended)
+test('a turn with no waking message is the task as written, even when it looks like a wrapper', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns, split(lines))
+  const text = '<teammate-message teammate_id="x">\nmodel: openrouter/kimi\nlist files\n</teammate-message>'
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text })
+  await run($)
+  expect(spawns[0]?.input).toBe(text)
+  expect(spawns[0]?.env?.RELAY_MODEL).toBeUndefined()
 })
 
 test('a refused model is matched to the offered ones that share its name parts, closest first', () => {
