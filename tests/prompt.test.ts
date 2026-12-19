@@ -318,6 +318,17 @@ test("a message that wakes an idle agent is read as it was sent, so its prompt l
   expect(spawns[0]?.input).toBe('/compact')
 })
 
+test('a waking message whose spawn was denied is not read into a later turn', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns, split(lines))
+  on('agent.spawn', () => ({ deny: 'no' }))
+  await $.agent.spawn({ ...SPAWN, tool_use_id: 'toolu_again', prompt: 'model: openrouter/kimi\nold', resume: { agentId: 'a1' } })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'new task' })
+  await run($)
+  expect(spawns[0]?.input).toBe('new task')
+  expect(spawns[0]?.env?.RELAY_MODEL).toBeUndefined()
+})
+
 test('a turn with no waking message is the task as written, even when it looks like a wrapper', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))

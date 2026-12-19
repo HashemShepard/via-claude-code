@@ -85,14 +85,23 @@ async function resumeIn({ world, e }: Spawn, $: Host, adapter: Adapter): Promise
   return undefined
 }
 
+function waking(spawn: Spawn, adapter: Adapter | undefined, request: Spawn['e']): Promise<AgentSpawnResult> {
+  const { world, next } = spawn
+  const agentId = adapter && request.resume && request.prompt ? request.resume.agentId : undefined
+  if (agentId === undefined) return next(request)
+  world.waking.set(agentId, request.prompt)
+  return next(request).finally(() => world.waking.delete(agentId))
+}
+
 async function spawnedOwn(spawn: Spawn, $: Host, adapter: Adapter | undefined): Promise<AgentSpawnResult> {
-  const { world, e, next } = spawn
+  const { world, e } = spawn
   const choice = adapter && !e.resume ? choiceOf(world, adapter, e.prompt) : undefined
   const shown = choice && !e.workflow ? [choice.model].filter(Boolean).join(' · ') : ''
   const refused = adapter ? await resumeIn(spawn, $, adapter) : undefined
   if (refused !== undefined) return { deny: refused }
-  if (adapter && e.resume && e.prompt) world.waking.set(e.resume.agentId, e.prompt)
-  const started = await next(
+  const started = await waking(
+    spawn,
+    adapter,
     adapter && choice ? { ...e, model: choice.model ?? adapter.name, ...(shown ? { description: `${e.description} · ${shown}` } : {}) } : e,
   )
   if (started.agentId && adapter) await keepSpawn(spawn, $, adapter, started.agentId)
@@ -139,7 +148,7 @@ function onTurnStart(on: On, world: World): void {
     } else {
       const sent = world.waking.get(event.agentId)
       world.waking.delete(event.agentId)
-      const text = sent ?? event.text
+      const text = sent !== undefined && event.text.includes(sent) ? sent : event.text
       const rest = woken(text, world.nested)
       if (rest === '') {
         world.turns.set(event.turnId, { prompt: '', wake: true })

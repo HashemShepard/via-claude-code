@@ -145,7 +145,7 @@ test('a host line for an agent whose session is on this machine is refused', asy
 
 test('open gives the ssh command that opens a remote agent in its folder; forget has the relay on that host delete it', async ($, on) => {
   mock.env(on, ENV)
-  const { ran, store } = remote(on, {
+  const { ran } = remote(on, {
     placed: true,
     seeded: { session: SID, cwd: '/w', description: 'r', choice: { host: 'me@box:/srv/app' } },
   })
