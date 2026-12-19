@@ -2,13 +2,13 @@ import * as acp from '@agentclientprotocol/sdk/unstable'
 import { configure } from './client-v1-config.mts'
 import { type Base, type Chat, type Link, type Opened, onUpdate, type Run } from './client-v1-state.mts'
 import { converse, listenForInbox } from './client-v1-turns.mts'
+import { translator } from './core/v1.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
 import { mcpV1, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
 import type { Driver } from './shell.mts'
-import { translator } from './v1.mts'
 
 const CAPABILITIES: acp.ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },

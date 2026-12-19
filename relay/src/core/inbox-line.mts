@@ -1,5 +1,5 @@
 import * as z from 'zod/v4'
-import type { InboxLine } from '../../hooks/harness/core/wire-relay.ts'
+import type { InboxLine } from '../../../hooks/harness/core/wire-relay.ts'
 
 const REPLY = z
   .discriminatedUnion('action', [

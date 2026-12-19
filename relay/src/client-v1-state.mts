@@ -1,8 +1,8 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
+import type { Translator } from './core/v1.mts'
 import type { Tuning } from './options.mts'
 import { type Banners, dropBanner, rpcCode } from './session.mts'
 import type { Closed, Shell } from './shell.mts'
-import type { Translator } from './v1.mts'
 
 type Turn = { busy: boolean; sentPrompt: boolean; spokeIdle: boolean }
 export type Base = { readonly shell: Shell; readonly toV2: Translator; readonly turn: Turn; readonly banners: Banners }

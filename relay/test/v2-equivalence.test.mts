@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type * as v1 from '@agentclientprotocol/sdk/unstable'
 import type { Norm } from '../../hooks/harness/core/norm.ts'
-import { translator } from '../src/v1.mts'
+import { translator } from '../src/core/v1.mts'
 import { relayEvents } from './support/read-events.mts'
 
 const ROOT = 'root'

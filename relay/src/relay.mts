@@ -13,16 +13,16 @@ import type {
 } from '../../hooks/harness/core/wire-relay.ts'
 import { connectV1 } from './client-v1.mts'
 import { connectV2 } from './client-v2.mts'
+import { inboxLine, requestLine } from './core/inbox-line.mts'
+import { toolCallMemory } from './core/tool-calls.mts'
 import { descendants, flushStdout, warnClose, warnSurvivor } from './ending.mts'
 import { env } from './env.mts'
 import { attached } from './images.mts'
-import { inboxLine, requestLine } from './inbox-line.mts'
 import type { Peers } from './peer.mts'
 import { type Harness, platform } from './platform.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
 import { stdinLines } from './stdin.mts'
-import { toolCallMemory } from './tool-calls.mts'
 
 type Answer = (optionId: string | null) => void
 

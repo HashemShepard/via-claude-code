@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
+import { descendantsOf, parsePairs } from './core/processes.mts'
 import { platform } from './platform.mts'
-import { descendantsOf, parsePairs } from './processes.mts'
 import type { Closed } from './shell.mts'
 
 export type Print = (event: v2.UpdateSessionNotification) => void

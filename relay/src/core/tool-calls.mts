@@ -1,4 +1,4 @@
-import type { AskedCall, SeenToolCall } from './shell.mts'
+import type { AskedCall, SeenToolCall } from '../shell.mts'
 
 const FINISHED = new Set(['completed', 'failed', 'cancelled'])
 

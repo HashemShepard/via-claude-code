@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type * as v1 from '@agentclientprotocol/sdk/unstable'
-import { type OpenedSession, translator } from '../src/v1.mts'
+import { type OpenedSession, translator } from '../src/core/v1.mts'
 
 const SESSION = 'session-1'
 const CHILD = 'session-2'
