@@ -55,6 +55,24 @@ export function relayPools(stdout: string): readonly QuotaPool[] | undefined {
   return undefined
 }
 
+const AGY_WINDOWS: Readonly<Record<string, string>> = { weekly: 'P7D' }
+
+function agyMeter(bucket: unknown): QuotaMeter[] {
+  const meterId = isRecord(bucket) ? text(bucket.id) : undefined
+  const left = isRecord(bucket) ? amount(bucket.remaining_fraction) : undefined
+  if (!isRecord(bucket) || meterId === undefined || left === undefined) return []
+  const window = text(bucket.window)
+  return [
+    present({
+      meterId,
+      label: window === undefined ? undefined : `${window} limit`,
+      usedPercent: Math.round((1 - Math.min(1, Math.max(0, left))) * 1000) / 10,
+      window: window === undefined ? undefined : AGY_WINDOWS[window],
+      resetsAt: text(bucket.reset_time),
+    }),
+  ]
+}
+
 export function agyPools(stdout: string): readonly QuotaPool[] | undefined {
   const said = ((): unknown => {
     try {
@@ -70,20 +88,7 @@ export function agyPools(stdout: string): readonly QuotaPool[] | undefined {
   const pools = groups.flatMap((group): QuotaPool[] => {
     const name = isRecord(group) ? text(group.name) : undefined
     if (!isRecord(group) || name === undefined || !Array.isArray(group.buckets)) return []
-    const meters = group.buckets.flatMap((bucket): QuotaMeter[] => {
-      const meterId = isRecord(bucket) ? text(bucket.id) : undefined
-      const left = isRecord(bucket) ? amount(bucket.remaining_fraction) : undefined
-      if (!isRecord(bucket) || meterId === undefined || left === undefined) return []
-      const window = text(bucket.window)
-      return [
-        present({
-          meterId,
-          label: window === undefined ? undefined : `${window} limit`,
-          usedPercent: Math.round((1 - Math.min(1, Math.max(0, left))) * 1000) / 10,
-          resetsAt: text(bucket.reset_time),
-        }),
-      ]
-    })
+    const meters = group.buckets.flatMap(agyMeter)
     return meters.length === 0 ? [] : [present({ poolId: name, label: name, description: text(group.description), meters })]
   })
   return pools.length === 0 && groups.length > 0 ? undefined : pools

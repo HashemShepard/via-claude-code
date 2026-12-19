@@ -384,7 +384,7 @@ const AGY_POOLS = [
     poolId: 'Gemini Models',
     label: 'Gemini Models',
     description: 'Models within this group: Gemini 4 Hydrogen',
-    meters: [{ meterId: 'gemini-weekly', label: 'weekly limit', usedPercent: 81.1, resetsAt: '2026-12-17T19:59:05Z' }],
+    meters: [{ meterId: 'gemini-weekly', label: 'weekly limit', usedPercent: 81.1, window: 'P7D', resetsAt: '2026-12-17T19:59:05Z' }],
   },
 ]
 const quotaLine = (pools: unknown) => `${JSON.stringify({ relay: 'quota', pools })}\n`
