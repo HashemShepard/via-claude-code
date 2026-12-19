@@ -212,7 +212,11 @@ export const register: Register = (on, options) => {
   const world: World = {
     adapters: new Map<string, Adapter>(HARNESSES.map((adapter) => [adapter.name, adapter])),
     defaultModel: typeof options.defaultModel === 'string' ? options.defaultModel.trim() : '',
-    latest: new Set(options.codexAcp === 'latest' ? ['codex'] : []),
+    latest: new Set(
+      (HARNESSES as readonly Adapter[]).flatMap(({ name, relay }) =>
+        relay?.install?.latest && options[relay.install.latest] === 'latest' ? [name] : [],
+      ),
+    ),
     timeoutMinutes: typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? asked : 30,
     raiseContextWindow: options.raiseContextWindow === true,
     peerMessages: options.peerMessages === true,

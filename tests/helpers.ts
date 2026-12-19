@@ -95,6 +95,7 @@ export function expectPiSpawn(spawn: Spawn | undefined, root: string, choice: Pi
   expect(spawn?.env).toEqual({
     RELAY_POLICY: readOnly ? 'deny' : 'ask',
     RELAY_STEER: 'steering',
+    RELAY_DIALOGS: 'pi-ui-',
     RELAY_FILES: `${DATA}/files/pi-a1`,
     PI_SKIP_VERSION_CHECK: '1',
     ...(choice.peer ? { RELAY_PEER: '1' } : {}),

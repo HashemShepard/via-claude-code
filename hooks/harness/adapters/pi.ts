@@ -11,6 +11,7 @@ export const PI: AcpSpec = {
   name: 'pi',
   command: ['pi-acp'],
   steer: 'steering',
+  dialogs: 'pi-ui-',
   thinking: 'thought_level',
   modes: {
     readOnly: { policy: 'deny' },
@@ -50,6 +51,7 @@ export const pi = {
         .map(([provider, model]) => `${provider}/${model}`),
   },
   readOnly: 'enforced',
+  toolList: `passed to pi as its tool list: a list of only ${[...READ_TOOLS].join(', ')} is read-only; any other, such as -bash,read, can edit, except in plan mode, and loads the project's .pi extensions.`,
   thinking: THINKING,
   steer: true,
   defaultModel: true,

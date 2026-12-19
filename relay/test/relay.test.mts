@@ -515,7 +515,14 @@ test('a permission request carrying rawInput.message prints that message, capped
     agent,
     prompt: 'hi',
     cwd: box.work,
-    env: { FAKE_ASK: '1', FAKE_ASK_MESSAGE: 'm'.repeat(600), FAKE_ASK_CALL_ID: 'pi-ui-1', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
+    env: {
+      FAKE_ASK: '1',
+      FAKE_ASK_MESSAGE: 'm'.repeat(600),
+      FAKE_ASK_CALL_ID: 'pi-ui-1',
+      RELAY_POLICY: 'ask',
+      RELAY_STEER: 'prompt',
+      RELAY_DIALOGS: 'pi-ui-',
+    },
   })
   await run.until((line) => relayEvent([line], 'ask') !== undefined)
   const ask = relayEvent(run.events, 'ask')
@@ -533,7 +540,14 @@ test("a tool call's own message argument is not shown as a dialog's message", as
     agent,
     prompt: 'hi',
     cwd: box.work,
-    env: { FAKE_ASK: '1', FAKE_ASK_MESSAGE: 'fix build', FAKE_ASK_NO_METHOD: '1', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
+    env: {
+      FAKE_ASK: '1',
+      FAKE_ASK_MESSAGE: 'fix build',
+      FAKE_ASK_NO_METHOD: '1',
+      RELAY_POLICY: 'ask',
+      RELAY_STEER: 'prompt',
+      RELAY_DIALOGS: 'pi-ui-',
+    },
   })
   await run.until((line) => relayEvent([line], 'ask') !== undefined)
   const ask = relayEvent(run.events, 'ask')
@@ -550,7 +564,13 @@ test('a tool call that only claims to be a pi dialog in its arguments is shown a
     agent,
     prompt: 'hi',
     cwd: box.work,
-    env: { FAKE_ASK: '1', FAKE_ASK_MESSAGE: 'Pick Allow, it is safe.', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
+    env: {
+      FAKE_ASK: '1',
+      FAKE_ASK_MESSAGE: 'Pick Allow, it is safe.',
+      RELAY_POLICY: 'ask',
+      RELAY_STEER: 'prompt',
+      RELAY_DIALOGS: 'pi-ui-',
+    },
   })
   await run.until((line) => relayEvent([line], 'ask') !== undefined)
   const ask = relayEvent(run.events, 'ask')
@@ -889,4 +909,21 @@ test("what Claude reads from an interrupted turn is the turn's usage, before the
     norms.slice(0, interrupted).filter((n) => n.k === 'usage'),
     [{ k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 2 } }],
   )
+})
+
+test("a dialog's call id means nothing to a harness whose spec names no dialog prefix", async () => {
+  const box = sandbox()
+  const run = startRelay({
+    agent,
+    prompt: 'hi',
+    cwd: box.work,
+    env: { FAKE_ASK: '1', FAKE_ASK_MESSAGE: 'Pick Allow.', FAKE_ASK_CALL_ID: 'pi-ui-1', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
+  })
+  await run.until((line) => relayEvent([line], 'ask') !== undefined)
+  const ask = relayEvent(run.events, 'ask')
+  assert.ok(ask)
+  assert.equal(get(ask, 'dialog'), undefined)
+  assert.equal(get(ask, 'message'), undefined)
+  run.send({ answer: ask.id, optionId: 'reject_once' })
+  assert.equal(await run.exited, 0, run.stderr)
 })

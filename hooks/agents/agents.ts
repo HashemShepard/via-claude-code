@@ -1,4 +1,5 @@
 import type { Adapter } from '../harness/adapter'
+import { HARNESSES } from '../harness/harnesses'
 import type { World } from '../world'
 import { forget } from './forget'
 import { type AgentRecord, forgottenElsewhere, freshRecord } from './record'
@@ -6,15 +7,19 @@ import { type Engine, failed, live, markedRunning, type Outcome, type Subject } 
 import { usage } from './usage'
 
 const AGENTS_TOOL = 'agents'
+const listed = (names: readonly string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+const ALL: readonly Adapter[] = HARNESSES
+const NAMES = listed(ALL.map((harness) => harness.name))
+const REPORTING = listed(ALL.filter((harness) => harness.usage !== undefined).map((harness) => harness.name))
 
 export const AGENTS_SPEC = {
   name: AGENTS_TOOL,
   description: [
-    "This session's via agents (Codex, OpenCode, agy, pi, muse, mcode, claude and vibe runs from Agent calls with a via: type), newest first. For an agent of an older session, use the harness's own resume or delete.",
+    `This session's via agents (${NAMES} runs from Agent calls with a via: type), newest first. For an agent of an older session, use the harness's own resume or delete.`,
     "- list: the running and recent agents in this session, each agent: harness, title, whether it is running, and the shell command that opens its session in the harness's own UI (or why it cannot be opened now). An earlier agent is opened or forgotten by its id.",
     '- open (agent): that command alone. Run it in a terminal pane for the person to watch or take over; via opens nothing.',
     "- forget (agent): deletes the agent's harness session and via's record of it, once the person says yes in a dialog. The agent can no longer be resumed.",
-    "- usage (harness, optional): what each installed harness reports is used of the person's plan, as pools of meters (percent used, when it resets). Codex, claude and agy report it; the others say why not. Check it before a large run, to pick a harness with room.",
+    `- usage (harness, optional): what each installed harness reports is used of the person's plan, as pools of meters (percent used, when it resets). ${REPORTING} report it; the others say why not. Check it before a large run, to pick a harness with room.`,
   ].join('\n'),
   inputSchema: {
     type: 'object',

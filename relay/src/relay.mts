@@ -222,7 +222,8 @@ stdin?.each((raw, lineNumber) => {
 })
 
 const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; method?: unknown } | undefined) => {
-  if (!toolCallId?.startsWith('pi-ui-') || (raw?.method !== 'confirm' && raw?.method !== 'select')) return {}
+  const prefix = env.RELAY_DIALOGS
+  if (!prefix || !toolCallId?.startsWith(prefix) || (raw?.method !== 'confirm' && raw?.method !== 'select')) return {}
   const said = typeof raw.message === 'string' ? Array.from(raw.message) : []
   const message = said.length > 500 ? `${said.slice(0, 500).join('')}…` : said.join('')
   return { dialog: raw.method, ...(message ? { message } : {}) }

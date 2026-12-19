@@ -24,6 +24,7 @@ export type Adapter = {
   readonly readOnly: 'enforced' | 'none'
   readonly plan?: 'native'
   readonly tools?: readonly string[]
+  readonly toolList?: string
   readonly thinking: readonly string[] | 'offered'
   readonly options?: true
   readonly steer: boolean
@@ -36,7 +37,7 @@ export type Adapter = {
     readonly why: string
   }
   readonly relay?: {
-    readonly install?: { readonly package: string; readonly folder: string; readonly entry: string }
+    readonly install?: { readonly package: string; readonly folder: string; readonly entry: string; readonly latest?: string }
   }
   readonly reopen?: {
     argv(session: string): readonly string[]
@@ -69,5 +70,5 @@ export type Adapter = {
   events(session: string | undefined): (line: string) => Norm[]
 }
 
-export type PromptAdapter = Pick<Adapter, 'name' | 'readOnly' | 'thinking' | 'tools' | 'options'>
+export type PromptAdapter = Pick<Adapter, 'name' | 'readOnly' | 'thinking' | 'tools' | 'toolList' | 'options'>
 export type HelpAdapter = PromptAdapter & Pick<Adapter, 'bin' | 'about' | 'plan' | 'steer' | 'defaultModel' | 'models'>

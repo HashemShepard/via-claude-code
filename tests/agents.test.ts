@@ -1,5 +1,7 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
+import { AGENTS_SPEC } from '../hooks/agents/agents'
 import type { AgentRecord } from '../hooks/agents/record'
+import { HARNESSES } from '../hooks/harness/harnesses'
 import { child } from './child'
 import { agentInfo, agentStore, ENV, hang, lines, NODE, node, pinned, pluginData, ROOT, run, runTurn, type Spawn } from './helpers'
 
@@ -862,4 +864,13 @@ test('forget is refused when Claude Code says the agent started running while th
   })
   expect(ran).toEqual([])
   expect(store.record('c1')).toBeDefined()
+})
+
+test("the agents tool names every harness via has, and says which report usage, from the harnesses' own specs", () => {
+  const [about, , , , usage] = AGENTS_SPEC.description.split('\n')
+  for (const harness of HARNESSES) expect(about).toContain(harness.name)
+  const reporting = (HARNESSES as readonly { name: string; usage?: unknown }[])
+    .filter((harness) => harness.usage !== undefined)
+    .map((harness) => harness.name)
+  expect(usage).toContain(`${reporting.slice(0, -1).join(', ')} and ${reporting.at(-1)} report it`)
 })

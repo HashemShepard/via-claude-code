@@ -145,9 +145,8 @@ function modeLine(adapter: HelpAdapter): string {
 function toolsLine(adapter: HelpAdapter): string {
   const name = adapter.name
   if (adapter.readOnly === 'none') return `tools:              refused: ${name} cannot enforce read-only tools.`
-  if (adapter.tools)
-    return `tools: ${adapter.tools.join('|')}         optional. ${name} runs read-only and cannot edit files, in any mode, for the rest of this agent: start a new one to edit. read is the only value; without the line ${name} can edit, except in plan mode.`
-  return `tools: <list>       passed to ${name} as its tool list: a list of only read, grep, find, ls is read-only; any other, such as -bash,read, can edit, except in plan mode, and loads the project's .pi extensions.`
+  if (adapter.toolList) return `tools: <list>       ${adapter.toolList}`
+  return `tools: ${(adapter.tools ?? []).join('|')}         optional. ${name} runs read-only and cannot edit files, in any mode, for the rest of this agent: start a new one to edit. read is the only value; without the line ${name} can edit, except in plan mode.`
 }
 
 export function effortThinking(adapter: PromptAdapter, effort: unknown): { readonly thinking?: string; readonly refused?: string } {

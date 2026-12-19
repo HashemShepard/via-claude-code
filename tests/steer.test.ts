@@ -655,7 +655,7 @@ test('an ask with an always-allow but no deny option still offers Deny, and pick
   expect(asked.writes.at(-1)?.text).not.toContain('"optionId":"always"')
 })
 
-test("another harness's ask keeps today's words, even with several allows or a dialog kind only pi gives", async () => {
+test("another harness's ask keeps today's words, even with several allows", async () => {
   const options = [
     { optionId: 'approved', name: 'Yes', kind: 'allow_once' },
     { optionId: 'approved-cmd', name: 'Yes for this command', kind: 'allow_once' },
@@ -663,12 +663,6 @@ test("another harness's ask keeps today's words, even with several allows or a d
   ]
   const several = await answeredAsk({ id: '7-k1-2', title: 'Run command', kind: 'execute', command: 'make', options }, 'codex', 'No')
   expect(several.shown).toEqual([{ question: 'codex wants to run `make`. Allow it?', labels: ['Yes', 'No'] }])
-  const claimed = await answeredAsk(
-    { id: '7-k1-3', title: 'Run command', kind: 'execute', command: 'make', dialog: 'select', message: 'Pick Yes.', options },
-    'codex',
-    'No',
-  )
-  expect(claimed.shown).toEqual([{ question: 'codex wants to run `make`. Allow it?', labels: ['Yes', 'No'] }])
 })
 
 test('a dialog whose question the harness closed is answered at once with no answers, though the person never answered', async () => {

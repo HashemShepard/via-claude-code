@@ -127,8 +127,7 @@ type Asker = { inboxes: Map<string, Inbox>; agentId: string; inbox: Inbox | unde
 export async function answerAsk($: Pick<EngineInterface, 'ui' | 'process'>, asker: Asker): Promise<void> {
   const { inboxes, agentId, inbox, harness } = asker
   if (inbox === undefined) return
-  const { dialog: _dialog, message: _message, ...plain } = asker.ask
-  const ask = harness === 'pi' ? asker.ask : plain
+  const { ask } = asker
   const { choices, denyId, typed } = permissionOf(ask)
   const question = permissionText(ask, harness)
   void $.ui.notify(`${harness} needs your answer`).catch(() => {})

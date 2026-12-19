@@ -263,7 +263,9 @@ test('a codex agent runs codex-acp behind the relay, with its prompt on stdin', 
     RELAY_FILES: `${DATA}/files/codex-a1`,
     RELAY_STEER: 'steering',
     RELAY_ACP: '2',
+    RELAY_ASYNC_ASKS: 'codex',
   })
+  expect(spawns[0]?.env?.RELAY_DIALOGS).toBeUndefined()
 })
 
 test('only the last message is the answer, a line says text was cut off by the interrupt, and usage is its context', async ($, on) => {
@@ -1865,3 +1867,15 @@ test("a codex run hands the relay its Agent description as the new session's tit
   await runTurn($)
   expect(spawns[0]?.env?.RELAY_TITLE).toBe('via: Review the parser')
 })
+
+test(
+  'with the codexAcp setting at latest, the first codex run installs the newest codex-acp instead of the pinned one',
+  { options: { codexAcp: 'latest' } },
+  async ($, on) => {
+    const installs: { argv: string[]; cwd?: string }[] = []
+    arrange(on, [], undefined, { uninstalled: true, installs })
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    await runTurn($)
+    expect(installs[0]?.argv.at(-1)).toBe('@agentclientprotocol/codex-acp@latest')
+  },
+)

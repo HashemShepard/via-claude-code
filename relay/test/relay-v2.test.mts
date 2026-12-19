@@ -144,7 +144,7 @@ const askedAsync = async (mode = 'async') => {
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, FAKE_RELEASE: release, RELAY_STEER: 'prompt' },
+    env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, FAKE_RELEASE: release, RELAY_STEER: 'prompt', RELAY_ASYNC_ASKS: 'codex' },
     backstopMs: 10_000,
   })
   await run.until((line) => relayEvent([line], 'question') !== undefined)
@@ -176,7 +176,7 @@ test('an answer that reaches the agent while its turn still runs joins that turn
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: 'early', FAKE_LOG: log, RELAY_STEER: 'prompt' },
+    env: { RELAY_ACP: '2', FAKE_ASK: 'early', FAKE_LOG: log, RELAY_STEER: 'prompt', RELAY_ASYNC_ASKS: 'codex' },
     backstopMs: 10_000,
   })
   await run.until((line) => relayEvent([line], 'question') !== undefined)
@@ -196,7 +196,7 @@ test('a question the agent withdraws after its idle is closed, and the run settl
     agent: v2Agent,
     prompt: 'hi',
     cwd: b.work,
-    env: { RELAY_ACP: '2', FAKE_ASK: 'withdraw', FAKE_LOG: log, RELAY_STEER: 'prompt' },
+    env: { RELAY_ACP: '2', FAKE_ASK: 'withdraw', FAKE_LOG: log, RELAY_STEER: 'prompt', RELAY_ASYNC_ASKS: 'codex' },
     backstopMs: 10_000,
   })
   assert.equal(run.status, 0, run.stderr)
@@ -221,7 +221,7 @@ for (const mode of ['child', 'url', 'form'])
       agent: v2Agent,
       prompt: 'hi',
       cwd: b.work,
-      env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, RELAY_STEER: 'prompt' },
+      env: { RELAY_ACP: '2', FAKE_ASK: mode, FAKE_LOG: log, RELAY_STEER: 'prompt', RELAY_ASYNC_ASKS: 'codex' },
       backstopMs: 10_000,
     })
     assert.equal(run.status, 0, run.stderr)
@@ -680,4 +680,18 @@ test('RELAY_DELETE asks a v2 agent to archive or delete the session, as it offer
     assert.deepEqual(relayEvent(run.events, 'forgotten'), { relay: 'forgotten', sessionId: 's9', how })
     assert.deepEqual(logged(log).slice(1), [`${offer} s9`])
   }
+})
+
+test("a question marked async under a key the harness's spec does not name does not hold the run past its idle", async () => {
+  const b = sandbox()
+  const log = join(b.root, 'log')
+  const run = await runRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: { RELAY_ACP: '2', FAKE_ASK: 'async', FAKE_LOG: log, RELAY_STEER: 'prompt' },
+    backstopMs: 10_000,
+  })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(outline(run.events), ['session', 'steered', 'running', 'question', 'idle', 'question_closed', 'done'])
 })

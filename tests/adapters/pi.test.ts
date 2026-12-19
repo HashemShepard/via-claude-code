@@ -106,6 +106,8 @@ test('no tools line and peer messages off sets no wrapper env', async ($, on) =>
   expect(spawns[0]?.env?.VIA_PI_TOOLS).toBeUndefined()
   expect(spawns[0]?.env?.VIA_PI_NA).toBeUndefined()
   expect(spawns[0]?.env?.PI_SKIP_VERSION_CHECK).toBe('1')
+  expect(spawns[0]?.env?.RELAY_DIALOGS).toBe('pi-ui-')
+  expect(spawns[0]?.env?.RELAY_ASYNC_ASKS).toBeUndefined()
 })
 
 test('pi has no agent modes: read-only, plan and dontAsk deny, bypassPermissions allows, every other mode asks', () => {

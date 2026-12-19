@@ -20,6 +20,7 @@ const CODEX: AcpSpec = {
     auto: { agentMode: 'agent', policy: 'ask' },
   },
   thinking: 'reasoning_effort',
+  asyncAsks: 'codex',
 }
 
 export function codexMode(choice: Choice, mode: Mode): AcpMode {
@@ -56,6 +57,7 @@ export const codex = {
       package: '@agentclientprotocol/codex-acp',
       folder: 'relay/codex-acp',
       entry: 'node_modules/@agentclientprotocol/codex-acp/dist/index.js',
+      latest: 'codexAcp',
     },
   },
   unsafeReadOnly: {

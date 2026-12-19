@@ -123,8 +123,9 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
 }
 
 const deliveredAsync = (meta: acp.CreateElicitationRequest['_meta']): boolean => {
-  const codex = meta?.codex
-  return typeof codex === 'object' && codex !== null && 'delivery' in codex && codex.delivery === 'async'
+  const key = env.RELAY_ASYNC_ASKS
+  const own = key ? meta?.[key] : undefined
+  return typeof own === 'object' && own !== null && 'delivery' in own && own.delivery === 'async'
 }
 
 const canStartTurn = (st: State, request: acp.CreateElicitationRequest) =>
