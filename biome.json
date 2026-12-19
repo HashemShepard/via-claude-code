@@ -584,6 +584,37 @@
       }
     },
     {
+      "includes": ["relay/src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "claude-code": "The relay runs outside Claude Code."
+                },
+                "patterns": [
+                  {
+                    "group": ["../**", "./../**", "..", "!../shell.mts", "!../../../hooks/harness/core/wire-relay.ts", "./**/../**"],
+                    "message": "relay/src/core is the relay's core: it imports its own files, the relay's contract (relay/src/shell.mts) and the lines it prints and reads (hooks/harness/core/wire-relay.ts); never a relay file that does I/O."
+                  },
+                  {
+                    "group": ["claude-code/*"],
+                    "message": "The relay runs outside Claude Code."
+                  },
+                  {
+                    "group": ["*", "*/**", "!./**", "!../**", "@*/**", "!@agentclientprotocol/sdk/**", "!zod/**", "node:*"],
+                    "message": "The relay's core does no I/O: of packages it imports only the ACP SDK and zod, and no node module."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["tests/**", "relay/test/**", "relay/checks/**", "mcp/test/**", "**/*.test.*", "!relay/test/support/backstop.mts"],
       "linter": {
         "rules": {
