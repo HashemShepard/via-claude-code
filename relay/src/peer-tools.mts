@@ -12,7 +12,7 @@ export type Calls = {
 }
 
 const DESCRIPTION =
-  'Send a message to another agent or session the person runs: `main` is the lead that started you, other names come from the agents tool or your task. Delivery is not a reply: an answer arrives later as a message to you.'
+  'Send a message to another agent or session the person runs: `main` is the lead that started you, other names come from the agents tool, the sender of a message you received, or your task. Delivery is not a reply: an answer arrives later as a message to you.'
 const LISTING =
   'List the agents you can message: `main` first, then the other agents of this session, each with the name `message` takes as `to`.'
 const NEEDS = 'message needs to and message'
@@ -41,6 +41,8 @@ export const messageServer = (calls: Calls, out: (line: RelayLine) => void, sess
     { description: DESCRIPTION, inputSchema: { to: z.string(), message: z.string().max(MESSAGE_LIMIT) } },
     ({ to, message }) => askPeer(calls, out, { to, message, session }),
   )
-  server.registerTool('agents', { description: LISTING }, () => asked(calls, (id) => ({ relay: 'peers', id }), out))
+  server.registerTool('agents', { description: LISTING }, () =>
+    asked(calls, (id) => ({ relay: 'peers', id, ...(session === undefined ? {} : { session }) }), out),
+  )
   return server
 }

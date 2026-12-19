@@ -7,6 +7,7 @@ import { dataDir } from '../shared/data'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { readReply } from './core/answers'
+import { fromAgent } from './core/from-agent'
 import { permissionOf, permissionText } from './core/permission'
 import { CANCEL, type Reply, saidOf } from './person'
 import type { Asking, Handed, Inbox } from './state'
@@ -83,7 +84,9 @@ export async function sendMessage(world: World, $: Parameters<SendHook>[0], even
     if (typeof decision === 'string') return { result: { success: false, message: decision } }
     if (decision === true && handed !== undefined) return answerHanded($, { w: world, agentId, h: handed, message })
   }
-  return { result: steerReply(inbox.name, await steer($, inbox, message)) }
+  const sender = event.agentId
+  const framed = sender === undefined ? undefined : (text: string) => fromAgent(sender, text, world.peerMessages)
+  return { result: steerReply(inbox.name, await steer($, inbox, message, framed)) }
 }
 
 function steerReply(name: string, steered: Steered): { success: boolean; message: string } {
@@ -93,9 +96,14 @@ function steerReply(name: string, steered: Steered): { success: boolean; message
 
 type Steered = 'steered' | 'interrupted' | 'undelivered'
 
-export async function steer($: Pick<EngineInterface, 'process'>, inbox: Inbox, message: string): Promise<Steered> {
-  const asked = INTERRUPT.test(message) ? message.replace(INTERRUPT, '') : undefined
-  const line = JSON.stringify((asked === undefined ? message : { interrupt: asked }) satisfies InboxLine)
+export async function steer(
+  $: Pick<EngineInterface, 'process'>,
+  inbox: Inbox,
+  message: string,
+  framed: (text: string) => string = (text) => text,
+): Promise<Steered> {
+  const asked = INTERRUPT.test(message) ? framed(message.replace(INTERRUPT, '')) : undefined
+  const line = JSON.stringify((asked === undefined ? framed(message) : { interrupt: asked }) satisfies InboxLine)
   inbox.lines = [...inbox.lines, line]
   const sent = await sendLine($, inbox.pipe, line).then(
     () => true,

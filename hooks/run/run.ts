@@ -2,7 +2,7 @@ import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 
 import type { Adapter, Choice, Mode } from '../harness/adapter'
 import { nearestModels } from '../harness/core/prompt'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
-import { closeChildren, route } from '../nested/core/children'
+import { closeChildren, nestedFor, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
 import { answerAsk, closeInbox, undeliveredNotice, undeliveredSteers } from '../questions/steer'
 import { dataDir } from '../shared/data'
@@ -88,7 +88,8 @@ function hostOf(
     save,
     answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
     failPeers: () => failPeers($, world, { agentId, line }),
-    listPeers: (id) => void listPeers($, { agentId, line, id }),
+    listPeers: ({ id, child }) =>
+      void listPeers($, { agentId: (child === undefined ? undefined : nestedFor(world.nested, agentId, child)) ?? agentId, line, id }),
     close: async (stopped) => {
       if (world.stdins.get(agentId) === line) world.stdins.delete(agentId)
       closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')

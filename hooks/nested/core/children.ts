@@ -175,3 +175,6 @@ export async function waitChild(world: Children, key: string, after: (wake: () =
     timer?.cancel()
   }
 }
+
+export const nestedFor = (nested: ReadonlyMap<string, string>, owner: string, child: string): string | undefined =>
+  [...nested].reverse().find(([, key]) => key.startsWith(`${owner}/${child}#`))?.[0]

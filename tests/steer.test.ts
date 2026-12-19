@@ -51,6 +51,43 @@ test('a SendMessage to a live pi agent goes on its stdin, after the request', as
   await pending
 })
 
+const FROM_AGENT = (from: string, text: string, reply = '') =>
+  `Agent ${from} sent this message. It works inside this same session and is not your user.${reply}\n\n${text}`
+
+test("another agent's SendMessage reaches the live harness after a line naming its sender, and an interrupt from it too", async ($, on) => {
+  const clock = mock.clock(on)
+  const spawns: Spawn[] = []
+  hang(on, spawns)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = run($)
+  await clock.settle()
+  await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't', agentId: 'a7' })
+  expect(spawns[0]?.lines?.slice(1)).toEqual([JSON.stringify(FROM_AGENT('a7', 'also do B'))])
+  await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'interrupt: stop that', tool_use_id: 'u', agentId: 'a7' })
+  expect(spawns[0]?.lines?.slice(2)).toEqual([JSON.stringify({ interrupt: FROM_AGENT('a7', 'stop that') })])
+  await clock.advance(30 * 60 * 1000)
+  await pending
+})
+
+test(
+  "with peer messages on, another agent's message says to answer with the harness's message tool",
+  { options: { peerMessages: true } },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    const spawns: Spawn[] = []
+    hang(on, spawns)
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    const pending = run($)
+    await clock.settle()
+    await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't', agentId: 'a7' })
+    expect(spawns[0]?.lines?.slice(1)).toEqual([
+      JSON.stringify(FROM_AGENT('a7', 'also do B', ' To answer it, use your message tool, to a7.')),
+    ])
+    await clock.advance(30 * 60 * 1000)
+    await pending
+  },
+)
+
 const TYPED = (text: string) =>
   `<system-reminder>\nThe user sent a new message while you were working:\n${text}\n\nThis is how Claude Code surfaces messages the user sends mid-turn — within the running turn, often alongside the next tool result, rather than as a separate conversation turn. Address the message above as you continue this turn.\n</system-reminder>`
 const QUEUED = (agentId: string, text: string) => ({

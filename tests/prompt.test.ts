@@ -9,7 +9,7 @@ import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
 import { vibe } from '../hooks/harness/adapters/vibe'
 import { descriptionOf, helpOf, nearestModels, promptOf } from '../hooks/harness/core/prompt'
-import { unwrapped } from '../hooks/register'
+import { unwrapped } from '../hooks/run/core/envelope'
 
 const HELP = helpOf(pi, [])
 
@@ -293,14 +293,27 @@ test('a model line starting with - is refused, so it can never be read as a flag
   expect(promptOf('tools: -bash,read\ngo', pi).error).toBeUndefined()
 })
 
-test("a teammate's wrapped message reaches the harness unwrapped, its prompt lines read from the top", async ($, on) => {
+test("a teammate's message reaches the harness as Claude Code wrote it, naming its sender; its prompt lines are read from inside", async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))
   const text = '<teammate-message teammate_id="team-lead" summary="x">\nmodel: openrouter/kimi\nlist files\n</teammate-message>'
   await $.turn.start({ turnId: 't1', agentId: 'a1', text })
   await run($)
   expectPiSpawn(spawns[0], ROOT, { model: 'openrouter/kimi' })
-  expect(spawns[0]?.input).toBe('list files')
+  expect(spawns[0]?.input).toBe(text)
+})
+
+test("a teammate's slash command reaches the harness bare, so it still runs as a command", async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns, split(lines))
+  await $.turn.start({
+    turnId: 't1',
+    agentId: 'a1',
+    text: '<teammate-message teammate_id="team-lead">\nmodel: openrouter/kimi\n/compact\n</teammate-message>',
+  })
+  await run($)
+  expectPiSpawn(spawns[0], ROOT, { model: 'openrouter/kimi' })
+  expect(spawns[0]?.input).toBe('/compact')
 })
 
 test('two wrapped teammate messages become one prompt; text around an envelope is left as written', () => {

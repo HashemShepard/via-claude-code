@@ -112,7 +112,7 @@ function keep(asked: Asked, held: Held): void {
   else asked.model ??= held.value
 }
 
-function headerEnd(lines: readonly string[], adapter: PromptAdapter): number {
+function headerLines(lines: readonly string[], adapter: PromptAdapter): number {
   let end = 0
   while (end < lines.length && isHeader(lines[end] ?? '', adapter)) end += 1
   return end
@@ -120,7 +120,7 @@ function headerEnd(lines: readonly string[], adapter: PromptAdapter): number {
 
 export function promptOf(text: string, adapter: PromptAdapter): PromptSpec {
   const lines = text.trimStart().split(/\r?\n/)
-  const end = headerEnd(lines, adapter)
+  const end = headerLines(lines, adapter)
   if (end === 0) return { prompt: text }
 
   const asked: Asked = {}

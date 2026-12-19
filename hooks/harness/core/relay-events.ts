@@ -72,12 +72,19 @@ const peer = (state: RelayState, event: Extract<Heard, { relay: 'peer' }>): Norm
   if (typeof event.id !== 'string' || typeof event.to !== 'string' || !event.to || typeof event.message !== 'string' || !event.message)
     return []
   const norm: Norm = { k: 'peer', id: event.id, to: event.to, message: event.message }
-  const child = typeof event.session === 'string' && state.root !== undefined && event.session !== state.root ? event.session : undefined
-  return [child === undefined ? norm : { k: 'of', child, norm }]
+  return [routed(state, event.session, norm)]
 }
 
-const peers = (_: RelayState, event: Extract<Heard, { relay: 'peers' }>): Norm[] =>
-  typeof event.id === 'string' && event.id ? [{ k: 'peers', id: event.id }] : []
+const childSession = (state: RelayState, session: unknown): { child?: string } =>
+  typeof session === 'string' && state.root !== undefined && session !== state.root ? { child: session } : {}
+
+const routed = (state: RelayState, session: unknown, norm: Norm): Norm => {
+  const { child } = childSession(state, session)
+  return child === undefined ? norm : { k: 'of', child, norm }
+}
+
+const peers = (state: RelayState, event: Extract<Heard, { relay: 'peers' }>): Norm[] =>
+  typeof event.id === 'string' && event.id ? [{ k: 'peers', id: event.id, ...childSession(state, event.session) }] : []
 
 const relayKinds: RelayHandlers = {
   session: (state, event) => {

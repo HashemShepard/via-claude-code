@@ -17,7 +17,7 @@ export type RunState = {
   readonly compacting: Set<string>
   compacted: boolean
   readonly asks: Ask[]
-  readonly lists: string[]
+  readonly lists: { readonly id: string; readonly child?: string }[]
   readonly open: Map<string, string>
   readonly last: Totals
 }
@@ -164,7 +164,7 @@ const onPeer: Handler<'peer'> = (_s, _c, event) => [
 ]
 
 const onPeers: Handler<'peers'> = (state, _c, event) => {
-  state.lists.push(event.id)
+  state.lists.push({ id: event.id, ...(event.child === undefined ? {} : { child: event.child }) })
   return []
 }
 

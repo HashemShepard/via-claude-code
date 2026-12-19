@@ -3,7 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
 import { relayEvents } from '../hooks/harness/core/relay-events'
 import { childRun } from '../hooks/nested/children'
-import { type Children, closeChildren, route, woken } from '../hooks/nested/core/children'
+import { type Children, closeChildren, nestedFor, route, woken } from '../hooks/nested/core/children'
 import { answerCall } from '../hooks/run/core/answer-call'
 import type { Mark } from '../hooks/run/core/jobs'
 import { CHILD_CALL, pump, startJob } from '../hooks/run/core/steps'
@@ -726,6 +726,9 @@ test("a harness's message from a child session goes to that child; from the root
   const parse = relayEvents()
   parse(JSON.stringify(CAPTURED[0]))
   parse(JSON.stringify(CAPTURED[1]))
+  const peersLine = (session?: string) => JSON.stringify({ relay: 'peers', id: 'p2', ...(session === undefined ? {} : { session }) })
+  expect(parse(peersLine(CHILD))).toEqual([{ k: 'peers', id: 'p2', child: CHILD }])
+  expect(parse(peersLine())).toEqual([{ k: 'peers', id: 'p2' }])
   const peerLine = (session?: string) =>
     JSON.stringify({ relay: 'peer', id: 'p1', to: 'main', message: 'hi', ...(session === undefined ? {} : { session }) })
   const peer: Norm = { k: 'peer', id: 'p1', to: 'main', message: 'hi' }
@@ -766,4 +769,15 @@ test("a child's message goes out as that nested agent's own SendMessage, its ans
   const [use] = first.result.toolUses
   expect(use).toMatchObject({ name: 'SendMessage', input: { to: 'main', message: 'hi' } })
   expect([...peers.values()]).toEqual([{ agentId: 'a1', id: 'p1' }])
+})
+
+test('a nested agent is found by the run and child session it shows; the newest when the child ran twice', () => {
+  const nested = new Map([
+    ['n1', 'a1/c#1'],
+    ['n2', 'a1/c#2'],
+    ['n3', 'a1/cc#1'],
+    ['n4', 'a2/c#1'],
+  ])
+  expect(nestedFor(nested, 'a1', 'c')).toBe('n2')
+  expect(nestedFor(nested, 'a1', 'd')).toBeUndefined()
 })

@@ -15,7 +15,7 @@ export type EngineHost = {
   save(session: string): Promise<void>
   answer(ask: Ask): void
   failPeers(): void
-  listPeers(id: string): void
+  listPeers(asked: { readonly id: string; readonly child?: string }): void
   close(stopped: 'limit' | 'abort' | undefined): Promise<void>
   askStop(): Promise<boolean>
   endInput(): Promise<void>
@@ -66,7 +66,7 @@ async function* ingest(host: EngineHost, loop: Loop, text: string): AsyncGenerat
   loop.buffer = lines.pop() ?? ''
   for (const line of lines) for (const chunk of loop.take(line)) yield chunk
   while (state.asks.length > 0) host.answer(state.asks.shift() as Ask)
-  while (state.lists.length > 0) host.listPeers(state.lists.shift() as string)
+  for (const asked of state.lists.splice(0)) host.listPeers(asked)
   if (state.issued !== undefined) {
     await host.save(state.issued)
     state.issued = undefined

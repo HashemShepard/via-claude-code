@@ -214,7 +214,7 @@ test(
         'p9',
         true,
         [
-          'main: the lead that started you',
+          'main: the lead of this session',
           'reviewer: via:codex, idle, Review the port',
           'a3: Explore, running, Find the callers',
           'a4: general-purpose, running, Check one',

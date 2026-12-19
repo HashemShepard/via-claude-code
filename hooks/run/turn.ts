@@ -10,6 +10,7 @@ import { cancelRefused } from '../questions/refused'
 import { openInbox } from '../questions/steer'
 import type { Turn, World } from '../world'
 import { differs, mergedOf } from './choice'
+import { fromTeammates, unwrapped } from './core/envelope'
 import type { Job, Mark } from './core/jobs'
 import { endJob, jobResult, pump, startJob } from './core/steps'
 import { deliver, HANDBACK_TOOL, handbackAsked, respond, textChunks } from './handback'
@@ -125,10 +126,10 @@ async function askedOf(turned: Turned, $: Engine, turn: Turn, defaultModel: stri
   if (defaultModel && !isModel(defaultModel)) {
     return `The via plugin's defaultModel setting ${JSON.stringify(defaultModel)} is not a ${adapter.name} --model pattern.`
   }
-  const asked = promptOf(turn.prompt, adapter)
+  const asked = promptOf(unwrapped(turn.prompt), adapter)
   if (asked.help) return helpOf(adapter, await cachedModels($, adapter, w.defaultModel))
   if (asked.error !== undefined) return `${asked.error}\n\n${helpOf(adapter, await cachedModels($, adapter, w.defaultModel))}`
-  return asked
+  return fromTeammates(turn.prompt) && !asked.prompt.startsWith('/') ? { ...asked, prompt: turn.prompt } : asked
 }
 
 async function mergedChoice(turned: Turned, $: Engine, asked: PromptSpec): Promise<Choice | string> {

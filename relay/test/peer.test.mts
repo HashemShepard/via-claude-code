@@ -120,9 +120,9 @@ for (const [version, agent, env] of [
     const asked = (await run.until((line) => 'relay' in line && line.relay === 'peers')) as { relay: 'peers'; id: string }
     assert.deepEqual(asked, { relay: 'peers', id: asked.id })
     assert.match(asked.id, /-p1$/)
-    run.send({ peer: asked.id, ok: true, text: 'main: the lead that started you' })
+    run.send({ peer: asked.id, ok: true, text: 'main: the lead of this session' })
     await run.exited
-    assert.match(answer(run.events), /acp \{"result":\{"content":\[\{"type":"text","text":"main: the lead that started you"\}\]/)
+    assert.match(answer(run.events), /acp \{"result":\{"content":\[\{"type":"text","text":"main: the lead of this session"\}\]/)
   })
 }
 
@@ -150,4 +150,24 @@ test('over ACP, a message the harness sends for a child session names that sessi
   await run.exited
   assert.deepEqual(first, { relay: 'peer', id: first.id, to: 'main', message: 'from the child', session: 'c1' })
   assert.deepEqual(second, { relay: 'peer', id: second.id, to: 'main', message: 'from the root' })
+})
+
+test('over ACP, an agents call the harness makes for a child session names that session on its peers line', async () => {
+  const dirs = sandbox()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: dirs.work,
+    env: {
+      RELAY_ACP: '2',
+      FAKE_TURN: 'acp',
+      FAKE_ACP: '1',
+      RELAY_PEER: '1',
+      FAKE_ACP_CALLS: JSON.stringify([{ tool: 'agents', session: 'c1' }]),
+    },
+  })
+  const asked = (await run.until((line) => 'relay' in line && line.relay === 'peers')) as { relay: 'peers'; id: string }
+  run.send({ peer: asked.id, ok: true, text: 'main: the lead of this session' })
+  await run.exited
+  assert.deepEqual(asked, { relay: 'peers', id: asked.id, session: 'c1' })
 })

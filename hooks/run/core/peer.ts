@@ -10,7 +10,7 @@ export type Listed = {
 
 export const PEER_STOPPED = 'the via agent stopped before the call finished'
 export const NOT_SENT = 'via could not send the message.'
-const MAIN = 'main: the lead that started you'
+const MAIN = 'main: the lead of this session'
 
 export type Outcome = { result?: unknown; deny?: string; isError?: true; text?: string }
 
