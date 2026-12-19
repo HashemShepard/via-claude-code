@@ -104,7 +104,7 @@ function spawnMove({ w: world, job, e: event, block }: Lane, spawn: Extract<Mark
 function peerMove({ w: world, job, e: event, block }: Lane, peer: Extract<Mark, { kind: 'peer' }>): Move {
   job.count += 1
   const id = callId(PEER_CALL, event.turnId, job.count)
-  world.peers.set(id, { agentId: event.agentId ?? '', id: peer.id })
+  world.peers.set(id, { agentId: peer.owner ?? event.agentId ?? '', id: peer.id })
   return toolMove(event, block(-1 - job.count), { id, name: peer.use.name, input: peer.use.input, usage: null })
 }
 

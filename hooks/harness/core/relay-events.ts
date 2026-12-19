@@ -68,10 +68,13 @@ const finished = (state: RelayState, stopReason: unknown, raw: unknown): Norm[] 
   ]
 }
 
-const peer = (_: RelayState, event: Extract<Heard, { relay: 'peer' }>): Norm[] =>
-  typeof event.id === 'string' && typeof event.to === 'string' && event.to && typeof event.message === 'string' && event.message
-    ? [{ k: 'peer', id: event.id, to: event.to, message: event.message }]
-    : []
+const peer = (state: RelayState, event: Extract<Heard, { relay: 'peer' }>): Norm[] => {
+  if (typeof event.id !== 'string' || typeof event.to !== 'string' || !event.to || typeof event.message !== 'string' || !event.message)
+    return []
+  const norm: Norm = { k: 'peer', id: event.id, to: event.to, message: event.message }
+  const child = typeof event.session === 'string' && state.root !== undefined && event.session !== state.root ? event.session : undefined
+  return [child === undefined ? norm : { k: 'of', child, norm }]
+}
 
 const peers = (_: RelayState, event: Extract<Heard, { relay: 'peers' }>): Norm[] =>
   typeof event.id === 'string' && event.id ? [{ k: 'peers', id: event.id }] : []

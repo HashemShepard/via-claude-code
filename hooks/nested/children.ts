@@ -32,8 +32,17 @@ function finish(world: Children, channel: Channel | undefined, item: Ended, outc
   if (channel?.closed) for (const [key, held] of world.channels) if (held === channel) world.channels.delete(key)
 }
 
-function* relay(world: Children, writer: StepWriter, item: Exclude<Item, Ended>, notices: string[]): Generator<TurnStepChunk | Mark> {
-  if (item.k === 'spawn') {
+function* relay(
+  world: Children,
+  writer: StepWriter,
+  item: Exclude<Item, Ended>,
+  run: { readonly notices: string[]; readonly owner: string },
+): Generator<TurnStepChunk | Mark> {
+  const { notices, owner } = run
+  if (item.k === 'peer') {
+    writer.boundary()
+    yield { kind: 'peer', id: item.id, use: { name: 'SendMessage', input: { to: item.to, message: item.message } }, owner }
+  } else if (item.k === 'spawn') {
     const grand = world.channels.get(item.child)
     writer.boundary()
     if (grand) yield spawnMark(grand)
@@ -93,7 +102,7 @@ export async function* childRun(
       finish(world, channel, item, outcome)
       break
     }
-    yield* relay(world, writer, item, outcome.notices)
+    yield* relay(world, writer, item, { notices: outcome.notices, owner: key?.slice(0, key.indexOf('/')) ?? agentId })
   }
   const { signed, say } = closing(name, writer, outcome, channel?.model)
   yield writer.say(say)

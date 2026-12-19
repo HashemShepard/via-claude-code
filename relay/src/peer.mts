@@ -50,17 +50,19 @@ const asked = async (calls: Calls, line: (id: string) => RelayLine, out: (line: 
   return toolResult(await answered)
 }
 
-const askPeer = (calls: Calls, out: (line: RelayLine) => void, to: string, message: string) =>
+type Sent = { readonly to: string; readonly message: string; readonly session: string | undefined }
+
+const askPeer = (calls: Calls, out: (line: RelayLine) => void, { to, message, session }: Sent) =>
   to.trim() === '' || message.trim() === ''
     ? toolResult({ ok: false, text: NEEDS })
-    : asked(calls, (id) => ({ relay: 'peer', id, to, message }), out)
+    : asked(calls, (id) => ({ relay: 'peer', id, to, message, ...(session === undefined ? {} : { session }) }), out)
 
-const messageServer = (calls: Calls, out: (line: RelayLine) => void) => {
+const messageServer = (calls: Calls, out: (line: RelayLine) => void, session?: string) => {
   const server = new McpServer({ name: 'via', version: '1' })
   server.registerTool(
     'message',
     { description: DESCRIPTION, inputSchema: { to: z.string(), message: z.string().max(MESSAGE_LIMIT) } },
-    ({ to, message }) => askPeer(calls, out, to, message),
+    ({ to, message }) => askPeer(calls, out, { to, message, session }),
   )
   server.registerTool('agents', { description: LISTING }, () => asked(calls, (id) => ({ relay: 'peers', id }), out))
   return server
@@ -71,7 +73,7 @@ export const openPeers = async (run: string, out: (line: RelayLine) => void): Pr
   const calls: Calls = { run, count: 0, waiting: new Map(), serving: new Set() }
   const http = createMcpHandler(() => messageServer(calls, out))
   const serve = toNodeHandler(http)
-  const overAcp = fromMcpServer(() => messageServer(calls, out))
+  const overAcp = fromMcpServer((_request, acp) => messageServer(calls, out, acp.sessionId))
   const server = createServer((req, res) => {
     req.on('error', () => {})
     res.on('error', () => {})

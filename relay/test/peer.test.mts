@@ -125,3 +125,29 @@ for (const [version, agent, env] of [
     assert.match(answer(run.events), /acp \{"result":\{"content":\[\{"type":"text","text":"main: the lead that started you"\}\]/)
   })
 }
+
+test('over ACP, a message the harness sends for a child session names that session on its peer line; one with no session names none', async () => {
+  const dirs = sandbox()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: dirs.work,
+    env: {
+      RELAY_ACP: '2',
+      FAKE_TURN: 'acp',
+      FAKE_ACP: '1',
+      RELAY_PEER: '1',
+      FAKE_ACP_CALLS: JSON.stringify([
+        { to: 'main', message: 'from the child', session: 'c1' },
+        { to: 'main', message: 'from the root' },
+      ]),
+    },
+  })
+  const first = (await run.until(isPeer)) as { id: string }
+  run.send({ peer: first.id, ok: true, text: 'sent' })
+  const second = (await run.until((line) => isPeer(line) && line !== first)) as { id: string }
+  run.send({ peer: second.id, ok: true, text: 'sent' })
+  await run.exited
+  assert.deepEqual(first, { relay: 'peer', id: first.id, to: 'main', message: 'from the child', session: 'c1' })
+  assert.deepEqual(second, { relay: 'peer', id: second.id, to: 'main', message: 'from the root' })
+})

@@ -721,3 +721,49 @@ test('a handed question moved up behind a spawn answerCall took is shown at its 
   expect(tools(chunks), 'the handed question comes next, in the same step').toEqual(['SendMessage'])
   expect(text, 'what the harness said after the question moved up waits for the next step').not.toContain('<T2>')
 })
+
+test("a harness's message from a child session goes to that child; from the root or no session, to the run", () => {
+  const parse = relayEvents()
+  parse(JSON.stringify(CAPTURED[0]))
+  parse(JSON.stringify(CAPTURED[1]))
+  const peerLine = (session?: string) =>
+    JSON.stringify({ relay: 'peer', id: 'p1', to: 'main', message: 'hi', ...(session === undefined ? {} : { session }) })
+  const peer: Norm = { k: 'peer', id: 'p1', to: 'main', message: 'hi' }
+  expect(parse(peerLine(CHILD))).toEqual([of(CHILD, peer)])
+  expect(parse(peerLine(ROOT))).toEqual([peer])
+  expect(parse(peerLine())).toEqual([peer])
+})
+
+test("a child's message goes out as that nested agent's own SendMessage, its answer owed to the run that holds the harness", async () => {
+  const w = world()
+  route(w, 'a1', 'via:claude', { k: 'child', id: 'c', parent: 'root', title: 'Review' })
+  w.nested.set('n1', 'a1/c#1')
+  route(w, 'a1', 'via:claude', of('c', { k: 'peer', id: 'p1', to: 'main', message: 'hi' }))
+  const job = startJob('t1', () =>
+    childRun(w, {
+      agentId: 'n1',
+      name: 'claude',
+      e: { turnId: 't1', index: 0 },
+      signal: new AbortController().signal,
+      handback: false,
+      wait: () => new Promise(() => {}),
+    }),
+  )
+  const peers = new Map<string, { agentId: string; id: string }>()
+  const steps = {
+    ...w,
+    tool: 'mcp__plugin_via_step__step',
+    jobs: new Map([['n1', job]]),
+    calls: new Map(),
+    spawns: new Map(),
+    handed: new Map(),
+    peers,
+  }
+  const signal = new AbortController().signal
+  const first = await drain(
+    pump(steps, { job, e: { turnId: 't1', index: 0, agentId: 'n1' }, signal, wait: () => new Promise<void>(() => {}) }),
+  )
+  const [use] = first.result.toolUses
+  expect(use).toMatchObject({ name: 'SendMessage', input: { to: 'main', message: 'hi' } })
+  expect([...peers.values()]).toEqual([{ agentId: 'a1', id: 'p1' }])
+})

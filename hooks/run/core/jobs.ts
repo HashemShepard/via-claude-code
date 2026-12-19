@@ -13,7 +13,7 @@ export type Mark =
   | { kind: 'question-closed'; id: string }
   | { kind: 'spawn'; child: string; type: string; title: string; prompt?: string }
   | { kind: 'send'; to: string; summary: string; message: string; question?: string }
-  | { kind: 'peer'; id: string; use: PeerUse }
+  | { kind: 'peer'; id: string; use: PeerUse; owner?: string }
 export type Send = Extract<Mark, { kind: 'send' }>
 export type PeerUse = {
   readonly name: 'SendMessage'
