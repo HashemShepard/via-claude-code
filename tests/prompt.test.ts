@@ -248,7 +248,9 @@ test('help is generated from the adapter fields', () => {
     "effort (not a line) the Agent tool's effort parameter sets pi's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves pi's own default. A follow-up message can't change it: start a new agent for another effort.",
   )
   expect(HELP).not.toContain('thinking: high')
-  expect(helpOf(muse, [])).toContain("effort (not a line) refused: muse takes no thinking level; leave the Agent tool's effort out.")
+  expect(helpOf(muse, [])).toContain(
+    "effort (not a line) the Agent tool's effort parameter sets muse's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves muse's own default.",
+  )
   expect(descriptionOf(pi, [])).not.toContain('thinking: high')
   expect(HELP).toContain('passed to pi as its tool list')
   expect(HELP).toContain(
@@ -380,7 +382,7 @@ test('an effort line is refused without spawning the harness, naming the Agent t
     "effort: is not a prompt line: set the Agent tool's effort parameter instead",
   )
   expect(promptOf('effort: high\ngo', muse).error).toContain(
-    "effort: is not a prompt line: muse takes no thinking level; leave the Agent tool's effort out.",
+    "effort: is not a prompt line: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max).",
   )
 })
 
@@ -413,7 +415,7 @@ test('a description leads with the model line and effort, says once whose mode t
   ).toBeGreaterThan(at("the Agent tool's `effort`"))
   expect(described.split('permission mode').length).toBe(2)
   expect(described).not.toContain('write')
-  expect(descriptionOf(muse, [])).not.toContain('effort')
+  expect(descriptionOf(muse, [])).toContain("the Agent tool's `effort`")
   expect(descriptionOf(agy, [])).not.toContain('tools: read')
   expect(descriptionOf(opencode, [])).toContain('`model: <id>`')
   expect(descriptionOf(mcode, [])).not.toContain('tools: read')

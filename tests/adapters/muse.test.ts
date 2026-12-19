@@ -1,6 +1,7 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../../hooks/agents/record'
+import { muse } from '../../hooks/harness/adapters/muse'
 import { child } from '../child'
 import { agentInfo, agentStore, idle, pluginData, ROOT, runTurn, STEP } from '../helpers'
 
@@ -23,7 +24,12 @@ const lines = (events: unknown[]) => `${events.map((e) => JSON.stringify(e)).joi
 function arrange(
   on: TestOn,
   spawns: Spawn[],
-  out: { stdout?: string; code?: number; record?: Partial<AgentRecord>; effort?: AgentInfo['effort'] } = { stdout: lines(CAPTURED) },
+  out: {
+    stdout?: string
+    code?: number
+    record?: Partial<AgentRecord>
+    effort?: AgentInfo['effort']
+  } = { stdout: lines(CAPTURED) },
 ) {
   mock.clock(on)
   mock.env(on, { HOME: '/home/u' })
@@ -78,7 +84,7 @@ test("a model line becomes the relay's model, which muse sets as its model confi
   expect(spawns[0]?.env?.RELAY_CONFIG).toBeUndefined()
 })
 
-test('a thinking line is refused: muse offers no thinking option over ACP', async ($, on) => {
+test("a thinking line is refused, naming the Agent tool's effort parameter instead", async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'thinking: high\ngo' })
@@ -87,13 +93,21 @@ test('a thinking line is refused: muse offers no thinking option over ACP', asyn
   expect(result.answer).toContain("thinking: is gone: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max).")
 })
 
-test('an AgentInfo effort is refused by muse, which takes no thinking level, and nothing runs', async ($, on) => {
+test("an AgentInfo effort 'max' becomes muse's reasoning_effort config, passed as is", async ($, on) => {
   const spawns: Spawn[] = []
-  arrange(on, spawns, { stdout: lines(CAPTURED), effort: 'high' })
+  arrange(on, spawns, { effort: 'max' })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
-  const { result } = await runTurn($)
-  expect(spawns).toHaveLength(0)
-  expect(result.answer).toContain("muse takes no thinking level: leave the Agent tool's effort out.")
+  await runTurn($)
+  expect(spawns[0]?.argv).toEqual([...RELAY, 'muse', 'acp', '-c', 'reasoning_effort="max"'])
+})
+
+test('every AgentInfo effort level reaches muse reasoning_effort one-to-one, its quotes escaped for cmd on Windows', () => {
+  for (const level of ['low', 'medium', 'high', 'xhigh', 'max']) {
+    const effortFrom = (root: string) =>
+      muse.start({ choice: { thinking: level }, prompt: 'go', agentId: 'a1', root, mode: 'default' }).argv.at(-1)
+    expect(effortFrom('/plugin')).toBe(`reasoning_effort="${level}"`)
+    expect(effortFrom('C:\\plugin')).toBe(`reasoning_effort=\\"${level}\\"`)
+  }
 })
 
 test('a config line is refused: muse takes no config options', async ($, on) => {
@@ -140,12 +154,12 @@ test("tools: read is refused under a project's .mcp.json, whose servers muse sta
   expect(result.answer).toContain('.mcp.json)')
 })
 
-test('bypass mode runs muse unsandboxed in allowAll mode, approving what it asks', async ($, on) => {
+test('bypass mode runs muse unsandboxed with its workspace trusted in allowAll mode, approving what it asks', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, { record: { mode: 'bypassPermissions' } })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
   await runTurn($)
-  expect(spawns[0]?.argv).toEqual([...RELAY, 'muse', 'acp', '--disable-sandbox'])
+  expect(spawns[0]?.argv).toEqual([...RELAY, 'muse', 'acp', '--disable-sandbox', '--trust-workspace'])
   expect(spawns[0]?.env).toMatchObject({ RELAY_AGENT_MODE: 'allowAll', RELAY_POLICY: 'allow' })
 })
 
@@ -167,12 +181,12 @@ test('acceptEdits mode runs muse in promptUnmatched mode and asks the person, as
   expect(spawns[0]?.env).toMatchObject({ RELAY_AGENT_MODE: 'promptUnmatched', RELAY_POLICY: 'ask' })
 })
 
-test('auto mode runs muse in onRequest mode and asks the person what that mode leaves to them', async ($, on) => {
+test('auto mode runs muse in onRequest mode with its workspace trusted, asking what that mode leaves to the person', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, { record: { mode: 'auto' } })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
   await runTurn($)
-  expect(spawns[0]?.argv).toEqual([...RELAY, 'muse', 'acp'])
+  expect(spawns[0]?.argv).toEqual([...RELAY, 'muse', 'acp', '--trust-workspace'])
   expect(spawns[0]?.env).toMatchObject({ RELAY_AGENT_MODE: 'onRequest', RELAY_POLICY: 'ask' })
 })
 

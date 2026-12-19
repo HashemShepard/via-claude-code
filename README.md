@@ -55,6 +55,7 @@ A harness runs its own tools as you, in its nearest match to your Claude Code mo
 
 - In a repository you didn't write, use `tools: read`: its `.codex`, `.opencode` or `.omp` config can otherwise run code. Don't use omp there at all: it can run a project's code as it starts (`bunfig.toml`, `.env`, MCP servers), in a read-only run too.
 - Approving an omp `task` call approves all its subagent does: omp doesn't ask again.
+- In bypass and auto modes, via runs Muse with `--trust-workspace`, so its project skills, rules and `.mcp.json` MCP servers load, including in git worktrees.
 - Rewind doesn't undo a harness's edits. Use git.
 - pi, omp and OpenCode are third-party clients; a subscription login there follows that provider's rules.
 
