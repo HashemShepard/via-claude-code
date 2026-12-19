@@ -53,12 +53,12 @@ const piArgs = (env: Record<string, string>) => {
   return ran.stdout.split('\n').filter(Boolean)
 }
 
-onPosix("pi-tools.sh loads the extension and allows via's message tool only when the relay serves it", () => {
+onPosix("pi-tools.sh loads the extension and allows via's message and agents tools only when the relay serves them", () => {
   const peer = { VIA_PEER_URL: 'http://127.0.0.1:4321/mcp' }
   assert.deepEqual(piArgs({ VIA_PI_TOOLS: 'read,grep', VIA_PI_NA: '1' }), ['--tools', 'read,grep', '-na', '--mode', 'rpc'])
   assert.deepEqual(piArgs({ VIA_PI_TOOLS: 'read,grep', VIA_PI_NA: '1', ...peer }), [
     '--tools',
-    'read,grep,mcp__via__message',
+    'read,grep,mcp__via__message,mcp__via__agents',
     '-na',
     '-e',
     extension,

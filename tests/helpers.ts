@@ -121,11 +121,12 @@ export function bottom(
   env: Record<string, string> = ENV,
   version = NODE.stdout,
   effort?: AgentInfo['effort'],
+  agents: () => readonly AgentInfo[] = () => [
+    agentInfo({ id: 'a1', description: 'x', type: 'via:pi', ...(effort === undefined ? {} : { effort }) }),
+  ],
 ) {
   mock.env(on, env)
-  on('agent.list', () => ({
-    value: [agentInfo({ id: 'a1', description: 'x', type: 'via:pi', ...(effort === undefined ? {} : { effort }) })],
-  }))
+  on('agent.list', () => ({ value: [...agents()] }))
   on('fs.write', (_, e) => {
     if (writes === 'reject') throw new Error('EROFS')
     if (typeof writes === 'function') return writes({ path: e.path, text: e.text }).then(() => ({ value: undefined }))

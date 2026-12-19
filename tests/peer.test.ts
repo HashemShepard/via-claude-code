@@ -1,8 +1,8 @@
-import type { TurnStepChunk } from 'claude-code'
+import type { AgentInfo, TurnStepChunk } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { RelayLine } from '../hooks/harness/core/wire-relay'
 import { child, STOP } from './child'
-import { bottom, run, runTurn, STEP, type TestOn } from './helpers'
+import { agentInfo, bottom, run, runTurn, STEP, type TestOn } from './helpers'
 
 const SID = 'pi-a1'
 const OPENING: RelayLine[] = [
@@ -15,9 +15,9 @@ const peer = (line: Omit<Extract<RelayLine, { relay: 'peer' }>, 'relay'>): Relay
 const replyOf = (peer: string, ok: boolean, text: string) => JSON.stringify({ peer, ok, text })
 const STOPPED = 'the via agent stopped before the call finished'
 
-function arrange(on: TestOn, events: readonly unknown[]) {
+function arrange(on: TestOn, events: readonly unknown[], agents?: () => readonly AgentInfo[]) {
   const clock = mock.clock(on)
-  bottom(on)
+  bottom(on, undefined, undefined, undefined, undefined, agents)
   on('session.messages', () => {
     throw new Error('the transcript was read')
   })
@@ -192,3 +192,74 @@ test(
     await rest
   },
 )
+
+const SESSION_AGENTS = [
+  agentInfo({ id: 'a1', description: 'Port the parser', type: 'via:pi' }),
+  { ...agentInfo({ id: 'a2', description: 'Review the port', type: 'via:codex' }), name: 'reviewer', status: 'idle' as const },
+  agentInfo({ id: 'a3', description: 'Find the callers', type: 'Explore' }),
+  { ...agentInfo({ id: 'a4', description: 'Check one', type: 'general-purpose' }), name: 'checker' },
+  { ...agentInfo({ id: 'a5', description: 'Check two', type: 'general-purpose' }), name: 'checker' },
+]
+
+test(
+  "a harness's agents call is answered from this session's agents: main first, then each other agent by what SendMessage takes, never itself, and sends nothing",
+  ON,
+  async ($, on) => {
+    const { clock, spawns } = arrange(on, [...OPENING, { relay: 'peers', id: 'p9' }], () => SESSION_AGENTS)
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    const pending = run($)
+    await clock.settle()
+    expect(spawns[0]?.lines?.slice(1)).toEqual([
+      replyOf(
+        'p9',
+        true,
+        [
+          'main: the lead that started you',
+          'reviewer: via:codex, idle, Review the port',
+          'a3: Explore, running, Find the callers',
+          'a4: general-purpose, running, Check one',
+          'a5: general-purpose, running, Check two',
+        ].join('\n'),
+      ),
+    ])
+    await clock.advance(30 * 60 * 1000)
+    const step = await pending
+    expect(used(step.chunks).filter((use) => use.name === 'SendMessage')).toEqual([])
+  },
+)
+
+test("a harness's agents call that can't read the agent list still answers the harness, at once", ON, async ($, on) => {
+  const clock = mock.clock(on)
+  let broken = false
+  bottom(on, undefined, undefined, undefined, undefined, () => {
+    if (broken) throw new Error('the agent list is gone')
+    return SESSION_AGENTS
+  })
+  let release = () => {}
+  const asked = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const lines = (events: readonly unknown[]) => `${events.map((event) => JSON.stringify(event)).join('\n')}\n`
+  const spawns = child(on, async function* (_, _e, next) {
+    yield { stream: 'stdout' as const, text: lines(OPENING) }
+    await asked
+    yield { stream: 'stdout' as const, text: lines([{ relay: 'peers', id: 'p9' }]) }
+    await new Promise<void>((resolve) => {
+      if (next.signal.aborted) resolve()
+      else next.signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    return { value: { code: 0, signal: null } }
+  })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = run($)
+  await clock.settle()
+  broken = true
+  release()
+  await clock.settle()
+  const [reply, ...more] = (spawns[0]?.lines?.slice(1) ?? []).map((line) => JSON.parse(line) as { peer: string; ok: boolean; text: string })
+  expect(more).toEqual([])
+  expect(reply).toMatchObject({ peer: 'p9', ok: false })
+  expect(reply?.text).toStartWith('via could not list the agents: ')
+  await clock.advance(30 * 60 * 1000)
+  await pending
+})

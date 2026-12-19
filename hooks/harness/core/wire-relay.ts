@@ -68,6 +68,7 @@ export type RelayLine =
   | { readonly relay: 'forgotten'; readonly sessionId: string; readonly how: 'archived' | 'deleted' | 'gone' }
   | { readonly relay: 'quota'; readonly pools: readonly QuotaPool[] }
   | { readonly relay: 'peer'; readonly id: string; readonly to: string; readonly message: string }
+  | { readonly relay: 'peers'; readonly id: string }
   | { readonly relay: 'error'; readonly message: string }
   | { readonly relay: 'done'; readonly stopReason: string | null }
 

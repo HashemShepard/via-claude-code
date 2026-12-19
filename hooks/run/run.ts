@@ -9,7 +9,7 @@ import { dataDir } from '../shared/data'
 import type { World } from '../world'
 import { type EngineHost, engine, type RunResult } from './core/engine'
 import type { Mark } from './core/jobs'
-import { failPeers } from './peer'
+import { failPeers, listPeers } from './peer'
 import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from './pipe'
 
 const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
@@ -74,7 +74,12 @@ async function relayed(
 
 type Hosted = Pick<RunInput, 'agentId' | 'inbox' | 'save'> & { line: Pipe; models: readonly string[] }
 
-function hostOf(world: World, adapter: Adapter, $: Pick<EngineInterface, 'process' | 'clock' | 'ui'>, hosted: Hosted): EngineHost {
+function hostOf(
+  world: World,
+  adapter: Adapter,
+  $: Pick<EngineInterface, 'process' | 'clock' | 'ui' | 'agent'>,
+  hosted: Hosted,
+): EngineHost {
   const { agentId, inbox, save, line, models } = hosted
   return {
     name: adapter.name,
@@ -83,6 +88,7 @@ function hostOf(world: World, adapter: Adapter, $: Pick<EngineInterface, 'proces
     save,
     answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
     failPeers: () => failPeers($, world, { agentId, line }),
+    listPeers: (id) => void listPeers($, { agentId, line, id }),
     close: async (stopped) => {
       if (world.stdins.get(agentId) === line) world.stdins.delete(agentId)
       closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')
@@ -105,7 +111,7 @@ function hostOf(world: World, adapter: Adapter, $: Pick<EngineInterface, 'proces
 export async function* run(
   world: World,
   adapter: Adapter,
-  $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui'>,
+  $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui' | 'agent'>,
   { agentId, choice, prompt, signal, inbox, session, block = 0, guard, mode, installed, models = [], save }: RunInput,
 ): AsyncGenerator<TurnStepChunk | Mark, RunResult> {
   const request = adapter.start({

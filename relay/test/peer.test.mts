@@ -104,3 +104,24 @@ for (const [version, agent, env] of [
     assert.match(seen.said, /acp \{"result":\{"content":\[\{"type":"text","text":"no reviewer here"\}\],"isError":true/)
   })
 }
+
+for (const [version, agent, env] of [
+  ['v1', v1Agent, {}],
+  ['v2', v2Agent, { RELAY_ACP: '2', FAKE_TURN: 'acp' }],
+] as const) {
+  test(`with RELAY_PEER, an ACP ${version} harness's agents call goes out as a peers line and comes back with the listing`, async () => {
+    const dirs = sandbox()
+    const run = startRelay({
+      agent,
+      prompt: 'hi',
+      cwd: dirs.work,
+      env: { FAKE_ACP: '1', RELAY_PEER: '1', FAKE_ACP_CALLS: JSON.stringify([{ tool: 'agents' }]), ...env },
+    })
+    const asked = (await run.until((line) => 'relay' in line && line.relay === 'peers')) as { relay: 'peers'; id: string }
+    assert.deepEqual(asked, { relay: 'peers', id: asked.id })
+    assert.match(asked.id, /-p1$/)
+    run.send({ peer: asked.id, ok: true, text: 'main: the lead that started you' })
+    await run.exited
+    assert.match(answer(run.events), /acp \{"result":\{"content":\[\{"type":"text","text":"main: the lead that started you"\}\]/)
+  })
+}

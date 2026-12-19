@@ -26,6 +26,7 @@ function host(
     },
     answer: () => {},
     failPeers: () => {},
+    listPeers: () => {},
     close: async (stopped) => {
       closed.push(stopped)
     },

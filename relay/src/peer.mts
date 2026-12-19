@@ -21,7 +21,9 @@ type Calls = {
 }
 
 const DESCRIPTION =
-  'Send a message to another agent or session the person runs: `main` is the lead that started you, other names come from your task. Delivery is not a reply: an answer arrives later as a message to you.'
+  'Send a message to another agent or session the person runs: `main` is the lead that started you, other names come from the agents tool or your task. Delivery is not a reply: an answer arrives later as a message to you.'
+const LISTING =
+  'List the agents you can message: `main` first, then the other agents of this session, each with the name `message` takes as `to`.'
 const STOPPED = 'the via agent stopped before the call finished'
 const NEEDS = 'message needs to and message'
 const MESSAGE_LIMIT = 65_536
@@ -41,13 +43,17 @@ const authorized = (req: IncomingMessage, token: string) => {
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-const askPeer = async (calls: Calls, out: (line: RelayLine) => void, to: string, message: string) => {
-  if (to.trim() === '' || message.trim() === '') return toolResult({ ok: false, text: NEEDS })
+const asked = async (calls: Calls, line: (id: string) => RelayLine, out: (line: RelayLine) => void) => {
   const id = `${calls.run}-p${++calls.count}`
   const answered = new Promise<Answer>((resolve) => calls.waiting.set(id, resolve))
-  out({ relay: 'peer', id, to, message })
+  out(line(id))
   return toolResult(await answered)
 }
+
+const askPeer = (calls: Calls, out: (line: RelayLine) => void, to: string, message: string) =>
+  to.trim() === '' || message.trim() === ''
+    ? toolResult({ ok: false, text: NEEDS })
+    : asked(calls, (id) => ({ relay: 'peer', id, to, message }), out)
 
 const messageServer = (calls: Calls, out: (line: RelayLine) => void) => {
   const server = new McpServer({ name: 'via', version: '1' })
@@ -56,6 +62,7 @@ const messageServer = (calls: Calls, out: (line: RelayLine) => void) => {
     { description: DESCRIPTION, inputSchema: { to: z.string(), message: z.string().max(MESSAGE_LIMIT) } },
     ({ to, message }) => askPeer(calls, out, to, message),
   )
+  server.registerTool('agents', { description: LISTING }, () => asked(calls, (id) => ({ relay: 'peers', id }), out))
   return server
 }
 

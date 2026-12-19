@@ -79,7 +79,7 @@ test('the relay serves the message tool over localhost HTTP: token-guarded, a ca
   const listed = (await rpc('tools/list')).result as { tools: { name: string; inputSchema: { required: string[] } }[] }
   assert.deepEqual(
     listed.tools.map((tool) => tool.name),
-    ['message'],
+    ['message', 'agents'],
   )
   assert.deepEqual(listed.tools[0]?.inputSchema.required, ['to', 'message'])
   assert.equal((await rpc('resources/list')).error?.code, -32601)

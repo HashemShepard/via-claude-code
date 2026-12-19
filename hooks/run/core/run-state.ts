@@ -17,6 +17,7 @@ export type RunState = {
   readonly compacting: Set<string>
   compacted: boolean
   readonly asks: Ask[]
+  readonly lists: string[]
   readonly open: Map<string, string>
   readonly last: Totals
 }
@@ -39,6 +40,7 @@ export function runState(block: number, session: string | undefined): RunState {
     compacting: new Set(),
     compacted: false,
     asks: [],
+    lists: [],
     open: new Map(),
     last: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
   }
@@ -161,6 +163,11 @@ const onPeer: Handler<'peer'> = (_s, _c, event) => [
   { kind: 'peer', id: event.id, use: { name: 'SendMessage', input: { to: event.to, message: event.message } } },
 ]
 
+const onPeers: Handler<'peers'> = (state, _c, event) => {
+  state.lists.push(event.id)
+  return []
+}
+
 const onTool: Handler<'tool'> = (s, _c, event) => [s.writer.say(event.t)]
 
 const handlers: Handlers = {
@@ -187,6 +194,7 @@ const handlers: Handlers = {
   of: onRouted,
   told: onTold,
   peer: onPeer,
+  peers: onPeers,
 }
 
 export function take(state: RunState, ports: RunPorts, event: Norm): Out {

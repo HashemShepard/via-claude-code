@@ -245,8 +245,11 @@ await acp
         return
       }
       if (turn === 'acp') {
-        for (const args of JSON.parse(String(process.env.FAKE_ACP_CALLS)) as Record<string, unknown>[]) {
-          const outcome = await mcp.request(ctx.client, String(acpServers[0]?.serverId), 'tools/call', { name: 'message', arguments: args })
+        for (const args of JSON.parse(String(process.env.FAKE_ACP_CALLS)) as ({ tool?: string } & Record<string, unknown>)[]) {
+          const outcome = await mcp.request(ctx.client, String(acpServers[0]?.serverId), 'tools/call', {
+            name: args.tool ?? 'message',
+            arguments: args.tool === undefined ? args : {},
+          })
           await say({
             sessionUpdate: 'agent_message_chunk',
             messageId: 'a1',

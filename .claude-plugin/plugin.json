@@ -63,7 +63,7 @@
     "peerMessages": {
       "type": "boolean",
       "title": "Let harnesses message other agents",
-      "description": "Off (default): a harness has no way to message anyone. On: each harness that can take an MCP server (and pi, through a pi extension) gets a message tool; its message goes out as the via agent's own SendMessage, to the lead (main), a teammate, another agent or another Claude Code session.",
+      "description": "Off (default): a harness has no way to message anyone. On: each harness that can take an MCP server (and pi, through a pi extension) gets a message tool and an agents tool that lists who it can reach; its message goes out as the via agent's own SendMessage, to the lead (main), a teammate, another agent or another Claude Code session.",
       "default": false
     },
     "raiseContextWindow": {
