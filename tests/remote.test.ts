@@ -13,6 +13,7 @@ type Spec = { env: Record<string, string>; cwd?: string; argv: string[] }
 const SID = 'ses_remote'
 const DONE = [
   { relay: 'session', sessionId: SID },
+  { relay: 'steered' },
   { sessionId: SID, update: { content: { text: 'DONE', type: 'text' }, messageId: 'm1', sessionUpdate: 'agent_message_chunk' } },
   idle(SID, 'end_turn', { inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
   { relay: 'done', stopReason: 'end_turn' },
@@ -21,7 +22,7 @@ const lines = (events: unknown[]) => `${events.map((e) => JSON.stringify(e)).joi
 const RELAY_AT = /^node "\$HOME"\/\.cache\/via-relay\/([0-9a-f]{16})\/relay\.mjs --spec ([A-Za-z0-9+/=]+)$/
 const decoded = (word: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(word), (c) => c.charCodeAt(0)))) as Spec
 
-function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unknown> } = {}) {
+function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unknown>; events?: unknown[] } = {}) {
   const ran: Ran[] = []
   const spawns: Spawn[] = []
   let placed = o.placed ?? false
@@ -45,8 +46,8 @@ function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unkno
   }))
   child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv], input: e.input, env: e.env })
-    yield { stream: 'stdout' as const, text: lines(DONE) }
-    return { value: { code: 0, signal: null } }
+    yield { stream: 'stdout' as const, text: lines(o.events ?? DONE) }
+    return { value: { code: o.events ? 1 : 0, signal: null } }
   })
   return { ran, spawns, store }
 }
@@ -93,6 +94,46 @@ test("the host holds for the agent's later turns, and the relay is not put there
   expect(ran).toHaveLength(2)
 })
 
+test('a run on a host tells Claude where it ran, before the signature, on every turn', async ($, on) => {
+  remote(on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:/srv/app\nfirst' })
+  const first = (await runTurn($)).result.answer
+  expect(first).toMatch(
+    /^DONE\n\nopencode works on box in \/srv\/app: the files it read or changed are there, not on this machine\.\n\n— answered by opencode/,
+  )
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'second' })
+  const second = (await runTurn($, { ...STEP, turnId: 't2' })).result.answer
+  expect(second).toContain('opencode works on box in /srv/app: the files')
+})
+
+test('a run on a host with no folder names the host alone', async ($, on) => {
+  remote(on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
+  expect((await runTurn($)).result.answer).toContain(
+    '\n\nopencode works on box: the files it read or changed are there, not on this machine.\n\n— answered by',
+  )
+})
+
+test('a run on a host that fails after its session opened still says where its files are', async ($, on) => {
+  remote(on, { events: [{ relay: 'session', sessionId: SID }, { relay: 'steered' }, { relay: 'error', message: 'the model call failed' }] })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:/srv/app\ngo' })
+  const answer = (await runTurn($)).result.answer
+  expect(answer).toContain('the model call failed')
+  expect(answer).toContain('opencode works on box in /srv/app: the files it read or changed are there, not on this machine.')
+})
+
+test('a later turn on a host that never reaches it, or finds its session lost, does not say its files are there', async ($, on) => {
+  remote(on, {
+    placed: true,
+    seeded: { session: SID, choice: { host: 'box' } },
+    events: [{ relay: 'session_lost', message: 'no such session' }],
+  })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const answer = (await runTurn($)).result.answer
+  expect(answer).toContain('could not find this agent')
+  expect(answer).not.toContain('works on box')
+})
+
 test('when ssh cannot reach the host, the run fails with what ssh said', async ($, on) => {
   pluginData(on)
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
@@ -114,7 +155,9 @@ test('when ssh cannot reach the host, the run fails with what ssh said', async (
   agentStore(on, { a1: { harness: 'opencode', mode: 'default' } })
   on('agent.list', () => ({ value: [agentInfo({ id: 'a1', description: 'r', type: 'via:opencode' })] }))
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
-  expect((await runTurn($)).result.answer).toContain('could not put the relay on box: ssh: Could not resolve hostname box')
+  const failed = (await runTurn($)).result.answer
+  expect(failed).toContain('could not put the relay on box: ssh: Could not resolve hostname box')
+  expect(failed).not.toContain('works on box')
 })
 
 test('a host line is refused for a value ssh could read as an option', () => {

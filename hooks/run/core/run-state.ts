@@ -8,6 +8,7 @@ export type RunState = {
   readonly writer: StepWriter
   issued?: string
   latest: string | undefined
+  opened: boolean
   answeredBy: string
   readonly notices: string[]
   cut?: true
@@ -32,6 +33,7 @@ export function runState(block: number, session: string | undefined): RunState {
   return {
     writer: new StepWriter(block),
     latest: session,
+    opened: false,
     answeredBy: '',
     notices: [],
     error: '',
@@ -76,6 +78,7 @@ const onMessage: Handler<'message'> = (state, ports) => {
 const onSession: Handler<'session'> = (state, _c, event) => {
   state.issued = event.id
   state.latest = event.id
+  state.opened = true
   return []
 }
 

@@ -80,7 +80,7 @@ async function relayed(
   }
 }
 
-type Hosted = Pick<RunInput, 'agentId' | 'inbox' | 'save'> & { line: Pipe; models: readonly string[] }
+type Hosted = Pick<RunInput, 'agentId' | 'inbox' | 'save'> & { line: Pipe; models: readonly string[]; host: string | undefined }
 
 function hostOf(
   world: World,
@@ -88,9 +88,11 @@ function hostOf(
   $: Pick<EngineInterface, 'process' | 'clock' | 'ui' | 'agent'>,
   hosted: Hosted,
 ): EngineHost {
-  const { agentId, inbox, save, line, models } = hosted
+  const { agentId, inbox, save, line, models, host } = hosted
+  const at = host === undefined ? undefined : hostFrom(host)
   return {
     name: adapter.name,
+    ...(at ? { where: at.folder ? `${at.dest} in ${at.folder}` : at.dest } : {}),
     timeoutMinutes: world.timeoutMinutes,
     after: (ms, wake) => $.clock.after(ms, wake),
     save,
@@ -141,7 +143,7 @@ export async function* run(
   const line = inbox?.pipe ?? pipe()
   world.stdins.set(agentId, line)
   const feed = feedOf($, opened($, line, relayed($, world, { agentId, host: choice.host }, request)))
-  return yield* engine(feed, hostOf(world, adapter, $, { agentId, inbox, save, line, models }), {
+  return yield* engine(feed, hostOf(world, adapter, $, { agentId, inbox, save, line, models, host: choice.host }), {
     ports: {
       name: adapter.name,
       interrupted: () => {

@@ -10,6 +10,7 @@ export type RunResult = { aborted: boolean; signed: string; usage: StepUsage | n
 
 export type EngineHost = {
   readonly name: string
+  readonly where?: string
   readonly timeoutMinutes: number
   after(ms: number, wake: () => void): Timer
   save(session: string): Promise<void>
@@ -194,6 +195,8 @@ async function* conclude(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, Ru
     }
   }
   if (state.cut) state.notices.push(`${host.name} was interrupted: the answer above is what it said before.`)
+  if (host.where && state.opened)
+    state.notices.push(`${host.name} works on ${host.where}: the files it read or changed are there, not on this machine.`)
   const done = finish({
     name: host.name,
     notices: state.notices,
