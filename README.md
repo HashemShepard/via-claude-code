@@ -29,9 +29,10 @@ Needs Node 22.18+ and npm, and one harness below, signed in. Restart Claude Code
 | The Agent tool's `effort` | Its thinking level |
 | `tools: read` line | Read-only, in any mode |
 | `config: <option>=<value>` line | One of its model options |
+| `host: <machine>[:<folder>]` line | Runs it on that machine over ssh, in that folder |
 | `via-help` as the prompt | Its options and models |
 
-Lines go at the top of the prompt and hold for follow-ups. Message a running agent to steer it; start with `interrupt:` to stop its current step. Ask Claude to list, open or forget your via agents. Ask how much of each plan is left: Codex, Claude and agy report it. In Claude Code and Codex, each session via starts is named `via: <task>`.
+Lines go at the top of the prompt and hold for follow-ups. `host:` needs an ssh login by key or agent, and node and the harness on that machine's PATH; the agent stays there. Message a running agent to steer it; start with `interrupt:` to stop its current step. Ask Claude to list, open or forget your via agents. Ask how much of each plan is left: Codex, Claude and agy report it. In Claude Code and Codex, each session via starts is named `via: <task>`.
 
 ## Harnesses
 
