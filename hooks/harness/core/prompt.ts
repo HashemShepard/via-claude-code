@@ -85,16 +85,9 @@ function toolsWhy(held: Held, adapter: PromptAdapter): string | undefined {
   return undefined
 }
 
-function hostWhy(_held: Held, adapter: PromptAdapter): string | undefined {
-  return adapter.relay?.install === undefined
-    ? undefined
-    : `${adapter.name} runs its ACP adapter from via's install on this machine, so it cannot run on another one.`
-}
-
 const WHY: Partial<Record<PromptKey, (held: Held, adapter: PromptAdapter) => string | undefined>> = {
   config: configWhy,
   tools: toolsWhy,
-  host: hostWhy,
 }
 
 function heldOf(line: string, adapter: PromptAdapter): Held {
@@ -215,12 +208,9 @@ function steerLines(adapter: HelpAdapter): string[] {
   ]
 }
 
-const hostLines = (adapter: HelpAdapter): string[] =>
-  adapter.relay?.install === undefined
-    ? [
-        `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.bin} and node must be on its PATH. Set it in the first message: the session stays on that machine.`,
-      ]
-    : []
+const hostLines = (adapter: HelpAdapter): string[] => [
+  `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.relay?.install === undefined ? `${adapter.bin} and node` : `${adapter.bin}, node and npm`} must be on its PATH. Set it in the first message: the session stays on that machine.`,
+]
 
 export function helpOf(adapter: HelpAdapter, models: readonly string[]): string {
   const lines = [

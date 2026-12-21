@@ -3,6 +3,7 @@ import { type AgentRecord, forgottenElsewhere, recordOf, updateRecord } from '..
 import type { Adapter, Choice, Mode } from '../harness/adapter'
 import { strictest } from '../harness/core/norm'
 import { effortThinking, helpOf, isModel, type PromptSpec, promptOf } from '../harness/core/prompt'
+import { hostFrom } from '../harness/core/remote'
 import { relayReady } from '../harness/install'
 import { cachedModels } from '../harness/models'
 import { childRun } from '../nested/children'
@@ -14,6 +15,7 @@ import type { Job, Mark } from './core/jobs'
 import { endJob, jobResult, pump, startJob } from './core/steps'
 import { deliver, HANDBACK_TOOL, handbackAsked, respond, textChunks } from './handback'
 import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
+import { remoteReady } from './remote'
 import { cutOff, type RunResult, run } from './run'
 
 type StepHook = StreamHook<'turn.step'>
@@ -155,6 +157,15 @@ function chosenOf(turned: Turned, merged: Choice, defaultModel: string): Choice 
   return { ...withModel, tools: adapter.tools?.[0] ?? 'read,grep,find,ls' }
 }
 
+function readied(turned: Turned, $: Engine, host: string | undefined): Promise<{ installed?: string } | string> {
+  const { w, adapter } = turned
+  const install = adapter.relay?.install
+  const latest = w.latest.has(adapter.name)
+  return host === undefined || install === undefined
+    ? relayReady(w, $, adapter, latest)
+    : remoteReady($, w, { host: hostFrom(host), install, latest })
+}
+
 async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<TurnStepChunk, TurnStepResult | Job> {
   const { w, e, agentId, adapter, record } = turned
   const forgottenText = `This agent was forgotten in another Claude Code session, so its ${adapter.name} session is gone. Start a new agent.`
@@ -173,7 +184,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (typeof guard === 'string') {
     return yield* finish(turned, $, turn, `${adapter.name} cannot run read-only here: ${guard}. ${ANYWAY}`)
   }
-  const ready = await relayReady(w, $, adapter, w.latest.has(adapter.name))
+  const ready = await readied(turned, $, chosen.host)
   if (typeof ready === 'string') return yield* finish(turned, $, turn, ready)
   await updateRecord(w, $, agentId, { report: '', handedBack: false })
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)

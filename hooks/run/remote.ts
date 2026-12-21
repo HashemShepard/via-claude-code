@@ -1,5 +1,17 @@
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
-import { type Host, hex, onHost, placeCommand, placedTest, RELAY_FILES, type RelayRequest, ssh } from '../harness/core/remote'
+import { PINNED_FILES } from '../harness/core/lock'
+import {
+  type Host,
+  hex,
+  installCommand,
+  onHost,
+  placeCommand,
+  placedTest,
+  RELAY_FILES,
+  type RelayRequest,
+  ssh,
+} from '../harness/core/remote'
+import { pinOf } from '../harness/install'
 
 export type Remotes = { remotes: Map<string, Promise<string>> }
 type $ = Pick<EngineInterface, 'fs' | 'plugin' | 'process'>
@@ -46,4 +58,52 @@ export async function remoteRequest($: $, world: Remotes, host: Host, request: R
   const wrapped = onHost(request, host, await placed($, world, host.dest))
   if (typeof wrapped === 'string') throw new Error(`could not run on ${host.dest}: ${wrapped}`)
   return wrapped
+}
+
+type Install = { readonly package: string; readonly folder: string; readonly entry: string }
+type Installing = { readonly host: Host; readonly install: Install; readonly latest: boolean }
+
+async function pinnedFiles($: $, install: Install): Promise<string> {
+  const files = await Promise.all(PINNED_FILES.map((name) => $.fs.read(`${$.plugin.root}/${install.folder}/${name}`)))
+  return JSON.stringify(Object.fromEntries(PINNED_FILES.map((name, at) => [name, files[at]])))
+}
+
+async function installOn($: $, dest: string, install: Install, pin: string | undefined): Promise<string> {
+  const name = install.package.split('/').at(-1) as string
+  const ran = await $.process
+    .run(ssh(dest, pin === undefined ? installCommand('latest', install.package) : installCommand(pin)), {
+      ...(pin === undefined ? {} : { stdin: await pinnedFiles($, install) }),
+      timeoutMs: 300_000,
+    })
+    .catch(failedRun)
+  const dir = ran.stdout.trim().split('\n').at(-1)
+  if (ran.exitCode !== 0 || !dir?.startsWith('/'))
+    throw new Error(
+      `could not install ${name} on ${dest}: ${ran.stderr.trim().split('\n').slice(-3).join(' ') || (ran.exitCode === 0 ? 'the install printed no folder' : `ssh exited with ${ran.exitCode}`)}`,
+    )
+  return `${dir}/${install.entry}`
+}
+
+export async function remoteInstalled($: $, world: Remotes, { host, install, latest }: Installing): Promise<string> {
+  const name = install.package.split('/').at(-1) as string
+  const version = latest ? undefined : await pinOf($, install)
+  if (!latest && version === undefined)
+    throw new Error(
+      `could not install ${name} on ${host.dest}: could not read which version to install from ${install.folder}/package-lock.json; reinstall the via plugin.`,
+    )
+  const pin = latest ? undefined : `${name}-${version}`
+  const key = `${host.dest} ${pin ?? `latest:${install.package}`}`
+  const known = world.remotes.get(key)
+  if (known) return known
+  const installing = installOn($, host.dest, install, pin)
+  world.remotes.set(key, installing)
+  installing.catch(() => world.remotes.delete(key))
+  return installing
+}
+
+export function remoteReady($: $, world: Remotes, installing: Installing): Promise<{ installed: string } | string> {
+  return remoteInstalled($, world, installing).then(
+    (installed) => ({ installed }),
+    (error: unknown) => String((error as { message?: unknown })?.message ?? error),
+  )
 }

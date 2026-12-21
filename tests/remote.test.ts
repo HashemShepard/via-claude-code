@@ -1,5 +1,4 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
-import { codex } from '../hooks/harness/adapters/codex'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { helpOf, promptOf } from '../hooks/harness/core/prompt'
 import { quote } from '../hooks/harness/core/remote'
@@ -118,12 +117,9 @@ test('when ssh cannot reach the host, the run fails with what ssh said', async (
   expect((await runTurn($)).result.answer).toContain('could not put the relay on box: ssh: Could not resolve hostname box')
 })
 
-test('a host line is refused for a harness whose ACP adapter via installs here, and for a value ssh could read as an option', () => {
+test('a host line is refused for a value ssh could read as an option', () => {
   expect(promptOf('host: box\ngo', opencode)).toEqual({ prompt: 'go', host: 'box' })
   expect(promptOf('opencode-host: me@box.tail:~/app\ngo', opencode)).toEqual({ prompt: 'go', host: 'me@box.tail:~/app' })
-  expect(promptOf('host: box\ngo', codex).error).toBe(
-    'Invalid codex prompt line "host: box": codex runs its ACP adapter from via\'s install on this machine, so it cannot run on another one.',
-  )
   expect(promptOf('host: -oProxyCommand=x\ngo', opencode).error).toContain('expected <host> or <host>:<folder>')
 })
 
@@ -164,11 +160,10 @@ test('open gives the ssh command that opens a remote agent in its folder; forget
   expect(forgot).toContain('Not forgotten')
 })
 
-test("help names the host line where it works, and leaves it out where the harness's adapter is installed here", () => {
+test('help names the host line', () => {
   expect(helpOf(opencode, [])).toContain(
     'host: <host>[:<folder>]  optional. Runs opencode on that machine over ssh (BatchMode, so a key or agent login), in that folder; opencode and node must be on its PATH. Set it in the first message: the session stays on that machine.',
   )
-  expect(helpOf(codex, [])).not.toContain('host:')
 })
 
 test("open cds into a ~/ folder in the host's home, the rest of the path quoted", async ($, on) => {

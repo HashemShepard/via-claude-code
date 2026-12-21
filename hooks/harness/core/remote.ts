@@ -1,3 +1,4 @@
+import { NPM_FLAGS, PINNED_FILES } from './lock'
 import type { RelayEnv } from './wire-relay'
 
 export type Host = { readonly dest: string; readonly folder?: string }
@@ -34,6 +35,37 @@ const PLACE = [
 ].join('')
 
 export const placeCommand = (hash: string) => `node -e ${quote(PLACE)} ${hash}`
+
+const ACP = `${DIR}/acp`
+const UNPACK = [
+  'let s="";process.stdin.setEncoding("utf8").on("data",(d)=>{s+=d}).on("end",()=>{',
+  `const fs=require("fs"),f=JSON.parse(s);for(const n of ${JSON.stringify(PINNED_FILES)})fs.writeFileSync(process.argv[1]+"/"+n,f[n])})`,
+].join('')
+const MOVE = 'require("fs").renameSync(process.argv[1],process.argv[2])'
+const FLAGS = NPM_FLAGS.map(quote).join(' ')
+
+const pinnedScript = (pin: string) =>
+  [
+    `p=${ACP}/${quote(pin)}`,
+    `if test -f "$p"/installed; then printf '%s\\n' "$p"; exit 0; fi`,
+    `s=${ACP}/.staging-$$`,
+    `mkdir -p "$s" && node -e ${quote(UNPACK)} "$s" && (cd "$s" && npm ci ${FLAGS} </dev/null >&2) || { c=$?; rm -rf "$s"; exit "$c"; }`,
+    ': > "$s"/installed',
+    `move() { node -e ${quote(MOVE)} "$s" "$p" 2>/dev/null; }`,
+    'move || test -f "$p"/installed || { rm -rf "$p"; move; } || test -f "$p"/installed || { rm -rf "$s"; echo "could not move $s to $p" >&2; exit 1; }',
+    'rm -rf "$s"',
+    `printf '%s\\n' "$p"`,
+  ].join('\n')
+
+const latestScript = (name: string) =>
+  [
+    `d=${ACP}/latest`,
+    `mkdir -p "$d" && printf '%s\\n' '{ "private": true }' > "$d"/package.json && cd "$d" && npm install ${FLAGS} ${quote(`${name}@latest`)} </dev/null >&2 || exit "$?"`,
+    `printf '%s\\n' "$d"`,
+  ].join('\n')
+
+export const installCommand = (pin: string, latest?: string) =>
+  `sh -c ${quote(latest === undefined ? pinnedScript(pin) : latestScript(latest))}`
 
 const DROPPED: readonly string[] = ['RELAY_FILES', 'RELAY_TRACE'] satisfies (keyof RelayEnv)[]
 

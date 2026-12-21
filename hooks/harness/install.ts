@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import { dataDir } from '../shared/data'
 import type { Adapter } from './adapter'
-import { lockedVersion } from './core/lock'
+import { lockedVersion, NPM_FLAGS, PINNED_FILES } from './core/lock'
 import { pathCandidates } from './core/path'
 
 type Engine = Pick<EngineInterface, 'process' | 'env' | 'fs' | 'plugin'>
@@ -17,11 +17,13 @@ function isFile($: Engine, path: string): Promise<boolean> {
   )
 }
 
-const PINNED = ['package.json', 'package-lock.json']
 const INSTALLED = 'installed'
 const STAGING = '.staging-'
 
-async function pinOf($: Engine, install: { readonly package: string; readonly folder: string }): Promise<string | undefined> {
+export async function pinOf(
+  $: Pick<Engine, 'fs' | 'plugin'>,
+  install: { readonly package: string; readonly folder: string },
+): Promise<string | undefined> {
   const text = await $.fs.read(`${$.plugin.root}/${install.folder}/package-lock.json`).catch(() => undefined)
   return text === undefined ? undefined : lockedVersion(text, install.package)
 }
@@ -55,8 +57,6 @@ type Target = {
   readonly done: string
   readonly pin: string
 }
-
-const FLAGS = ['--ignore-scripts', '--omit=optional', '--no-audit', '--no-fund']
 
 function stagingTarget(target: Target): Target {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -94,10 +94,11 @@ async function place($: Engine, target: Target, staged: Target): Promise<void> {
 async function prepared($: Engine, target: Target): Promise<string[]> {
   if (target.latest) {
     await $.fs.write(`${target.dir}/package.json`, '{ "private": true }\n')
-    return ['npm', 'install', ...FLAGS, `${target.install.package}@latest`]
+    return ['npm', 'install', ...NPM_FLAGS, `${target.install.package}@latest`]
   }
-  for (const file of PINNED) await $.fs.write(`${target.dir}/${file}`, await $.fs.read(`${$.plugin.root}/${target.install.folder}/${file}`))
-  return ['npm', 'ci', ...FLAGS]
+  for (const file of PINNED_FILES)
+    await $.fs.write(`${target.dir}/${file}`, await $.fs.read(`${$.plugin.root}/${target.install.folder}/${file}`))
+  return ['npm', 'ci', ...NPM_FLAGS]
 }
 
 async function installed($: Engine, target: Target): Promise<string> {
