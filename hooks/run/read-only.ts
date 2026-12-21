@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 import type { Adapter, Choice } from '../harness/adapter'
+import { hostFrom } from '../harness/core/remote'
 
 type Engine = Pick<EngineInterface, 'fs' | 'env' | 'process'>
 
@@ -52,6 +53,8 @@ export const ANYWAY =
   'To run it anyway, start a new agent without `tools: read`, outside plan mode; or ask a harness that can enforce read-only.'
 
 export async function unsafeRefusal(adapter: Adapter, $: Engine, chosen: Choice): Promise<string | undefined> {
+  if (chosen.tools === 'read' && chosen.host !== undefined && (adapter.unsafeReadOnly || adapter.readOnlyGuard))
+    return `${adapter.name} cannot run read-only on ${hostFrom(chosen.host).dest}: via checks what keeps it read-only on this machine, not on that one. ${ANYWAY}`
   const unsafe = chosen.tools === 'read' ? adapter.unsafeReadOnly : undefined
   const ownHome = unsafe?.own ? (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) : undefined
   const own = ownHome ? (await statOf($, `${ownHome}/${unsafe?.folder}`))?.realPath : undefined

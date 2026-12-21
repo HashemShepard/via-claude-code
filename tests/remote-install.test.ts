@@ -163,3 +163,14 @@ test("the install command checks the pin's marker, stages under the host's cache
   expect(latestCommand).not.toContain('npm ci')
   expect(installCommand(PIN, "p'kg")).toContain(`'\\''p'\\''\\'\\'''\\''kg@latest'\\''`)
 })
+
+test('a read-only codex run on a host is refused before anything runs: its read-only checks look at this machine, not that one', async ($, on) => {
+  const { ran, spawns } = remote(on)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:~/w\ntools: read\nrun the tests' })
+  const { answer } = (await runTurn($)).result
+  expect(answer).toContain(
+    'codex cannot run read-only on box: via checks what keeps it read-only on this machine, not on that one. To run it anyway, start a new agent without `tools: read`',
+  )
+  expect(ran.filter((run) => run.argv[0] === 'ssh')).toEqual([])
+  expect(spawns).toEqual([])
+})
