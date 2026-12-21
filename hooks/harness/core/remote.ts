@@ -47,7 +47,7 @@ const FLAGS = NPM_FLAGS.map(quote).join(' ')
 const pinnedScript = (pin: string) =>
   [
     `p=${ACP}/${quote(pin)}`,
-    `if test -f "$p"/installed; then printf '%s\\n' "$p"; exit 0; fi`,
+    `if test -f "$p"/installed; then cat >/dev/null; printf '%s\\n' "$p"; exit 0; fi`,
     `s=${ACP}/.staging-$$`,
     `mkdir -p "$s" && node -e ${quote(UNPACK)} "$s" && (cd "$s" && npm ci ${FLAGS} </dev/null >&2) || { c=$?; rm -rf "$s"; exit "$c"; }`,
     ': > "$s"/installed',

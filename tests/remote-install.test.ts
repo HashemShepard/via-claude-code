@@ -151,7 +151,7 @@ test("the install command checks the pin's marker, stages under the host's cache
   const pinnedCommand = installCommand(PIN)
   expect(pinnedCommand.startsWith("sh -c '")).toBe(true)
   expect(pinnedCommand).toContain(`p="$HOME"/.cache/via-relay/acp/${PIN}\n`)
-  expect(pinnedCommand).toContain('if test -f "$p"/installed; then')
+  expect(pinnedCommand).toContain('if test -f "$p"/installed; then cat >/dev/null;')
   expect(pinnedCommand).toContain('s="$HOME"/.cache/via-relay/acp/.staging-$$\n')
   expect(pinnedCommand).toContain(`npm ci ${FLAGS} `)
   expect(pinnedCommand).toContain(': > "$s"/installed\n')
