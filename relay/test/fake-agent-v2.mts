@@ -84,6 +84,31 @@ const question = (mode: string): acp.CreateElicitationRequest => {
 }
 
 let sessionOpened = false
+const signIn = process.env.FAKE_SIGN_IN
+let signedIn = signIn === undefined
+const SIGN_IN_URL = {
+  mode: 'url',
+  message: 'Sign in and enter this code: AB12-CD34',
+  url: 'https://example.com/device',
+  elicitationId: 'sign-in',
+} as const
+
+const login = async (client: acp.AgentContext, request: { methodId: string; requestId: acp.RequestId }) => {
+  const { methodId, requestId } = request
+  log(`login ${methodId}`)
+  const asking = client.request(acp.methods.client.elicitation.create, { ...SIGN_IN_URL, requestId })
+  if (signIn === 'elsewhere') {
+    signedIn = true
+    await client.notify(acp.methods.client.elicitation.complete, { elicitationId: SIGN_IN_URL.elicitationId })
+    log(`answered ${(await asking).action}`)
+    return {}
+  }
+  const answered = await asking
+  if (answered.action !== 'accept') throw new acp.RequestError(-32000, 'Authentication required: Sign-in did not complete')
+  signedIn = true
+  await client.notify(acp.methods.client.elicitation.complete, { elicitationId: SIGN_IN_URL.elicitationId })
+  return {}
+}
 const QUOTA_POOLS: acp.QuotaPool[] = [
   {
     poolId: 'plan',
@@ -103,8 +128,10 @@ await acp
     return {
       protocolVersion: acp.PROTOCOL_VERSION,
       info: { name: 'fake-v2', version: '1.0.0' },
+      ...(signIn ? { authMethods: [{ type: 'agent' as const, methodId: 'device', name: 'Device code' }] } : {}),
       capabilities: {
         ...(process.env.FAKE_QUOTA ? { quota: {} } : {}),
+        ...(signIn ? { auth: { status: {} } } : {}),
         session: {
           prompt: { image: {} },
           mcp: { ...(process.env.FAKE_HTTP ? { http: {} } : {}), ...(process.env.FAKE_ACP ? { acp: {} } : {}) },
@@ -114,6 +141,9 @@ await acp
       },
     }
   })
+  .onRequest(acp.methods.agent.auth.login, (ctx) =>
+    login(ctx.client, { methodId: ctx.params.methodId, requestId: ctx.requestId as acp.RequestId }),
+  )
   .onRequest(acp.methods.agent.quota.status, () => {
     log('quota')
     if (process.env.FAKE_QUOTA === 'broken') throw acp.RequestError.internalError(undefined, 'usage service is down')
@@ -124,13 +154,13 @@ await acp
     log('new')
     if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
     acpServers = (ctx.params.mcpServers ?? []).filter(acp.isMcpServerAcp)
-    if (process.env.FAKE_NEW === 'auth') throw acp.RequestError.authRequired()
+    if (process.env.FAKE_NEW === 'auth' || !signedIn) throw acp.RequestError.authRequired()
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')
     if (process.env.FAKE_NEW === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
     return process.env.FAKE_OPTIONS ? { sessionId: SESSION, configOptions: options() } : { sessionId: SESSION }
   })
   .onRequest(acp.methods.agent.session.resume, async (ctx) => {
-    if (process.env.FAKE_LOST === 'auth') throw acp.RequestError.authRequired()
+    if (process.env.FAKE_LOST === 'auth' || !signedIn) throw acp.RequestError.authRequired()
     if (process.env.FAKE_LOST === 'code') throw new acp.RequestError(-32002, 'gone away', { sessionId: ctx.params.sessionId })
     if (process.env.FAKE_LOST === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
     log(`resume ${ctx.params.sessionId} replayFrom=${JSON.stringify(ctx.params.replayFrom ?? null)}`)

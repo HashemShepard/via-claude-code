@@ -36,6 +36,7 @@ export type Shell = {
   readonly ask: (call: AskedCall, options: readonly AskOption[]) => Picked | Promise<Picked>
   readonly refusesAsks: boolean
   readonly elicit: (request: Elicitation, signal: AbortSignal) => QuestionReply | Promise<QuestionReply>
+  readonly completed: (elicitationId: string) => void
   readonly listen: (inbox: Inbox) => void
   readonly onCancel: (cancel: () => Promise<void>) => void
   readonly onClose: (close: () => Promise<Closed>, sessionId: string) => void

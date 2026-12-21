@@ -59,12 +59,10 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
   if (shell.quota) return shell.fail(NO_QUOTA)
   const resume = env.RELAY_SESSION
   const mcpServers = mcpV1(shell.peer, init, ctx)
-  const opened = await openSession(
-    shell,
-    resume,
-    (sessionId) => ctx.request(acp.methods.agent.session.load, { sessionId, cwd, mcpServers }),
-    () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
-  )
+  const opened = await openSession(shell, resume, {
+    resume: (sessionId) => ctx.request(acp.methods.agent.session.load, { sessionId, cwd, mcpServers }),
+    create: () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
+  })
   const sessionId = resume ?? (opened as acp.NewSessionResponse).sessionId
   noteBanner(run.banners, sessionId, opened)
   run.toV2.sessionOpened(sessionId, opened)

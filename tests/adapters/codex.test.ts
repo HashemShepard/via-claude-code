@@ -264,6 +264,7 @@ test('a codex agent runs codex-acp behind the relay, with its prompt on stdin', 
     RELAY_STEER: 'steering',
     RELAY_ACP: '2',
     RELAY_ASYNC_ASKS: 'codex',
+    RELAY_SIGN_IN: 'chat-gpt-device-code',
   })
   expect(spawns[0]?.env?.RELAY_DIALOGS).toBeUndefined()
 })
@@ -736,6 +737,29 @@ test('a question the step server leaves unanswered goes back to codex as a cance
   const { calls } = await runTurn($)
   expect(inboxOf(writes)).toContain(JSON.stringify({ question: '7-k1-q1', answer: { action: 'cancel' } }))
   expect(calls).toContainEqual({ result: 'Not answered' })
+})
+
+test("codex's sign-in link, asked before its session opens, reaches the person, and the answer goes to the relay", async ($, on) => {
+  const writes: Write[] = []
+  const step = { called: [] as Record<string, unknown>[], result: replied({ action: 'accept' }) }
+  const signIn = {
+    ...LINK,
+    id: '7-k1-q0',
+    message: 'Sign in to ChatGPT and enter this code: AB12-CD34',
+    url: 'https://auth.openai.com/codex/device',
+  }
+  arrange(on, [], { stdout: lines([signIn, ...CAPTURED.slice(0, 3), ...CAPTURED.slice(10)]) }, { writes, step })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const { calls } = await runTurn($)
+  expect(step.called[0]?.question).toEqual({
+    id: '7-k1-q0',
+    mode: 'url',
+    message: 'Sign in to ChatGPT and enter this code: AB12-CD34 (opens auth.openai.com)',
+    url: 'https://auth.openai.com/codex/device',
+    elicitationId: 'e1',
+  })
+  expect(inboxOf(writes)).toContain(JSON.stringify({ question: '7-k1-q0', answer: { action: 'accept', content: {} } }))
+  expect(calls).toContainEqual({ result: 'Answered' })
 })
 
 test('a question codex closes before the person answers ends the wait, and nothing goes to its stdin', async ($, on) => {

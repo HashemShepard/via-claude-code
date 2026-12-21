@@ -21,6 +21,7 @@ const CODEX: AcpSpec = {
   },
   thinking: 'reasoning_effort',
   asyncAsks: 'codex',
+  signIn: 'chat-gpt-device-code',
 }
 
 export function codexMode(choice: Choice, mode: Mode): AcpMode {

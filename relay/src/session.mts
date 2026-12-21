@@ -82,7 +82,7 @@ export const reportQuota = async (
   const read = () => ask().catch((error: unknown) => shell.fail(`could not read the quota: ${shell.reason(error)}`))
   let { pools } = await read()
   if (pools.length === 0 && shell.quota === 'session') {
-    await openSession(shell, undefined, open, open)
+    await openSession(shell, undefined, { resume: open, create: open })
     ;({ pools } = await read())
   }
   shell.out({ relay: 'quota', pools })
@@ -100,17 +100,31 @@ const lostSession = (shell: Shell, error: unknown): never => {
   return process.exit(1)
 }
 
+export type Opening<Resumed, Created> = {
+  readonly resume: (sessionId: string) => Promise<Resumed>
+  readonly create: () => Promise<Created>
+  readonly signIn?: () => Promise<unknown>
+}
+
 export const openSession = async <Resumed, Created>(
   shell: Shell,
   resume: string | undefined,
-  resumeIt: (sessionId: string) => Promise<Resumed>,
-  create: () => Promise<Created>,
-): Promise<Resumed | Created> =>
-  resume
-    ? await resumeIt(resume).catch((error: unknown) => (signedOut(error) ? notSignedIn(shell, error) : lostSession(shell, error)))
-    : await create().catch((error: unknown) =>
-        signedOut(error) ? notSignedIn(shell, error) : shell.fail(`could not start a session: ${shell.reason(error)}`),
-      )
+  opening: Opening<Resumed, Created>,
+): Promise<Resumed | Created> => {
+  const open = () => (resume ? opening.resume(resume) : opening.create())
+  const refused = (error: unknown): never =>
+    signedOut(error)
+      ? notSignedIn(shell, error)
+      : resume
+        ? lostSession(shell, error)
+        : shell.fail(`could not start a session: ${shell.reason(error)}`)
+  const { signIn } = opening
+  return await open().catch(async (error: unknown) => {
+    if (!signIn || !signedOut(error)) return refused(error)
+    await signIn().catch((failed: unknown) => notSignedIn(shell, failed))
+    return await open().catch(refused)
+  })
+}
 
 const signedOut = (error: unknown) =>
   codeOf(error) === AUTH_REQUIRED && /auth/i.test(String((error as { message?: unknown } | null | undefined)?.message ?? ''))

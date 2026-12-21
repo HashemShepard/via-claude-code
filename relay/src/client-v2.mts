@@ -57,6 +57,12 @@ const initialize = (ctx: acp.ClientContext, shell: Shell, st: State) =>
       throw error
     })
 
+const signInOf = (ctx: acp.ClientContext, offered: readonly acp.AuthMethod[] | undefined) => {
+  const methodId = env.RELAY_SIGN_IN
+  if (!methodId || !env.RELAY_STEER || !offered?.some((method) => method.methodId === methodId)) return undefined
+  return () => ctx.request(acp.methods.agent.auth.login, { methodId })
+}
+
 const forgetV2 = (ctx: acp.ClientContext, shell: Shell, offered: Offered): Promise<void> => {
   const sessionId = shell.forget as string
   return forgetSession(shell, sessionId, offered, (how) =>
@@ -84,12 +90,11 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   }
   const resume = env.RELAY_SESSION
   st.sessionId = resume
-  const opened = await openSession(
-    shell,
-    resume,
-    (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, cwd, mcpServers }),
-    () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
-  )
+  const opened = await openSession(shell, resume, {
+    resume: (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, cwd, mcpServers }),
+    create: () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
+    signIn: signInOf(ctx, init.authMethods),
+  })
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId
   st.sessionId = id
   shell.onCancel(async () => {
@@ -166,6 +171,7 @@ export const connectV2: Driver = async (shell) => {
     .client({ name: 'via' })
     .onRequest(acp.methods.client.session.requestPermission, (ctx) => askPermission(shell, st, ctx.params))
     .onRequest(acp.methods.client.elicitation.create, (ctx) => elicitOpen(shell, st, ctx.params, ctx.signal))
+    .onNotification(acp.methods.client.elicitation.complete, (ctx) => shell.completed(ctx.params.elicitationId))
     .onRequest(acp.methods.client.mcp.message, peerProvider.handleRequest)
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(shell, st, ctx.params))
     .connectWith(watchedStream(shell, st), (ctx) => drive(ctx, shell, st))

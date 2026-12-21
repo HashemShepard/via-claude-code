@@ -3,15 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import type {
-  AskOption,
-  InboxLine,
-  PeerReply,
-  Policy,
-  QuestionReply,
-  RelayLine,
-  RelayQuestion,
-} from '../../hooks/harness/core/wire-relay.ts'
+import type { AskOption, InboxLine, PeerReply, Policy, RelayLine } from '../../hooks/harness/core/wire-relay.ts'
 import { connectV1 } from './client-v1.mts'
 import { connectV2 } from './client-v2.mts'
 import { inboxLine, requestLine } from './core/inbox-line.mts'
@@ -21,8 +13,9 @@ import { env, spec } from './env.mts'
 import { attached } from './images.mts'
 import type { Peers } from './peer.mts'
 import { type Harness, platform } from './platform.mts'
+import { questionsOf } from './questions.mts'
 import { type Saver, savedUpdate } from './saved.mts'
-import type { AskedCall, Closed, Elicitation, Inbox, Picked } from './shell.mts'
+import type { AskedCall, Closed, Inbox, Picked } from './shell.mts'
 import { stdinLines } from './stdin.mts'
 
 type Answer = (optionId: string | null) => void
@@ -153,31 +146,9 @@ agent.on('exit', (code) => {
 const toolCalls = toolCallMemory()
 const asked = new Map<string, Answer>()
 let asks = 0
-const questions = new Map<string, (answer: QuestionReply) => void>()
-const CANCEL: QuestionReply = { action: 'cancel' }
 const files = env.RELAY_FILES
 const saver: Saver = { files, run: RUN, reason, count: 0 }
-const closeQuestion = (id: string) => {
-  const answerIt = questions.get(id)
-  if (answerIt === undefined) return
-  questions.delete(id)
-  out({ relay: 'question_closed', id })
-  answerIt(CANCEL)
-}
-const question = (request: Elicitation): RelayQuestion => {
-  if (request.mode === 'url') {
-    const { message, url, elicitationId } = request as Extract<Elicitation, { mode: 'url' }>
-    return { mode: 'url', message, url, elicitationId }
-  }
-  return { mode: 'form', message: request.message, requestedSchema: 'requestedSchema' in request ? request.requestedSchema : undefined }
-}
-const web = (url: unknown) => {
-  try {
-    return ['https:', 'http:'].includes(new URL(String(url)).protocol)
-  } catch {
-    return false
-  }
-}
+const questions = questionsOf(out, () => `${RUN}-q${++asks}`, Boolean(env.RELAY_STEER))
 const choose = (options: readonly AskOption[], kind: string): Picked => {
   const option = options.find((o) => o.kind === kind)
   return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } }
@@ -185,21 +156,27 @@ const choose = (options: readonly AskOption[], kind: string): Picked => {
 
 type Held = Exclude<InboxLine, { stop: true } | PeerReply>
 
-const deliver = (value: Held, handlers: Inbox): void => {
-  if (typeof value === 'string') {
-    handlers.steer(value)
-  } else if ('question' in value) {
-    questions.get(value.question)?.(value.answer)
-    questions.delete(value.question)
+const answered = (value: Held): boolean => {
+  if (typeof value === 'string') return false
+  if ('question' in value) {
+    questions.answer(value.question, value.answer)
   } else if ('answer' in value) {
     asked.get(value.answer)?.(value.optionId)
     asked.delete(value.answer)
-  } else {
+  } else return false
+  return true
+}
+
+const deliver = (value: Held, handlers: Inbox): void => {
+  if (answered(value)) return
+  if (typeof value === 'string') {
+    handlers.steer(value)
+  } else if ('interrupt' in value) {
     for (const [id, answerIt] of asked) {
       answerIt(null)
       asked.delete(id)
     }
-    for (const id of [...questions.keys()]) closeQuestion(id)
+    questions.closeAll()
     handlers.interrupt(value.interrupt)
   }
 }
@@ -219,8 +196,8 @@ const readInboxLine = (raw: string, lineNumber: number): void => {
   if (typeof value !== 'string' && 'peer' in value) {
     if (!peers?.reply(value)) trace('inbox', { skipped: 'no peer call with this id', peer: value.peer })
   } else if (typeof value !== 'string' && 'stop' in value) void stop(0)
-  else if (handlers === undefined) held.push(value)
-  else deliver(value, handlers)
+  else if (handlers === undefined && !answered(value)) held.push(value)
+  else if (handlers !== undefined) deliver(value, handlers)
 }
 
 const listen = (next: Inbox) => {
@@ -265,18 +242,6 @@ const ask = (call: AskedCall, options: readonly AskOption[]): Picked | Promise<P
   )
 }
 
-const elicit = (request: Elicitation, signal: AbortSignal): QuestionReply | Promise<QuestionReply> => {
-  if (!env.RELAY_STEER) return CANCEL
-  if (request.mode === 'url' && !web(request.url)) return CANCEL
-  const id = `${RUN}-q${++asks}`
-  out({ relay: 'question', id, ...question(request) })
-  return new Promise<QuestionReply>((resolve) => {
-    questions.set(id, resolve)
-    if (signal.aborted) closeQuestion(id)
-    else signal.addEventListener('abort', () => closeQuestion(id), { once: true })
-  })
-}
-
 const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   input: Readable.toWeb(agent.stdout) as ReadableStream<Uint8Array>,
   output: Writable.toWeb(agent.stdin) as WritableStream<Uint8Array>,
@@ -295,7 +260,8 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   rememberToolCall: (sessionId, call) => toolCalls.remember(sessionId, call),
   ask,
   refusesAsks,
-  elicit,
+  elicit: questions.ask,
+  completed: questions.completed,
   listen,
   onCancel: (next) => {
     cancel = next
