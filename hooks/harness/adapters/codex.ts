@@ -9,6 +9,7 @@ const CODEX: AcpSpec = {
   command: ['codex-acp'],
   env: { CODEX_PATH: 'codex' },
   steer: 'steering',
+  login: 'codex login --device-auth',
   acp: 2,
   modes: {
     readOnly: { agentMode: 'read-only', policy: 'deny' },

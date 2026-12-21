@@ -11,6 +11,7 @@ export const PI: AcpSpec = {
   name: 'pi',
   command: ['pi-acp'],
   steer: 'steering',
+  login: 'pi auth login <provider>',
   dialogs: 'pi-ui-',
   thinking: 'thought_level',
   modes: {

@@ -74,6 +74,7 @@ test("a claude agent runs the pinned claude-agent-acp behind the relay over ACP 
     RELAY_AGENT_MODE: 'default',
     RELAY_POLICY: 'ask',
     RELAY_STEER: 'prompt',
+    RELAY_LOGIN: 'claude auth login',
     CLAUDE_CODE_EXECUTABLE: 'claude',
   })
   expect(result.answer).toBe('PONG\n\n— answered by claude, haiku')

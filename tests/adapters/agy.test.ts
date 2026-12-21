@@ -225,6 +225,7 @@ test("agy's own questions reach the person, and a message to it running steers i
   await runTurn($)
   expect(spawns[0]?.env?.RELAY_POLICY).toBe('ask')
   expect(spawns[0]?.env?.RELAY_STEER).toBe('prompt')
+  expect(spawns[0]?.env?.RELAY_LOGIN).toBe('agy acp --login')
 })
 
 test("bypass mode approves what agy asks, and runs its commands outside agy's sandbox, as Codex has full access there", async ($, on) => {

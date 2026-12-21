@@ -20,6 +20,7 @@ const OPENCODE: AcpSpec = {
   name: 'opencode',
   command: ['opencode', 'acp'],
   steer: 'prompt',
+  login: 'opencode auth login',
   modes: {
     readOnly: { policy: 'deny' },
     plan: { policy: 'deny', config: { mode: 'plan' } },

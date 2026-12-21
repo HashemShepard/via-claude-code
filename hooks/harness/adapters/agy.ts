@@ -48,6 +48,7 @@ const AGY: AcpSpec = {
   name: 'agy',
   command: ['agy', 'acp', '--sandbox'],
   steer: 'prompt',
+  login: 'agy acp --login',
   modes: {
     readOnly: { policy: 'deny' },
     plan: { agentMode: 'plan', policy: 'deny' },

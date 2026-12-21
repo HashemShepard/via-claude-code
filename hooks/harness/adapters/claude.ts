@@ -8,6 +8,7 @@ const CLAUDE: AcpSpec = {
   command: ['claude-agent-acp'],
   env: { CLAUDE_CODE_EXECUTABLE: 'claude' },
   steer: 'prompt',
+  login: 'claude auth login',
   acp: 2,
   modes: {
     readOnly: { agentMode: 'plan', policy: 'deny' },

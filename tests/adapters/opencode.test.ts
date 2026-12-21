@@ -114,6 +114,7 @@ test("outside read-only via injects no agent: opencode runs with the person's ow
   expect(spawns[0]?.env?.OPENCODE_DISABLE_PROJECT_CONFIG).toBeUndefined()
   expect(spawns[0]?.env?.RELAY_POLICY).toBe('ask')
   expect(spawns[0]?.env?.RELAY_STEER).toBe('prompt')
+  expect(spawns[0]?.env?.RELAY_LOGIN).toBe('opencode auth login')
 })
 
 test("only tools: read injects an agent; otherwise the permission mode decides how opencode's own questions are answered", () => {

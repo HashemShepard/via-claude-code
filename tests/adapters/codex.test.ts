@@ -265,6 +265,7 @@ test('a codex agent runs codex-acp behind the relay, with its prompt on stdin', 
     RELAY_ACP: '2',
     RELAY_ASYNC_ASKS: 'codex',
     RELAY_SIGN_IN: 'chat-gpt-device-code',
+    RELAY_LOGIN: 'codex login --device-auth',
   })
   expect(spawns[0]?.env?.RELAY_DIALOGS).toBeUndefined()
 })

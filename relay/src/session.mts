@@ -1,5 +1,6 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
 import type { RelayLineOf } from '../../hooks/harness/core/wire-relay.ts'
+import { env } from './env.mts'
 import type { Shell } from './shell.mts'
 
 type Banner = { readonly text: string; seen: string }
@@ -130,4 +131,8 @@ const signedOut = (error: unknown) =>
   codeOf(error) === AUTH_REQUIRED && /auth/i.test(String((error as { message?: unknown } | null | undefined)?.message ?? ''))
 
 const notSignedIn = (shell: Shell, error: unknown): never =>
-  shell.fail(`the agent is not signed in (${shell.reason(error)}): sign in with the harness's own CLI, then try again.`)
+  shell.fail(
+    `the agent is not signed in (${shell.reason(error)}): ${
+      env.RELAY_LOGIN ? `run \`${env.RELAY_LOGIN}\` where it runs` : "sign in with the harness's own CLI"
+    }, then try again.`,
+  )

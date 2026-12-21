@@ -52,6 +52,7 @@ export type AcpSpec = {
   readonly dialogs?: string
   readonly asyncAsks?: string
   readonly signIn?: string
+  readonly login?: string
 }
 
 export type AcpRun = {
@@ -121,6 +122,7 @@ export function acpStart(spec: AcpSpec, run: AcpRun): ProcessSpawnRequest {
       ...((spec.dialogs ? { RELAY_DIALOGS: spec.dialogs } : {}) satisfies RelayEnv),
       ...((spec.asyncAsks ? { RELAY_ASYNC_ASKS: spec.asyncAsks } : {}) satisfies RelayEnv),
       ...((spec.signIn ? { RELAY_SIGN_IN: spec.signIn } : {}) satisfies RelayEnv),
+      ...((spec.login ? { RELAY_LOGIN: spec.login } : {}) satisfies RelayEnv),
       ...(spec.env ?? {}),
       ...(run.env ?? {}),
     },

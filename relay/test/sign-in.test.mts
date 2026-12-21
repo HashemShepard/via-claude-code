@@ -67,6 +67,37 @@ test('a declined sign-in fails the run with the harness reason, and nothing is r
   assert.deepEqual(logged(log).slice(1), ['new', 'login device'])
 })
 
+const LOGIN = 'codex login --device-auth'
+const LOGIN_TEXT = (reason: string) => `the agent is not signed in (${reason}): run \`${LOGIN}\` where it runs, then try again.`
+
+test('a declined sign-in names the harness login command when via knows it', async () => {
+  const { run } = signingIn({ FAKE_SIGN_IN: 'ask', RELAY_LOGIN: LOGIN })
+  const asked = await askedIn(run)
+  run.send({ question: asked.id, answer: { action: 'decline' } })
+  assert.equal(await run.exited, 1)
+  assert.equal(relayEvent(run.events, 'error')?.message, LOGIN_TEXT('Authentication required: Sign-in did not complete'))
+})
+
+test('a harness with no sign-in method names its login command when via knows it', async () => {
+  const b = sandbox()
+  const run = await runRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: {
+      RELAY_ACP: '2',
+      RELAY_STEER: 'steering',
+      RELAY_SIGN_IN: '',
+      RELAY_LOGIN: LOGIN,
+      FAKE_SIGN_IN: 'ask',
+      FAKE_LOG: join(b.root, 'log'),
+    },
+    backstopMs: 10_000,
+  })
+  assert.equal(run.status, 1)
+  assert.equal(relayEvent(run.events, 'error')?.message, LOGIN_TEXT('Authentication required'))
+})
+
 test('a sign-in finished elsewhere closes the open question, and the run goes on', async () => {
   const { run, log } = signingIn({ FAKE_SIGN_IN: 'elsewhere' })
   assert.equal(await run.exited, 0, run.stderr)
