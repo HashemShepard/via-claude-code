@@ -124,3 +124,24 @@ for (const [why, env] of [
     assert.equal(relayEvent(run.events, 'error')?.message, NOT_SIGNED_IN)
     assert.deepEqual(logged(log).slice(1), ['new'])
   })
+
+test('an interrupt during sign-in waits for the sign-in, then interrupts the first step with its text', async () => {
+  const { run, log } = signingIn({ FAKE_SIGN_IN: 'ask' })
+  const asked = await askedIn(run)
+  run.send({ interrupt: 'also check the README' })
+  run.send({ question: asked.id, answer: { action: 'accept', content: {} } })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.deepEqual(outline(run.events), [
+    'question',
+    'session',
+    'steered',
+    'running',
+    'idle',
+    'interrupted',
+    'steered',
+    'running',
+    'idle',
+    'done',
+  ])
+  assert.deepEqual(logged(log).slice(1), ['new', 'login device', 'new', 'prompt hi', 'cancel', 'prompt also check the README', 'close'])
+})
