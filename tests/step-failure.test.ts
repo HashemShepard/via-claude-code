@@ -118,30 +118,31 @@ const RESUME = {
   resume: { agentId: 'n1' },
 }
 
-test('a nested agent that was messaged answers whoever is not a via agent, for each message', async ($, on) => {
-  on('agent.report', (_, event) => ({ text: event.text }))
+test('a message to a nested agent is refused at once, running or finished, and names the agent to message instead', async ($, on) => {
+  const passed: string[] = []
+  on('tool.call', { tool: 'SendMessage' }, (_, e) => {
+    passed.push(String(e.to))
+    return { result: { success: true, message: 'queued' } }
+  })
   await nestedChild($, on)
-  expect(await $.agent.report(REPORT)).toEqual({ consumed: expect.any(String) })
-  await $.agent.spawn(RESUME)
-  await $.agent.spawn(RESUME)
-  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
-  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
-  expect(await $.agent.report({ ...REPORT, parentAgentId: 'a1' })).toEqual({ consumed: expect.any(String) })
+  const sent = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'n1', message: 'What did you find?' })
+  expect(sent.result).toEqual({
+    success: false,
+    message: "n1 is codex's own subagent, which takes messages only from codex. Send this to a1, the agent that started it.",
+  })
+  expect(await $.agent.spawn(RESUME)).toEqual({ deny: expect.stringContaining('Send this to a1') })
+  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm2', to: 'other', message: 'hi' })
+  expect(passed).toEqual(['other'])
 })
 
-test('a nested agent messaged while it still runs answers when it ends', async ($, on) => {
-  on('agent.report', (_, event) => ({ text: event.text }))
-  on('tool.call', { tool: 'SendMessage' }, () => ({ result: { success: true, message: 'queued' } }))
-  await nestedChild($, on)
-  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'n1', message: 'What did you find so far?' })
-  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
-})
-
-test("a nested agent an earlier load of the plugin started still doesn't report to its parent", async ($, on) => {
+test('a nested agent an earlier load of the plugin started neither reports to its parent nor takes a message', async ($, on) => {
   on('agent.report', (_, event) => ({ text: event.text }))
   agentStore(on, { n1: { harness: 'codex', nested: true } })
+  on('agent.list', () => ({ value: [] }))
   expect(await $.agent.report({ ...REPORT, parentAgentId: 'a1' })).toEqual({ consumed: expect.any(String) })
   expect(await $.agent.report({ ...REPORT, agentId: 'other' })).toEqual({ text: 'done' })
+  const sent = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'n1', message: 'hi' })
+  expect(sent.result).toMatchObject({ success: false, message: expect.stringContaining('Send this to the agent that started it') })
 })
 
 test('a failed nested child keeps its partial text and ends with the failure, never a signature', async ($, on) => {

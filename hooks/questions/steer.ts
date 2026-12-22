@@ -1,4 +1,5 @@
 import type { EngineInterface, MatchedHook, Timer } from 'claude-code'
+import { recordOf } from '../agents/record'
 import type { Ask } from '../harness/adapter'
 import type { InboxLine } from '../harness/core/wire-relay'
 import { dropHanded } from '../run/core/steps'
@@ -50,11 +51,22 @@ export function undeliveredNotice(inbox: Inbox | undefined, steered: number, nam
 
 type SendHook = MatchedHook<'tool.call', { tool: 'SendMessage' }>
 
+async function refusedNested(world: World, $: Parameters<typeof recordOf>[1], agentId: string | undefined): Promise<string | undefined> {
+  if (agentId === undefined || world.inboxes.has(agentId)) return undefined
+  const record = await recordOf(world, $, agentId)
+  return record?.nested ? takesNoMessages(world, agentId, record.harness) : undefined
+}
+
+export function takesNoMessages(world: World, agentId: string, harness: string): string {
+  const parent = world.nested.get(agentId)?.split('/')[0]
+  const to = parent === undefined ? 'the agent that started it' : `${parent}, the agent that started it`
+  return `${agentId} is ${harness}'s own subagent, which takes messages only from ${harness}. Send this to ${to}.`
+}
+
 async function recipient(world: World, $: Pick<EngineInterface, 'agent'>, to: string | undefined, message: string | undefined) {
   if (to === undefined || message === undefined) return undefined
-  const id = world.records.has(to) || world.inboxes.has(to) ? to : (await $.agent.list()).find((a) => a.name === to)?.id
-  if (id !== undefined) world.messaged.add(id)
-  return id
+  if (world.inboxes.has(to)) return to
+  return (await $.agent.list()).find((a) => a.name === to)?.id ?? to
 }
 
 function tagDecision(world: World, agentId: string, handed: Handed | undefined, message: string): string | true | undefined {
@@ -75,16 +87,23 @@ export async function sendMessage(world: World, $: Parameters<SendHook>[0], even
   const message = typeof event.message === 'string' ? event.message : undefined
   const agentId = await recipient(world, $, to, message)
   const inbox = agentId === undefined ? undefined : world.inboxes.get(agentId)
+  const refused = await refusedNested(world, $, agentId)
+  if (refused !== undefined) return { result: { success: false, message: refused } }
   if (agentId === undefined || inbox === undefined || message === undefined || event.notify_when_idle) return next(event)
+  return passOn(world, $, event.agentId, { agentId, inbox, message })
+}
+
+type Passed = { agentId: string; inbox: Inbox; message: string }
+
+async function passOn(world: World, $: Parameters<SendHook>[0], sender: string | undefined, { agentId, inbox, message }: Passed) {
   const stored = world.handed.get(agentId)?.[0]
   if (stored !== undefined && stored.inbox !== inbox) world.handed.delete(agentId)
   const handed = world.handed.get(agentId)?.[0]
-  if (event.agentId === undefined && !INTERRUPT.test(message)) {
+  if (sender === undefined && !INTERRUPT.test(message)) {
     const decision = tagDecision(world, agentId, handed, message)
     if (typeof decision === 'string') return { result: { success: false, message: decision } }
     if (decision === true && handed !== undefined) return answerHanded($, { w: world, agentId, h: handed, message })
   }
-  const sender = event.agentId
   const framed = sender === undefined ? undefined : (text: string) => fromAgent(sender, text, world.peerMessages)
   return { result: steerReply(inbox.name, await steer($, inbox, message, framed)) }
 }

@@ -3,7 +3,7 @@ import { type AgentRecord, createRecord, KEPT, recordOf, storedRecord, updateRec
 import type { Adapter } from './harness/adapter'
 import { isModel, promptOf } from './harness/core/prompt'
 import { HARNESSES } from './harness/harnesses'
-import { steer, typed } from './questions/steer'
+import { steer, takesNoMessages, typed } from './questions/steer'
 import { clearRaised, onChecks, onLifecycle, onRender, onStarting, onTools, onTurnStep, sizeWindow } from './register-handlers'
 import { CHILD_CALL } from './run/core/steps'
 import type { World } from './world'
@@ -82,6 +82,7 @@ async function resumeIn({ world, e }: Spawn, $: Host, adapter: Adapter): Promise
   if (e.resume === undefined) return undefined
   const resumed = await resumable(world, $, e.resume.agentId, adapter.name)
   if (typeof resumed === 'string') return resumed
+  if (resumed.nested) return takesNoMessages(world, e.resume.agentId, adapter.name)
   world.records.set(e.resume.agentId, { ...resumed, handback: handsBack(e), mode: e.permissionMode ?? 'default' })
   return undefined
 }
@@ -91,7 +92,6 @@ function waking(spawn: Spawn, adapter: Adapter | undefined, request: Spawn['e'])
   const agentId = adapter && request.resume && request.prompt ? request.resume.agentId : undefined
   if (agentId === undefined) return next(request)
   world.waking.set(agentId, request.prompt)
-  world.messaged.add(agentId)
   return next(request).finally(() => world.waking.delete(agentId))
 }
 
@@ -185,7 +185,6 @@ export const register: Register = (on, options) => {
     started: new Map(),
     inboxes: new Map(),
     waking: new Map(),
-    messaged: new Set(),
     channels: new Map(),
     nested: new Map(),
     parents: new Map(),

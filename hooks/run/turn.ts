@@ -37,7 +37,7 @@ export async function adapterOf(world: World, $: Engine, agentId: string): Promi
   const adapter = plugin === $.plugin.name ? world.adapters.get(name) : undefined
   if (adapter) {
     const mode = strictest(world.starting.map((spawn) => spawn.mode)) ?? 'default'
-    const handback = world.starting.some((spawn) => spawn.handback)
+    const handback = world.starting.length > 0 && world.starting.every((spawn) => spawn.handback)
     world.records.set(agentId, { harness: adapter.name, handback, mode, rebuilt: true })
   } else world.others.add(agentId)
   return adapter

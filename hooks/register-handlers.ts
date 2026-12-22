@@ -127,10 +127,8 @@ export function onLifecycle(on: On, world: World): void {
   })
 
   on('agent.report', async ($, event, next) => {
-    if ((await recordOf(world, $, event.agentId))?.nested !== true) return next(event)
-    const parent = event.parentAgentId === undefined ? undefined : await recordOf(world, $, event.parentAgentId)
-    if (world.messaged.has(event.agentId) && parent === undefined) return next(event)
-    return { consumed: "a harness's own subagent reports to its harness, not to Claude" }
+    const nested = (await recordOf(world, $, event.agentId))?.nested === true
+    return nested ? { consumed: "a harness's own subagent reports to its harness, not to Claude" } : next(event)
   })
 
   on('turn.complete', async (_, event, next) => {
