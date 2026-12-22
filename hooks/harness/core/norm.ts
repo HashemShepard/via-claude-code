@@ -14,6 +14,7 @@ export type Norm =
   | { readonly k: 'called'; readonly id: string; readonly output: string; readonly failed: boolean }
   | { readonly k: 'plan'; readonly entries: readonly { readonly content: string; readonly status: string }[] }
   | { readonly k: 'usage'; readonly usage: Usage }
+  | { readonly k: 'used'; readonly used: Usage }
   | { readonly k: 'steered' }
   | { readonly k: 'error'; readonly message: string }
   | { readonly k: 'unfinished'; readonly why: string }

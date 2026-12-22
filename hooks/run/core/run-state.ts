@@ -1,4 +1,4 @@
-import type { Ask, Norm } from '../../harness/core/norm'
+import type { Ask, Norm, Usage } from '../../harness/core/norm'
 import type { Mark } from './jobs'
 import type { Totals } from './report'
 import type { StepChunk, StepUsage } from './step'
@@ -26,6 +26,7 @@ export type RunState = {
 export type RunPorts = {
   readonly name: string
   interrupted(): void
+  used(usage: StepUsage): void
   route(event: Extract<Norm, { k: 'child' | 'of' }>): Mark[]
 }
 
@@ -48,12 +49,12 @@ export function runState(block: number, session: string | undefined): RunState {
   }
 }
 
-const usageOf = (s: RunState, name: string): StepUsage => ({
+const usageOf = (s: RunState, name: string, usage: Usage = s.last): StepUsage => ({
   model: s.answeredBy || name,
-  input_tokens: s.last.input,
-  output_tokens: s.last.output,
-  cache_read_input_tokens: s.last.cacheRead,
-  cache_creation_input_tokens: s.last.cacheWrite,
+  input_tokens: usage.input,
+  output_tokens: usage.output,
+  cache_read_input_tokens: usage.cacheRead,
+  cache_creation_input_tokens: usage.cacheWrite,
 })
 
 export function closeOpen(state: RunState, why: string): Mark[] {
@@ -90,6 +91,11 @@ const onModel: Handler<'model'> = (state, _c, event) => {
 const onUsage: Handler<'usage'> = (state, _c, event) => {
   Object.assign(state.last, event.usage)
   state.error = ''
+  return []
+}
+
+const onUsed: Handler<'used'> = (state, ports, event) => {
+  ports.used(usageOf(state, ports.name, event.used))
   return []
 }
 
@@ -184,6 +190,7 @@ const handlers: Handlers = {
   called: onCalled,
   plan: onPlan,
   usage: onUsage,
+  used: onUsed,
   steered: onSteered,
   error: onError,
   unfinished: onUnfinished,

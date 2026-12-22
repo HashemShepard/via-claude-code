@@ -52,7 +52,7 @@ const parse = (line: string): Norm[] => {
 
 async function drive(feed: Feed, h: EngineHost, model?: string): Promise<{ items: (StepChunk | Mark)[]; result: RunResult }> {
   const run = engine(feed, h, {
-    ports: { name: h.name, interrupted: () => {}, route: () => [] },
+    ports: { name: h.name, interrupted: () => {}, used: () => {}, route: () => [] },
     parse,
     block: 0,
     session: undefined,

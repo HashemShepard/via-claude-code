@@ -10,6 +10,7 @@ import { dataDir } from '../shared/data'
 import type { World } from '../world'
 import { type EngineHost, engine, type RunResult } from './core/engine'
 import type { Mark } from './core/jobs'
+import type { StepUsage } from './core/step'
 import { failPeers, listPeers } from './peer'
 import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from './pipe'
 import { remoteRequest } from './remote'
@@ -37,6 +38,7 @@ export type RunInput = {
   installed?: string
   models?: readonly string[]
   save(session: string): Promise<void>
+  used(usage: StepUsage): void
 }
 
 function opened($: Pick<EngineInterface, 'process'>, line: Pipe, requested: Promise<ProcessSpawnRequest>): Promise<Child> {
@@ -126,7 +128,7 @@ export async function* run(
   world: World,
   adapter: Adapter,
   $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui' | 'agent'>,
-  { agentId, choice, prompt, signal, inbox, session, block = 0, guard, mode, installed, models = [], save }: RunInput,
+  { agentId, choice, prompt, signal, inbox, session, block = 0, guard, mode, installed, models = [], save, used }: RunInput,
 ): AsyncGenerator<TurnStepChunk | Mark, RunResult> {
   const request = adapter.start({
     choice,
@@ -153,6 +155,7 @@ export async function* run(
       interrupted: () => {
         if (inbox) inbox.interrupt = undefined
       },
+      used,
       route: (event) => route(world, agentId, type, event),
     },
     parse: adapter.events(session),

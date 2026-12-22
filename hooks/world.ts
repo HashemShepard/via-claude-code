@@ -4,9 +4,10 @@ import type { Installs } from './harness/install'
 import type { Children } from './nested/core/children'
 import type { Asking, Handed, Inbox } from './questions/state'
 import type { Steps } from './run/core/jobs'
+import type { StepUsage } from './run/core/step'
 import type { Pipe } from './run/pipe'
 
-export type Turn = { prompt: string; done?: true; wake?: true }
+export type Turn = { prompt: string; done?: true; wake?: true; used?: StepUsage }
 
 import type { Remotes } from './run/remote'
 export type World = Steps<Handed> &

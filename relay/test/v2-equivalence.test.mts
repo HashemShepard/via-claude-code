@@ -25,6 +25,7 @@ const heard = (update: v1.SessionUpdate, sessionId = ROOT, _meta?: v1.SessionNot
   ...(_meta ? { _meta } : {}),
 })
 const OPEN: Item[] = [{ relay: 'session', sessionId: ROOT, cwd: CWD }, { relay: 'steered' }]
+const USED = { k: 'used', used: { input: 10, cacheRead: 0, cacheWrite: 0, output: 5 } } as const
 const END = (stopReason: v1.StopReason = 'end_turn'): Item => ({ relay: 'prompt_done', stopReason, usage })
 
 const read = (items: readonly Item[]): Norm[] => {
@@ -77,6 +78,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'message' },
       { k: 'text', t: 'Done.' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -97,6 +99,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'message' },
       { k: 'text', t: 'two' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -120,6 +123,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'call', id: 't1', kind: 'execute', title: 'Run x.sh', path: '/repo/x.sh' },
       { k: 'called', id: 't1', output: 'boom\nexit code 3', failed: true },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -135,6 +139,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'call', id: 't1', kind: 'fetch', title: 'Fetch' },
       { k: 'called', id: 't1', output: 'body', failed: false },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -159,6 +164,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'call', id: 't1', kind: 'edit', title: 'Edit' },
       { k: 'called', id: 't1', output: 'src/a.ts\n- two\n+ 2\nsrc/b.ts\n+ new', failed: false },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -191,6 +197,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'call', id: 't1', kind: 'execute', title: 'Run ls' },
       { k: 'called', id: 't1', output: 'a\nb\nexit code 2', failed: true },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -217,6 +224,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
         ],
       },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -238,6 +246,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'called', id: 'compaction:c1', output: '120k tokens\n\nKept the plan.', failed: false },
       { k: 'notice', t: 'Warning: Slow down. Rate limited' },
       { k: 'usage', usage: { input: 120000, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -263,6 +272,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'of', child: 'child', norm: { k: 'called', id: 'c1', output: 'text', failed: false } },
       { k: 'child', id: 'child', parent: 'root', state: 'idle' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -285,6 +295,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'child', id: 'child', parent: 'root', state: 'idle', failure: 'bad' },
       { k: 'child', id: 'other', parent: 'root', title: 'B', state: 'idle', cancelled: true },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -307,6 +318,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'child', id: 'child', parent: 'root', title: 'Reviewer', state: 'running' },
       { k: 'of', child: 'child', norm: { k: 'told', t: 'Review a.ts' } },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
     ],
   ],
   [
@@ -318,6 +330,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'message' },
       { k: 'text', t: 'cut' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
       { k: 'unfinished', why: 'its reply reached the output token limit' },
     ],
   ],
@@ -328,6 +341,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       { k: 'session', id: 'root' },
       { k: 'steered' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
       { k: 'unfinished', why: "it refused this request, and its next turn won't include this message" },
     ],
   ],
@@ -339,7 +353,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       heard({ sessionUpdate: 'session_info_update', title: 'T' }),
       END(),
     ],
-    [{ k: 'session', id: 'root' }, { k: 'steered' }, { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } }],
+    [{ k: 'session', id: 'root' }, { k: 'steered' }, { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } }, USED],
   ],
 ]
 

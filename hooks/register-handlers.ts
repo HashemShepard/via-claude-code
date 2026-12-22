@@ -128,9 +128,13 @@ export function onLifecycle(on: On, world: World): void {
   })
 
   on('turn.complete', async (_, event, next) => {
+    const used = world.turns.get(event.turnId)?.used
     world.turns.delete(event.turnId)
     for (const [agentId, job] of world.jobs) if (job.turnId === event.turnId) endJob(world, agentId)
-    return next(event)
+    const record = event.agentId === undefined ? undefined : world.records.get(event.agentId)
+    if (record === undefined || !world.adapters.has(record.harness)) return next(event)
+    const { usage: stated, ...ended } = event
+    return next(used ? { ...ended, usage: { ...used, model: stated?.model ?? used.model } } : ended)
   })
 }
 

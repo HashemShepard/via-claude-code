@@ -221,6 +221,7 @@ test('an aborted run saves a session id in an unterminated tail without showing 
     session: undefined,
     guard: undefined,
     mode: 'default',
+    used: () => {},
     save: async (id) => {
       saved.push(id)
     },

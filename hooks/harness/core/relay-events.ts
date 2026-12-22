@@ -58,12 +58,24 @@ const childUpdate = (_: RelayState, update: Update<'subagent_update'>, seen: See
   ]
 }
 
+const count = (value: unknown) => (typeof value === 'number' ? value : 0)
+
+const usedOf = (usage: Unchecked<Record<UsageRead, unknown>>): Norm[] => {
+  if (typeof usage.inputTokens !== 'number' || typeof usage.totalTokens !== 'number') return []
+  const input = usage.inputTokens
+  const cacheRead = count(usage.cachedReadTokens)
+  const cacheWrite = count(usage.cachedWriteTokens)
+  const output = usage.totalTokens - input - cacheRead - cacheWrite
+  const isWhole = usage.totalTokens > 0 && output >= count(usage.outputTokens)
+  return isWhole ? [{ k: 'used', used: { input, cacheRead, cacheWrite, output } }] : []
+}
+
 const finished = (state: RelayState, stopReason: unknown, raw: unknown): Norm[] => {
   const usage: Unchecked<Record<UsageRead, unknown>> = isRecord(raw) ? raw : {}
-  const output = typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
   const why = unfinished(stopReason)
   return [
-    { k: 'usage', usage: { input: state.own.context, cacheRead: 0, cacheWrite: 0, output } },
+    { k: 'usage', usage: { input: state.own.context, cacheRead: 0, cacheWrite: 0, output: count(usage.outputTokens) } },
+    ...usedOf(usage),
     ...(why ? [{ k: 'unfinished', why } as const] : []),
   ]
 }

@@ -1,4 +1,4 @@
-export type UsageRead = 'outputTokens'
+export type UsageRead = 'inputTokens' | 'cachedReadTokens' | 'cachedWriteTokens' | 'outputTokens' | 'totalTokens'
 
 export type Read = {
   agent_message_chunk: 'content' | 'messageId'

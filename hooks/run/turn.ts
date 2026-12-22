@@ -12,6 +12,7 @@ import { openInbox } from '../questions/steer'
 import type { Turn, World } from '../world'
 import { differs, mergedOf, moved } from './choice'
 import type { Job, Mark } from './core/jobs'
+import { added } from './core/report'
 import { endJob, jobResult, pump, startJob } from './core/steps'
 import { deliver, HANDBACK_TOOL, handbackAsked, respond, textChunks } from './handback'
 import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
@@ -247,6 +248,9 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
       models,
       block,
       guard,
+      used: (usage) => {
+        turn.used = added(turn.used, usage)
+      },
       save: async (id) => {
         if (id !== session) await updateRecord(world, $, agentId, { session: id })
       },

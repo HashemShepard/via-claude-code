@@ -24,6 +24,17 @@ type Finishing = {
   report: string
 }
 
+export function added(sum: StepUsage | undefined, usage: StepUsage): StepUsage {
+  if (sum === undefined) return usage
+  return {
+    model: usage.model,
+    input_tokens: sum.input_tokens + usage.input_tokens,
+    output_tokens: sum.output_tokens + usage.output_tokens,
+    cache_read_input_tokens: sum.cache_read_input_tokens + usage.cache_read_input_tokens,
+    cache_creation_input_tokens: sum.cache_creation_input_tokens + usage.cache_creation_input_tokens,
+  }
+}
+
 function say(finishing: Finishing, text: string): void {
   finishing.chunks.push(finishing.args.writer.say(text))
 }
