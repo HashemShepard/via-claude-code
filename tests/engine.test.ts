@@ -96,6 +96,36 @@ test('a feed that exits with an error gives the exit code and stderr as the answ
   expect(h.closed).toEqual([undefined])
 })
 
+const DROPPED: readonly Piece[] = [
+  { stream: 'stdout', text: 'session:s1\n' },
+  { stream: 'stderr', text: 'Timeout, server box not responding.' },
+]
+const STILL_THERE = 'fake may still be working there, and a follow-up starts a second run beside it: check that machine first.'
+
+test('a host run whose ssh connection is lost says so, and that the harness may still be working there', async () => {
+  const { result } = await drive(feedOf(DROPPED, { code: 255, signal: null }), host({ where: 'box in /w' }))
+  expect(result.signed).toContain('The ssh connection to box in /w failed.\nTimeout, server box not responding.')
+  expect(result.signed).toContain(STILL_THERE)
+})
+
+test('an interrupt pending when the connection is lost is reported undelivered, and starts no new run', async () => {
+  const h = host({ where: 'box', interrupt: () => 'do X', undelivered: () => 'Not delivered: do X' })
+  const { items, result } = await drive(feedOf(DROPPED, { code: 255, signal: null }), h)
+  expect(result.next).toBeUndefined()
+  expect(result.signed).toContain('Not delivered: do X')
+  expect(items.some((i) => 'kind' in i && i.kind === 'text' && i.text.includes('▸ interrupted'))).toBe(false)
+})
+
+test('a harness on a host that itself exits with 255 is not taken for a lost connection', async () => {
+  const pieces: readonly Piece[] = [
+    { stream: 'stdout', text: 'session:s1\n' },
+    { stream: 'stderr', text: 'acp relay: the harness exited with 255\n' },
+  ]
+  const { result } = await drive(feedOf(pieces, { code: 255, signal: null }), host({ where: 'box' }))
+  expect(result.signed).toContain('fake exited with 255.')
+  expect(result.signed).not.toContain('may still be working')
+})
+
 test('a refused model names the nearest the host knows', async () => {
   const h = host({ nearest: (model) => (model === 'gtp-5' ? ['gpt-5'] : []) })
   const { result } = await drive(feedOf([{ stream: 'stderr', text: 'unknown model gtp-5' }], { code: 1, signal: null }), h, 'gtp-5')

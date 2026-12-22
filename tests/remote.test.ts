@@ -57,10 +57,32 @@ test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put the
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:/srv/app\nrun the tests' })
   await runTurn($)
   const [test1, place] = ran
-  expect(test1?.argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
-  const hash = /via-relay\/([0-9a-f]{16})\/peer\.mjs/.exec(test1?.argv[6] ?? '')?.[1]
+  expect(test1?.argv.slice(0, 10)).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'box',
+  ])
+  const hash = /via-relay\/([0-9a-f]{16})\/peer\.mjs/.exec(test1?.argv.at(-1) ?? '')?.[1]
   expect(hash).toMatch(/^[0-9a-f]{16}$/)
-  expect(place?.argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
+  expect(place?.argv.slice(0, 10)).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'box',
+  ])
   expect(JSON.parse(place?.stdin ?? '{}')).toEqual({
     'relay.mjs': `contents of ${ROOT}/relay/relay.mjs`,
     'peer.mjs': `contents of ${ROOT}/relay/peer.mjs`,
@@ -68,8 +90,19 @@ test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put the
     'pi-peer.ts': `contents of ${ROOT}/relay/pi-peer.ts`,
   })
   const argv = spawns[0]?.argv ?? []
-  expect(argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
-  const [, at, word] = RELAY_AT.exec(argv[6] ?? '') ?? []
+  expect(argv.slice(0, 10)).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'box',
+  ])
+  const [, at, word] = RELAY_AT.exec(argv.at(-1) ?? '') ?? []
   expect(at).toBe(hash)
   const spec = decoded(word ?? '')
   expect(spec.cwd).toBe('/srv/app')
@@ -86,12 +119,12 @@ test("the host holds for the agent's later turns, and the relay is not put there
   await runTurn($)
   await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'second' })
   await runTurn($, { ...STEP, turnId: 't2' })
-  expect(spawns.map((s) => s.argv.slice(0, 6))).toEqual([
-    ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'],
-    ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'],
+  expect(spawns.map((s) => s.argv.slice(0, 10))).toEqual([
+    ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '--', 'box'],
+    ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '--', 'box'],
   ])
-  expect(decoded(RELAY_AT.exec(spawns[1]?.argv[6] ?? '')?.[2] ?? '').env.RELAY_SESSION).toBe(SID)
-  expect(decoded(RELAY_AT.exec(spawns[0]?.argv[6] ?? '')?.[2] ?? '').cwd).toBeUndefined()
+  expect(decoded(RELAY_AT.exec(spawns[1]?.argv.at(-1) ?? '')?.[2] ?? '').env.RELAY_SESSION).toBe(SID)
+  expect(decoded(RELAY_AT.exec(spawns[0]?.argv.at(-1) ?? '')?.[2] ?? '').cwd).toBeUndefined()
   expect(ran).toHaveLength(2)
 })
 
@@ -196,10 +229,22 @@ test('open gives the ssh command that opens a remote agent in its folder; forget
   const call = async (input: Record<string, unknown>) =>
     String((await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', ...input } as never)).result)
   expect(await call({ action: 'open', agent: 'a1' })).toMatch(/^ssh -t me@box 'cd \/srv\/app && opencode -s ses_remote'/)
-  expect(ran.at(-1)?.argv).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'me@box', 'opencode service status'])
+  expect(ran.at(-1)?.argv).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'me@box',
+    'opencode service status',
+  ])
   ran.length = 0
   const forgot = await call({ action: 'forget', agent: 'a1' })
-  const [, , word] = RELAY_AT.exec(ran.at(-1)?.argv[6] ?? '') ?? []
+  const [, , word] = RELAY_AT.exec(ran.at(-1)?.argv.at(-1) ?? '') ?? []
   expect(decoded(word ?? '')).toEqual({ env: { RELAY_DELETE: SID }, cwd: '/srv/app', argv: ['opencode', 'acp'] })
   expect(forgot).toContain('Not forgotten')
 })
@@ -224,7 +269,7 @@ test('the relay counts as placed on a host only when every one of its files is t
 const wrapped = (env: Record<string, string>) =>
   onHost({ argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', '/far/pi-acp'], env }, { dest: 'box' }, '0123456789abcdef')
 const specOf = (value: ReturnType<typeof onHost>) =>
-  decoded(RELAY_AT.exec(typeof value === 'string' ? '' : (value.argv[6] ?? ''))?.[2] ?? '')
+  decoded(RELAY_AT.exec(typeof value === 'string' ? '' : (value.argv.at(-1) ?? ''))?.[2] ?? '')
 
 test("a setting that names a file of via's relay folder goes to the host as that file's name, for the relay there to find beside it", () => {
   expect(specOf(wrapped({ PI_ACP_PI_COMMAND: `${ROOT}/relay/pi-tools.sh`, VIA_PI_TOOLS: 'read' }))).toEqual({

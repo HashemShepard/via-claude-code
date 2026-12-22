@@ -50,6 +50,7 @@ type Loop = {
   failure: string
   stopped: Stop | undefined
   exited: boolean
+  dropped: boolean
   timer: Timer | undefined
 }
 
@@ -105,6 +106,7 @@ function failureOf(host: EngineHost, loop: Loop, exit: Exit, why: string): strin
   const state = loop.s
   if (state.error) return state.error
   if (exit.code === 0 && state.writer.report.trim()) return ''
+  if (loop.dropped) return `The ssh connection to ${host.where} failed.\n${why}`
   return exit.code !== 0 ? `${host.name} exited with ${exit.code ?? exit.signal}.\n${why}` : `${host.name} ended with no answer.\n${why}`
 }
 
@@ -134,6 +136,7 @@ async function* exited(feed: Feed, host: EngineHost, input: EngineInput, loop: L
   for (const chunk of loop.take(loop.buffer)) yield chunk
   if (loop.s.issued !== undefined) await host.save(loop.s.issued.id, loop.s.issued.folder)
   const exit = await feed.result
+  loop.dropped = host.where !== undefined && exit.code === SSH_FAILED && !loop.stderr.includes(RELAY_SAYS)
   loop.failure = await settleExit(host, input, loop, exit)
 }
 
@@ -147,6 +150,8 @@ async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void
 }
 
 const STOP_GRACE_MS = 3000
+const SSH_FAILED = 255
+const RELAY_SAYS = 'acp relay: '
 
 async function drain(pieces: AsyncIterator<Piece, Exit>): Promise<void> {
   for (;;) if ((await pieces.next()).done) return
@@ -189,7 +194,7 @@ async function* conclude(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, Ru
   const state = loop.s
   if (loop.stopped === 'abort') return { aborted: true, signed: '', usage: null, block: state.writer.index }
   const interrupt = host.interrupt()
-  if (interrupt !== undefined && loop.failure && loop.stopped === undefined) {
+  if (interrupt !== undefined && loop.failure && loop.stopped === undefined && !loop.dropped) {
     yield state.writer.say('\n▸ interrupted\n')
     return {
       aborted: false,
@@ -202,6 +207,8 @@ async function* conclude(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, Ru
   if (state.cut) state.notices.push(`${host.name} was interrupted: the answer above is what it said before.`)
   if (host.where && state.opened)
     state.notices.push(`${host.name} works on ${host.where}: the files it read or changed are there, not on this machine.`)
+  if (loop.dropped && state.opened)
+    state.notices.push(`${host.name} may still be working there, and a follow-up starts a second run beside it: check that machine first.`)
   const done = finish({
     name: host.name,
     notices: state.notices,
@@ -228,6 +235,7 @@ export async function* engine(feed: Feed, host: EngineHost, input: EngineInput):
     failure: '',
     stopped: undefined,
     exited: false,
+    dropped: false,
     timer: undefined,
   }
   const pieces = feed[Symbol.asyncIterator]()

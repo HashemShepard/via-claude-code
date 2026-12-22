@@ -42,7 +42,18 @@ test('check says what a host has for a run: node, npm, the folder and the harnes
     unchecked: "whether each harness is signed in there: a run's first turn says so if it isn't.",
   })
   expect(ran).toHaveLength(1)
-  expect(ran[0]?.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'me@box'])
+  expect(ran[0]?.slice(0, 10)).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'me@box',
+  ])
 })
 
 test('check on a host ssh cannot use fails with what ssh said', async ($, on) => {
@@ -68,7 +79,7 @@ test('check names each thing a run on the host would miss', async ($, on) => {
 test("the check starts on a line of its own, so a startup file's unfinished line cannot hide what follows", async ($, on) => {
   const ran = host(on, { exitCode: 0, stdout: said() })
   await check($, { host: 'box' })
-  expect(ran[0]?.[6]).toMatch(/^sh -c 'echo\n/)
+  expect(ran[0]?.at(-1)).toMatch(/^sh -c 'echo\n/)
 })
 
 test('check says when the node there is too old for a run', async ($, on) => {

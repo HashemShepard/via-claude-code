@@ -21,7 +21,7 @@ const LOCK = JSON.stringify({
   packages: { [`node_modules/${PACKAGE}`]: { version: '9.4.2' }, 'node_modules/pi-acp': { version: '1.2.3' } },
 })
 const FLAGS = '--ignore-scripts --omit=optional --no-audit --no-fund'
-const SSH = ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box']
+const SSH = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '--', 'box']
 const THERE = `/home/far/.cache/via-relay/acp/${PIN}`
 const LATEST_THERE = '/home/far/.cache/via-relay/acp/latest'
 const ENTRY = `node_modules/${PACKAGE}/dist/index.js`
@@ -34,7 +34,7 @@ const DONE = [
 ]
 const RELAY_AT = /^node "\$HOME"\/\.cache\/via-relay\/[0-9a-f]{16}\/relay\.mjs --spec ([A-Za-z0-9+/=]+)$/
 const decoded = (word: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(word), (c) => c.charCodeAt(0)))) as Spec
-const specOf = (argv: readonly string[] | undefined) => decoded(RELAY_AT.exec(argv?.[6] ?? '')?.[1] ?? '')
+const specOf = (argv: readonly string[] | undefined) => decoded(RELAY_AT.exec(argv?.at(-1) ?? '')?.[1] ?? '')
 const out = (exitCode: number, stdout = '', stderr = '') => ({
   exitCode,
   stdout,

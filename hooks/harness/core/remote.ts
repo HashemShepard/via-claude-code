@@ -13,7 +13,19 @@ export const hostFrom = (value: string): Host => {
 
 export const quote = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)
 
-export const ssh = (dest: string, command: string): string[] => ['ssh', '-T', '-o', 'BatchMode=yes', '--', dest, command]
+export const ssh = (dest: string, command: string): string[] => [
+  'ssh',
+  '-T',
+  '-o',
+  'BatchMode=yes',
+  '-o',
+  'ServerAliveInterval=15',
+  '-o',
+  'ServerAliveCountMax=3',
+  '--',
+  dest,
+  command,
+]
 
 const folderWord = (folder: string) => (folder === '~' ? '~' : folder.startsWith('~/') ? `~/${quote(folder.slice(2))}` : quote(folder))
 

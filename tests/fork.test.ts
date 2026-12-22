@@ -62,7 +62,18 @@ for (const named of ['a1', 'reader'])
 test("a fork runs on its source's host, as the session is there", async ($, on) => {
   const { spawns, store, send } = forking(on, { session: 'ses_source', choice: { host: 'box:/srv/app' } })
   await send($, 'fork: a1\ngo')
-  expect(spawns[0]?.argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
+  expect(spawns[0]?.argv.slice(0, 10)).toEqual([
+    'ssh',
+    '-T',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '--',
+    'box',
+  ])
   expect(store.record('a2')?.choice?.host).toBe('box:/srv/app')
 })
 
