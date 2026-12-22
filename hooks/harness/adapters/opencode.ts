@@ -48,6 +48,7 @@ export const opencode = {
   tools: ['read'],
   thinking: 'offered',
   options: true,
+  forks: true,
   defaultModel: false,
   models: 'opencode models lists them.',
   start: ({ choice, prompt, session, root, steering, files, mode, agentId }) => {

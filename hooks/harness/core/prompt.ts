@@ -8,6 +8,7 @@ export type PromptAdapter = {
   readonly tools?: readonly string[]
   readonly toolList?: string
   readonly options?: true
+  readonly forks?: true
   readonly optionExample?: string
 }
 
@@ -25,9 +26,10 @@ const VALUE = {
   tools: /^[A-Za-z0-9_*+,:.-]+$/,
   config: /^[A-Za-z0-9_.-]+=\S*$/,
   host: HOST_VALUE,
+  fork: /^[\w@.-]+$/,
 }
 type PromptKey = keyof typeof VALUE
-const NEUTRAL_LINE = /^(model|tools|thinking|effort|mode|config|host):[ \t]*(.*?)[ \t]*$/
+const NEUTRAL_LINE = /^(model|tools|thinking|effort|mode|config|host|fork):[ \t]*(.*?)[ \t]*$/
 const ALIAS_LINE = /^([A-Za-z]+)-([A-Za-z]+):[ \t]*(.*?)[ \t]*$/
 const HELP_LINE = /^([A-Za-z]+)-help[ \t]*$/i
 
@@ -37,6 +39,7 @@ export type PromptSpec = {
   tools?: string
   config?: Record<string, string>
   host?: string
+  fork?: string
   help?: boolean
   error?: string
 }
@@ -58,7 +61,7 @@ function isHeader(line: string, adapter: PromptAdapter): boolean {
 }
 
 const unknownKey = (adapter: PromptAdapter) =>
-  `unknown key; known keys are model, tools, config and host (or ${adapter.name}-model, ${adapter.name}-tools, ${adapter.name}-config and ${adapter.name}-host).`
+  `unknown key; known keys are model, tools, config, host and fork (or ${adapter.name}-model, ${adapter.name}-tools and so on).`
 
 const THINKING_GONE = "thinking: is gone: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max)."
 
@@ -89,6 +92,7 @@ function toolsWhy(held: Held, adapter: PromptAdapter): string | undefined {
 
 const WHY: Partial<Record<PromptKey, (held: Held, adapter: PromptAdapter) => string | undefined>> = {
   config: configWhy,
+  fork: (_, adapter) => (adapter.forks ? undefined : `fork is not supported: ${adapter.name} offers no way to fork a session.`),
   tools: toolsWhy,
 }
 
@@ -121,6 +125,7 @@ function keep(asked: Asked, held: Held): void {
     asked.config = { ...asked.config, [held.value.slice(0, at)]: held.value.slice(at + 1) }
   } else if (held.key === 'tools') asked.tools ??= held.value
   else if (held.key === 'host') asked.host ??= held.value
+  else if (held.key === 'fork') asked.fork ??= held.value
   else asked.model ??= held.value
 }
 
@@ -214,6 +219,13 @@ const hostLines = (adapter: HelpAdapter): string[] => [
   `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.install === undefined ? `${adapter.bin} and node` : `${adapter.bin}, node and npm`} must be on its PATH. Set it in the first message: the session stays on that machine.`,
 ]
 
+const forkLines = (adapter: HelpAdapter): string[] =>
+  adapter.forks
+    ? [
+        `fork: <agent>       starts this new agent from a copy of what another via:${adapter.name} agent knows, by its id or name, once that one's run has ended. That agent is left as it is. Model, tools and effort are this agent's own.`,
+      ]
+    : []
+
 export function helpOf(adapter: HelpAdapter, models: readonly string[]): string {
   const lines = [
     ...modelLines(adapter, models),
@@ -222,6 +234,7 @@ export function helpOf(adapter: HelpAdapter, models: readonly string[]): string 
     toolsLine(adapter),
     ...configLines(adapter),
     ...hostLines(adapter),
+    ...forkLines(adapter),
     ...steerLines(adapter),
     `via itself ends a genuine answer with — answered by ${adapter.name}, <model>: never ask the agent for that line.`,
     'Example:',

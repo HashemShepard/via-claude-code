@@ -36,6 +36,7 @@ export const claude = {
   plan: 'native',
   thinking: 'offered',
   options: true,
+  forks: true,
   optionExample: 'fast=true',
   defaultModel: false,
   models: 'A full model id works too.',

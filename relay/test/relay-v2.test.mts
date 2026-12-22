@@ -434,6 +434,28 @@ test('a resume asks for no replay; one the agent no longer has is a lost session
   assert.match(String(relayEvent(failed.events, 'error')?.message), /^could not resume the session: Internal error: disk on fire/)
 })
 
+for (const acp of ['1', '2'])
+  test(`over ACP v${acp}, RELAY_FORK opens a copy of that session and runs in the copy`, async () => {
+    const log = logFile()
+    const env = { RELAY_FORK: 's-source', FAKE_FORK: '1', FAKE_ECHO: '1', FAKE_LOG: log }
+    const run = acp === '2' ? await v2(env) : await runRelay({ agent: v1Agent, prompt: 'hi', cwd: sandbox().work, env })
+    assert.equal(run.status, 0, run.stderr)
+    assert.ok(logged(log).includes('fork s-source'))
+    assert.ok(!logged(log).includes('new'))
+    assert.equal(relayEvent(run.events, 'session')?.sessionId, 's1')
+  })
+
+test('a fork the agent does not offer, or whose source is gone, is an error that says so', async () => {
+  const log = logFile()
+  const unoffered = await v2({ RELAY_FORK: 's-source', FAKE_LOG: log })
+  assert.equal(unoffered.status, 1)
+  assert.equal(relayEvent(unoffered.events, 'error')?.message, 'the agent offers no way to fork a session')
+  assert.ok(!logged(log).includes('new'))
+  const gone = await v2({ RELAY_FORK: 's-source', FAKE_FORK: 'gone' })
+  assert.equal(gone.status, 1)
+  assert.match(String(relayEvent(gone.events, 'error')?.message), /^could not fork the session: gone away/)
+})
+
 test('a new session the agent refuses is an error event, not a crash: not signed in when it needs a login', async () => {
   const unsigned = await v2({ FAKE_NEW: 'auth' })
   assert.equal(unsigned.status, 1)

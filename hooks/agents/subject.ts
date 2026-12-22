@@ -3,7 +3,7 @@ import type { AgentRecord } from './record'
 
 export type Engine = Pick<EngineInterface, 'store' | 'ui' | 'process' | 'env' | 'fs' | 'plugin' | 'agent' | 'clock' | 'session'>
 
-export async function markedRunning($: Engine, record: AgentRecord | undefined): Promise<boolean> {
+export async function markedRunning($: Pick<Engine, 'clock'>, record: AgentRecord | undefined): Promise<boolean> {
   return record !== undefined && record.runningUntil !== undefined && (await $.clock.now()) < record.runningUntil
 }
 

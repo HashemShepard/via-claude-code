@@ -13,6 +13,7 @@ import { differs, mergedOf, moved } from './choice'
 import type { Job, Mark } from './core/jobs'
 import { added } from './core/report'
 import { endJob, jobResult, pump, startJob } from './core/steps'
+import { forked } from './fork'
 import { deliver, HANDBACK_TOOL, respond, textChunks } from './handback'
 import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
 import { harnessReady } from './remote'
@@ -161,8 +162,10 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (record.session && !record.forgotten && (await forgottenElsewhere(w, $, agentId))) record.forgotten = true
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)
   const defaultModel = adapter.defaultModel ? w.defaultModel : ''
-  const asked = await askedOf(turned, $, turn, defaultModel)
-  if (typeof asked === 'string') return yield* finish(turned, $, turn, asked)
+  const read = await askedOf(turned, $, turn, defaultModel)
+  const from = typeof read === 'string' ? read : await forked($, w, { harness: adapter.name, record, asked: read })
+  if (typeof from === 'string') return yield* finish(turned, $, turn, from)
+  const { asked, fork } = from
   const merged = await mergedChoice(turned, $, asked)
   if (typeof merged === 'string') return yield* finish(turned, $, turn, merged)
   const chosen = chosenOf(turned, merged, defaultModel)
@@ -179,7 +182,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)
   const mode = record.mode as Mode
   return startJob(e.turnId, (signal) =>
-    drive(w, $, { adapter, e, turn, agentId, record, prompt: asked.prompt, chosen, mode, installed: ready.installed, guard, signal }),
+    drive(w, $, { adapter, e, turn, agentId, record, prompt: asked.prompt, fork, chosen, mode, installed: ready.installed, guard, signal }),
   )
 }
 
@@ -190,6 +193,7 @@ type Drive = {
   agentId: string
   record: AgentRecord
   prompt: string
+  fork: string | undefined
   chosen: Choice
   mode: Mode
   installed: string | undefined
@@ -231,6 +235,7 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
       signal,
       inbox,
       session,
+      fork: session === undefined ? drive.fork : undefined,
       mode,
       installed,
       models,

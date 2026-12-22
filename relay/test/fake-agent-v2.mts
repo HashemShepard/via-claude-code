@@ -140,6 +140,7 @@ await acp
           prompt: { image: {} },
           mcp: { ...(process.env.FAKE_HTTP ? { http: {} } : {}), ...(process.env.FAKE_ACP ? { acp: {} } : {}) },
           ...(process.env.FAKE_TITLE ? { title: {} } : {}),
+          ...(process.env.FAKE_FORK ? { fork: {} } : {}),
           ...(forgets === 'archive' ? { archive: {}, delete: {} } : forgets === 'delete' ? { delete: {} } : {}),
         },
       },
@@ -163,6 +164,11 @@ await acp
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')
     if (process.env.FAKE_NEW === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
     return process.env.FAKE_OPTIONS ? { sessionId: SESSION, configOptions: options() } : { sessionId: SESSION }
+  })
+  .onRequest(acp.methods.agent.session.fork, (ctx) => {
+    log(`fork ${ctx.params.sessionId}`)
+    if (process.env.FAKE_FORK === 'gone') throw new acp.RequestError(-32002, 'gone away')
+    return { sessionId: SESSION }
   })
   .onRequest(acp.methods.agent.session.resume, async (ctx) => {
     if (process.env.FAKE_LOST === 'code') throw new acp.RequestError(-32002, 'gone away', { sessionId: ctx.params.sessionId })

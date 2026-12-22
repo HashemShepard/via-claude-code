@@ -54,7 +54,7 @@ await acp
     const titled = process.env.FAKE_TITLE ? { ...closing, title: {} } : closing
     const forgets = process.env.FAKE_DELETE
     const sessionCapabilities = !forgets
-      ? titled
+      ? { ...titled, ...(process.env.FAKE_FORK ? { fork: {} } : {}) }
       : forgets === 'archive' || forgets === 'gone'
         ? { ...titled, list: {}, archive: {}, delete: {} }
         : { ...titled, delete: {} }
@@ -79,6 +79,10 @@ await acp
         update: { sessionUpdate: 'user_message_chunk', content: { type: 'image', mimeType: 'image/png', data: PNG } },
       })
     return {}
+  })
+  .onRequest(acp.methods.agent.session.fork, (ctx) => {
+    log(`fork ${ctx.params.sessionId}`)
+    return { sessionId: 's1' }
   })
   .onRequest(acp.methods.agent.session.new, (ctx) => {
     if (process.env.FAKE_DELETE) log('new')

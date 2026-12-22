@@ -83,6 +83,12 @@ export const forgetSession = async (
   return shell.stop(0)
 }
 
+export const forkOf = (shell: Shell, offered: { readonly fork?: unknown } | null | undefined): string | undefined => {
+  const source = env.RELAY_SESSION ? undefined : env.RELAY_FORK
+  if (source && !offered?.fork) return shell.fail('the agent offers no way to fork a session')
+  return source
+}
+
 export const NO_QUOTA = 'the agent reports no quota over ACP'
 
 export const reportQuota = async (
@@ -128,7 +134,7 @@ export const openSession = async <Resumed, Created>(
       ? notSignedIn(shell, error)
       : resume
         ? lostSession(shell, error)
-        : shell.fail(`could not start a session: ${shell.reason(error)}`)
+        : shell.fail(`could not ${env.RELAY_FORK ? 'fork the' : 'start a'} session: ${shell.reason(error)}`)
   const { signIn } = opening
   return await open().catch(async (error: unknown) => {
     if (!signIn || !signedOut(error)) return refused(error)

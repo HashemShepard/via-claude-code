@@ -7,7 +7,7 @@ import { closer } from './ending.mts'
 import { env } from './env.mts'
 import { readTuning } from './options.mts'
 import { mcpV1, peerProvider } from './peer-servers.mts'
-import { announce, forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
+import { announce, forgetSession, forkOf, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
 import type { Answered, Driver } from './shell.mts'
 
 const CAPABILITIES: acp.ClientCapabilities = {
@@ -39,10 +39,15 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
   }
   if (shell.quota) return shell.fail(NO_QUOTA)
   const resume = env.RELAY_SESSION
+  const caps = init.agentCapabilities?.sessionCapabilities
+  const fork = forkOf(shell, caps)
   const mcpServers = mcpV1(shell.peer, init, ctx)
   const opened = await openSession(shell, resume, {
     resume: (sessionId) => ctx.request(acp.methods.agent.session.load, { sessionId, cwd, mcpServers }),
-    create: () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
+    create: () =>
+      fork
+        ? ctx.request(acp.methods.agent.session.fork, { sessionId: fork, cwd, mcpServers })
+        : ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
   })
   const sessionId = resume ?? (opened as acp.NewSessionResponse).sessionId
   noteBanner(run.banners, sessionId, opened)
@@ -51,7 +56,6 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
     await ctx.notify(acp.methods.agent.session.cancel, { sessionId })
     await pause(500)
   })
-  const caps = init.agentCapabilities?.sessionCapabilities
   const close = closer(shell, sessionId, caps?.close ? () => ctx.request(acp.methods.agent.session.close, { sessionId }) : undefined)
 
   const link: Link = { ctx, shell, sessionId }

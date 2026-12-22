@@ -7,7 +7,7 @@ import { closer } from './ending.mts'
 import { env } from './env.mts'
 import { readTuning, sessionMeta } from './options.mts'
 import { mcpV2, peerProvider } from './peer-servers.mts'
-import { announce, forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
+import { announce, forgetSession, forkOf, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
 import type { Answered, AskedCall, Driver, Picked, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
@@ -82,10 +82,14 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
     return undefined
   }
   const resume = env.RELAY_SESSION
+  const fork = forkOf(shell, offered)
   st.sessionId = resume
   const opened = await openSession(shell, resume, {
     resume: (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, ...opening }),
-    create: () => ctx.request(acp.methods.agent.session.new, opening),
+    create: () =>
+      fork
+        ? ctx.request(acp.methods.agent.session.fork, { sessionId: fork, ...opening })
+        : ctx.request(acp.methods.agent.session.new, opening),
     signIn: signInOf(ctx, init.authMethods),
   })
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId

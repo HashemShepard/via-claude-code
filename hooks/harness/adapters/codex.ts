@@ -52,6 +52,7 @@ export const codex = {
   tools: ['read'],
   thinking: 'offered',
   options: true,
+  forks: true,
   optionExample: 'fast-mode=fast',
   defaultModel: false,
   install: {
