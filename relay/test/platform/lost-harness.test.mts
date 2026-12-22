@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { alive, promptErrors, relayEvents, sandbox, startRelay } from '../support/relay-run.mts'
+import { alive, answer, promptErrors, relayEvents, sandbox, startRelay } from '../support/relay-run.mts'
+import { tethers } from '../support/tether.mts'
 
 const posixOnly = { todo: process.platform === 'win32' && 'POSIX behaviour: the fake harness closes one of its own pipes and lives on' }
 const agents = [
@@ -69,4 +70,21 @@ for (const [acp, fake] of agents) {
         assert.match(log(), /"kind":"stop","data":\{"step":"cancel","failed":"write EPIPE"\}/)
       },
     )
+
+  test(`ACP v${acp}: when Claude Code is killed, the run ends with every process the harness started`, posixOnly, async () => {
+    const { root, work } = sandbox()
+    const path = join(root, 'tether')
+    const held = await tethers(path, 2)
+    const run = startRelay({
+      agent: ['node', fileURLToPath(new URL(fake, import.meta.url))],
+      prompt: 'hi',
+      cwd: work,
+      env: { RELAY_ACP: acp, RELAY_STEER: 'prompt', FAKE_TURN: 'hang', FAKE_HANG: '1', FAKE_TETHER: path },
+    })
+    await held.all
+    await run.until((line) => answer([line]) === 'holding')
+    run.leave()
+    assert.deepEqual(await held.lastWords(), [])
+    assert.equal(await run.exited, 0)
+  })
 }

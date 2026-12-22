@@ -71,7 +71,7 @@ async function relayed(
   } satisfies RelayEnv
   if (host !== undefined) {
     const { env, ...rest } = request
-    const remote = { ...request, env: { ...env, ...extra, RELAY_STDIN_END: 'stop' } satisfies RelayEnv }
+    const remote = { ...request, env: { ...env, ...extra } }
     return { ...rest, ...(await remoteRequest($, world, hostFrom(host), remote)) }
   }
   return {

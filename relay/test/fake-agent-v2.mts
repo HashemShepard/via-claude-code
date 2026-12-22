@@ -5,6 +5,7 @@ import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import { hangUp } from './support/hang-up.mts'
 import { PNG } from './support/png.mts'
+import { tether } from './support/tether.mts'
 
 const log = (what: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${what}\n`)
 const turn = process.env.FAKE_TURN ?? 'echo'
@@ -274,6 +275,7 @@ await acp
         return
       }
       if (turn === 'hang' && messages === 1) {
+        if (process.env.FAKE_TETHER) await tether(process.env.FAKE_TETHER)
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'holding' } })
         hanging = true
         if (process.env.FAKE_HANG_UP) hangUp(process.env.FAKE_HANG_UP)

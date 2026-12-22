@@ -41,9 +41,9 @@ test('a --spec that is not a run, or names a folder that is not there, fails and
   assert.match(missing.stderr, /the folder .*gone is not on this machine/)
 })
 
-test('with RELAY_STDIN_END=stop, stdin closing stops the run, as when ssh to a remote relay is gone', async () => {
+test('stdin closing stops the run, as when Claude Code, or ssh to a remote relay, is gone', async () => {
   const b = sandbox()
-  const run = startRelay({ agent, prompt: 'hi', cwd: b.work, env: { FAKE_HANG: '1', RELAY_STDIN_END: 'stop' }, backstopMs: 10_000 })
+  const run = startRelay({ agent, prompt: 'hi', cwd: b.work, env: { FAKE_HANG: '1' }, backstopMs: 10_000 })
   await run.until((line) => relayEvent([line], 'steered') !== undefined || relayEvent([line], 'session') !== undefined)
   run.end()
   assert.equal(await run.exited, 0, run.stderr)

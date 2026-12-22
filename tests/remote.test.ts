@@ -74,7 +74,6 @@ test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put the
   const spec = decoded(word ?? '')
   expect(spec.cwd).toBe('/srv/app')
   expect(spec.argv).toEqual(['opencode', 'acp'])
-  expect(spec.env.RELAY_STDIN_END).toBe('stop')
   expect(spec.env.RELAY_POLICY).toBeDefined()
   expect(Object.keys(spec.env).filter((key) => key === 'RELAY_FILES' || key === 'RELAY_TRACE')).toEqual([])
   expect(spawns[0]?.input).toBe('run the tests')

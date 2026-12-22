@@ -108,6 +108,9 @@ export function startRelay({ agent, prompt, env, cwd, backstopMs = 30_000, write
     send: (value: unknown) => run.stdin.write(`${JSON.stringify(value)}\n`),
     write: (text: string) => run.stdin.write(text),
     end: () => run.stdin.end(),
+    leave: () => {
+      for (const pipe of [run.stdin, run.stdout, run.stderr]) pipe.destroy()
+    },
   }
 }
 

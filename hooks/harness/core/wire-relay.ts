@@ -17,7 +17,6 @@ export type RelayEnv = {
   readonly RELAY_PEER?: '1'
   readonly RELAY_DIALOGS?: string
   readonly RELAY_ASYNC_ASKS?: string
-  readonly RELAY_STDIN_END?: 'stop'
   readonly RELAY_SIGN_IN?: string
   readonly RELAY_LOGIN?: string
   readonly RELAY_SESSION_META?: string

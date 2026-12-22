@@ -664,6 +664,19 @@ const POOLS = [
   },
 ]
 
+test('a one-shot relay, whose stdin is empty, still finishes its work', async () => {
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: '',
+    writes: 0,
+    cwd: sandbox().work,
+    env: { RELAY_ACP: '2', RELAY_QUOTA: '1', FAKE_QUOTA: 'ready' },
+  })
+  run.end()
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.deepEqual(relayEvent(run.events, 'quota'), { relay: 'quota', pools: POOLS })
+})
+
 test('RELAY_QUOTA prints the pools a v2 agent reports, and opens no session for them', async () => {
   const log = logFile()
   const run = await v2({ RELAY_QUOTA: '1', FAKE_QUOTA: 'ready', FAKE_LOG: log }, '')

@@ -5,6 +5,7 @@ import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/unstable'
 import { hangUp } from './support/hang-up.mts'
 import { PNG } from './support/png.mts'
+import { tether } from './support/tether.mts'
 
 const echo = process.env.FAKE_ECHO === '1'
 const log = (what: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${what}\n`)
@@ -169,6 +170,7 @@ await acp
     }
     if (process.env.FAKE_HANG) log('prompt')
     if (process.env.FAKE_HANG && (process.env.FAKE_HANG !== 'once' || prompts++ === 0)) {
+      if (process.env.FAKE_TETHER) await tether(process.env.FAKE_TETHER)
       await ctx.client.notify(acp.methods.client.session.update, {
         sessionId: 's1',
         update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'holding' } },

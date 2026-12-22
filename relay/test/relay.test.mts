@@ -295,14 +295,6 @@ test('the first stdin line is the request, read whole however many writes it com
   assert.equal(relayEvent(run.events, 'done')?.stopReason, 'end_turn')
 })
 
-test('stdin closed after the request is no stop: the run answers and ends done', async () => {
-  const b = sandbox()
-  const run = startRelay({ agent, prompt: 'hi', cwd: b.work, env: { FAKE_ECHO: '1' } })
-  run.end()
-  assert.equal(await run.exited, 0, run.stderr)
-  assert.equal(relayEvent(run.events, 'done')?.stopReason, 'end_turn')
-})
-
 test('stdin that does not start with a JSON string line fails the run and says why', async () => {
   const b = sandbox()
   const run = startRelay({ agent, prompt: 'hi', cwd: b.work, env: { FAKE_ECHO: '1' }, writes: 0 })

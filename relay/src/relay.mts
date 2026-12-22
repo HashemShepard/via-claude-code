@@ -86,7 +86,6 @@ const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
-if (env.RELAY_STDIN_END !== undefined && env.RELAY_STDIN_END !== 'stop') fail(`RELAY_STDIN_END must be stop, not ${env.RELAY_STDIN_END}`)
 if (env.RELAY_PEER !== undefined && env.RELAY_PEER !== '1') fail(`RELAY_PEER must be 1, not ${env.RELAY_PEER}`)
 const RUN = `${process.pid}-${Date.now().toString(36)}`
 const peers: Peers | undefined =
@@ -147,8 +146,10 @@ const stop = async (code: number, warn = false) => {
   process.exit(code)
 }
 process.on('SIGTERM', () => void stop(0))
-if (env.RELAY_STDIN_END === 'stop') void stdin?.ended.then(() => stop(0))
+void stdin?.ended.then(() => stop(0))
 process.on('SIGINT', () => void stop(0))
+process.stdout.on('error', () => void (stopping || stop(0)))
+process.stderr.on('error', () => {})
 agent.on('exit', (code) => {
   out({ relay: 'agent_exit', code })
   process.exit(code ?? 1)
