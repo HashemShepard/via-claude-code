@@ -279,6 +279,7 @@ export function testWorld(given: Partial<World> = {}): World {
     started: new Map(),
     inboxes: new Map(),
     waking: new Map(),
+    messaged: new Set(),
     channels: new Map(),
     nested: new Map(),
     parents: new Map(),

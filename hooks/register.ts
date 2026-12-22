@@ -91,6 +91,7 @@ function waking(spawn: Spawn, adapter: Adapter | undefined, request: Spawn['e'])
   const agentId = adapter && request.resume && request.prompt ? request.resume.agentId : undefined
   if (agentId === undefined) return next(request)
   world.waking.set(agentId, request.prompt)
+  if (world.nested.has(agentId)) world.messaged.add(agentId)
   return next(request).finally(() => world.waking.delete(agentId))
 }
 
@@ -184,6 +185,7 @@ export const register: Register = (on, options) => {
     started: new Map(),
     inboxes: new Map(),
     waking: new Map(),
+    messaged: new Set(),
     channels: new Map(),
     nested: new Map(),
     parents: new Map(),

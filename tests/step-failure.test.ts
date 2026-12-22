@@ -99,6 +99,27 @@ test("a nested agent's report is taken before Claude Code tells anyone of it, an
   expect(await $.agent.report({ ...report, agentId: 'a1' })).toEqual({ text: 'done' })
 })
 
+test('a nested agent the lead messages answers the lead once, and is quiet again after', async ($, on) => {
+  on('agent.report', (_, event) => ({ text: event.text }))
+  await nestedChild($, on)
+  const provider = { plugin: 'via', tier: 'user' as const }
+  const report = { subagentType: 'via:codex', provider, status: 'completed' as const, text: 'done', agentId: 'n1' }
+  expect(await $.agent.report(report)).toEqual({ consumed: expect.any(String) })
+  await $.agent.spawn({
+    tool_use_id: 'send',
+    subagentType: 'via:codex',
+    prompt: 'What did you find?',
+    description: 'List acp',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'codex',
+    background: true,
+    fork: false,
+    resume: { agentId: 'n1' },
+  })
+  expect(await $.agent.report(report)).toEqual({ text: 'done' })
+  expect(await $.agent.report(report)).toEqual({ consumed: expect.any(String) })
+})
+
 test('a failed nested child keeps its partial text and ends with the failure, never a signature', async ($, on) => {
   const child = await nestedChild($, on, 'Authentication required')
   const pending = run($, { ...STEP, turnId: 'nested', agentId: 'n1', model: 'gpt-6-luna' })
