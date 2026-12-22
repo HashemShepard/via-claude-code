@@ -29,7 +29,6 @@ export type Adapter = {
   readonly thinking: readonly string[] | 'offered'
   readonly options?: true
   readonly optionExample?: string
-  readonly steer: boolean
   readonly defaultModel: boolean
   readonly models?: string
   readonly unsafeReadOnly?: { readonly folder: string; readonly harmless: readonly string[]; readonly why: string; readonly own?: boolean }

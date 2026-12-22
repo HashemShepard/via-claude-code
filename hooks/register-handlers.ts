@@ -1,7 +1,6 @@
 import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
 import { descriptionOf } from './harness/core/prompt'
-import { HARNESSES } from './harness/harnesses'
 import { onPath } from './harness/install'
 import { cachedModels, refreshModels } from './harness/models'
 import { waitChild } from './nested/core/children'
@@ -142,8 +141,7 @@ export function onLifecycle(on: On, world: World): void {
 }
 
 export function onTools(on: On, world: World, step: string): void {
-  if (HARNESSES.some((adapter) => adapter.steer))
-    on('tool.call', { tool: 'SendMessage' }, ($, e, next) => answerPeer($, world, e.tool_use_id, () => sendMessage(world, $, e, next)))
+  on('tool.call', { tool: 'SendMessage' }, ($, e, next) => answerPeer($, world, e.tool_use_id, () => sendMessage(world, $, e, next)))
 
   on('tool.call', { tool: step as 'Bash' }, ($, e, next) =>
     e.tool_use_id !== undefined && world.calls.get(e.tool_use_id)?.question

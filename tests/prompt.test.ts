@@ -242,7 +242,6 @@ test('help is generated from the adapter fields', () => {
   expect(stubHelp).toContain(
     "effort (not a line) the Agent tool's effort parameter sets stub's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves stub's own default. A follow-up message can't change it: start a new agent for another effort.",
   )
-  expect(stubHelp).toContain('no mid-run steering')
   expect(stubHelp).toContain('— answered by stub')
   expect(HELP).toContain(
     "effort (not a line) the Agent tool's effort parameter sets pi's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves pi's own default. A follow-up message can't change it: start a new agent for another effort.",
@@ -273,12 +272,6 @@ test('the description says via-help is a prompt to send, not a command to run', 
   for (const adapter of [pi, codex, opencode, agy, muse, mcode, claude, vibe, STUB]) {
     expect(descriptionOf(adapter, [])).toContain('A prompt of just `via-help` lists every option.')
   }
-})
-
-test('only a harness that steers tells Claude about interrupt:', () => {
-  expect(descriptionOf(pi, [])).toContain('`interrupt:`')
-  expect(descriptionOf(codex, [])).toContain('`interrupt:`')
-  expect(descriptionOf(STUB, [])).not.toContain('interrupt')
 })
 
 test("agy's help and description say it steers mid-run and takes interrupt:, and that effort sets its thinking level", () => {

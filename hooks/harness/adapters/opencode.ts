@@ -48,7 +48,6 @@ export const opencode = {
   tools: ['read'],
   thinking: 'offered',
   options: true,
-  steer: true,
   defaultModel: false,
   models: 'opencode models lists them.',
   relay: {},

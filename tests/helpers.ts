@@ -34,7 +34,6 @@ export const STUB = {
   about: 'stub CLI agent.',
   readOnly: 'none',
   thinking: ['low', 'high'],
-  steer: false,
   defaultModel: false,
 } as const
 export type { Spawn }

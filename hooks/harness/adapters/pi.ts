@@ -52,7 +52,6 @@ export const pi = {
   readOnly: 'enforced',
   toolList: `passed to pi as its tool list: comma-separated, with no spaces. ${[...READ_TOOLS].join(',')} or fewer of them is read-only; any other, such as -bash,read, can edit, except in plan mode, and loads the project's .pi extensions.`,
   thinking: 'offered',
-  steer: true,
   defaultModel: true,
   models: 'pi --list-models <search> finds patterns.',
   relay: {

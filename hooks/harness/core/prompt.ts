@@ -15,7 +15,6 @@ export type HelpAdapter = PromptAdapter & {
   readonly bin: string
   readonly about: string
   readonly plan?: 'native'
-  readonly steer: boolean
   readonly defaultModel: boolean
   readonly models?: string
   readonly usage?: unknown
@@ -206,10 +205,8 @@ function steerLines(adapter: HelpAdapter): string[] {
     adapter.defaultModel
       ? `Model precedence: a model line, then the plugin's defaultModel setting, then ${name}'s own default.`
       : `Model precedence: a model line, then ${name}'s own default.`,
-    adapter.steer
-      ? 'A message to a running agent reaches it at its next step; a message to an idle agent is a follow-up.'
-      : 'Messages to an agent are follow-ups: this harness takes no mid-run steering.',
-    ...(adapter.steer ? ['A message starting interrupt: stops the current step and runs at once.'] : []),
+    'A message to a running agent reaches it at its next step; a message to an idle agent is a follow-up.',
+    'A message starting interrupt: stops the current step and runs at once.',
   ]
 }
 
@@ -254,9 +251,8 @@ export function descriptionOf(adapter: HelpAdapter, models: readonly string[]): 
       : adapter.tools
         ? 'only a `tools: read` line changes it, to read-only'
         : 'only a `tools: read,grep,find,ls` line (or fewer) changes it, to read-only'
-  const steer = adapter.steer ? ' SendMessage steers it mid-run; one starting `interrupt:` stops its step first.' : ''
   const plan = adapter.usage ? ' `mcp__via__agents` (action usage) reports what is left of its plan.' : ''
-  return `${adapter.about} ${modelWords(adapter, models)}${configWords(adapter)}${plan} It runs in the user's Claude Code permission mode (bypass: no sandbox, no prompts); ${tail}. A prompt of just \`via-help\` lists every option.${steer}`
+  return `${adapter.about} ${modelWords(adapter, models)}${configWords(adapter)}${plan} It runs in the user's Claude Code permission mode (bypass: no sandbox, no prompts); ${tail}. A prompt of just \`via-help\` lists every option. SendMessage steers it mid-run; one starting \`interrupt:\` stops its step first.`
 }
 
 export function nearestModels(asked: string, models: readonly string[], count = 3): string[] {

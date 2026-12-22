@@ -25,7 +25,6 @@ export const vibe = {
   catalogue: { argv: ['vibe', '--version'], ids: () => [] },
   readOnly: 'none',
   thinking: 'offered',
-  steer: true,
   defaultModel: false,
   models:
     "It offers the models of the person's Mistral plan; a refused model line names them. An effort is saved as Vibe's own default for that model.",

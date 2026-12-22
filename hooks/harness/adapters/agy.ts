@@ -73,7 +73,6 @@ export const agy = {
   readOnly: 'none',
   plan: 'native',
   thinking: 'offered',
-  steer: true,
   defaultModel: false,
   relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>

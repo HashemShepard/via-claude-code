@@ -53,7 +53,6 @@ export const codex = {
   thinking: 'offered',
   options: true,
   optionExample: 'fast-mode=fast',
-  steer: true,
   defaultModel: false,
   relay: {
     install: {

@@ -231,7 +231,7 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
   const models = chosen.model ? await cachedModels($, adapter, world.defaultModel) : []
   for (;;) {
     const session = record.session
-    const inbox = adapter.steer ? await openInbox($, adapter.name, agentId, world.inboxes) : undefined
+    const inbox = await openInbox($, adapter.name, agentId, world.inboxes)
     result = yield* run(world, adapter, $, {
       agentId,
       choice: chosen,

@@ -56,7 +56,6 @@ export const mcode = {
   readOnly: 'none',
   thinking: 'offered',
   options: true,
-  steer: true,
   defaultModel: false,
   models: 'mcode provider list --json lists custom models; built-in MiniMax ones work too.',
   relay: {},

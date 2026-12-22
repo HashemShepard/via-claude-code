@@ -42,7 +42,6 @@ export const muse = {
   readOnly: 'enforced',
   tools: ['read'],
   thinking: [],
-  steer: true,
   defaultModel: false,
   models: 'muse exec --list-models lists them.',
   relay: {},

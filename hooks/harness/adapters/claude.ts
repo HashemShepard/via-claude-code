@@ -37,7 +37,6 @@ export const claude = {
   thinking: 'offered',
   options: true,
   optionExample: 'fast=true',
-  steer: true,
   defaultModel: false,
   models: 'A full model id works too.',
   relay: {
