@@ -6,7 +6,7 @@ import { StepWriter } from './writer'
 
 export type RunState = {
   readonly writer: StepWriter
-  issued?: string
+  issued?: { readonly id: string; readonly folder?: string }
   opened: boolean
   answeredBy: string
   readonly notices: string[]
@@ -75,7 +75,7 @@ const onMessage: Handler<'message'> = (state, ports) => {
 }
 
 const onSession: Handler<'session'> = (state, _c, event) => {
-  state.issued = event.id
+  state.issued = event
   state.opened = true
   return []
 }

@@ -86,6 +86,11 @@ export const forgetSession = async (
 export const forkOf = (shell: Shell, offered: { readonly fork?: unknown } | null | undefined): string | undefined => {
   const source = env.RELAY_SESSION ? undefined : env.RELAY_FORK
   if (source && !offered?.fork) return shell.fail('the agent offers no way to fork a session')
+  const folder = env.RELAY_FORK_FOLDER
+  if (source && folder && folder !== shell.cwd)
+    return shell.fail(
+      `this harness runs a fork in the folder of the agent it copies, ${folder}, not ${shell.cwd}: start a new agent here without the fork line`,
+    )
   return source
 }
 

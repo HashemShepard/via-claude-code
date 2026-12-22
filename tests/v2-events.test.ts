@@ -527,7 +527,7 @@ test('a warning notice before steered is held until steered, after its own outpu
   const parse = relayEvents()
   const title = 'the agent offers no speed option, so this run goes without it'
   expect(parse(line({ sessionUpdate: 'notice', severity: 'warning', title }))).toEqual([])
-  expect(parse(JSON.stringify({ relay: 'session', sessionId: ROOT, cwd: CWD }))).toEqual([{ k: 'session', id: ROOT }])
+  expect(parse(JSON.stringify({ relay: 'session', sessionId: ROOT, cwd: CWD }))).toEqual([{ k: 'session', id: ROOT, folder: CWD }])
   expect(parse(JSON.stringify({ relay: 'steered' }))).toEqual([{ k: 'steered' }, { k: 'notice', t: `Warning: ${title}` }])
 })
 

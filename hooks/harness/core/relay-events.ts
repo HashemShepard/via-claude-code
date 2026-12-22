@@ -102,7 +102,9 @@ const relayKinds: RelayHandlers = {
   session: (state, event) => {
     if (typeof event.cwd === 'string' && event.cwd) state.cwd = event.cwd.replace(/\/+$/, '')
     if (typeof event.sessionId === 'string') state.root = event.sessionId
-    return typeof event.sessionId === 'string' ? [{ k: 'session', id: event.sessionId }] : []
+    return typeof event.sessionId === 'string'
+      ? [{ k: 'session', id: event.sessionId, ...(typeof event.cwd === 'string' && event.cwd ? { folder: event.cwd } : {}) }]
+      : []
   },
   model: (_, e) => (typeof e.name === 'string' ? [{ k: 'model', name: e.name }] : []),
   steered: (state) => {

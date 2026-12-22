@@ -38,7 +38,7 @@ export type RunInput = {
   mode: Mode
   installed?: string
   models?: readonly string[]
-  save(session: string): Promise<void>
+  save(session: string, folder?: string): Promise<void>
   used(usage: StepUsage): void
 }
 
@@ -65,7 +65,7 @@ async function relayed(
   const title = world.records.get(agentId)?.description
   const data = host === undefined && (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
   const extra = {
-    ...(fork ? { RELAY_FORK: fork.session } : {}),
+    ...(fork ? { RELAY_FORK: fork.session, ...(fork.folder ? { RELAY_FORK_FOLDER: fork.folder } : {}) } : {}),
     ...(world.peerMessages ? { RELAY_PEER: '1' as const } : {}),
     ...(title ? { RELAY_TITLE: `via: ${title}` } : {}),
     ...(data ? { RELAY_TRACE: `${data}/traces/${agentId}-${await $.clock.now()}.jsonl` } : {}),

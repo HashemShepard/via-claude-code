@@ -15,12 +15,7 @@ const DONE = [
   { relay: 'done', stopReason: 'end_turn' },
 ]
 
-function forking(
-  on: Parameters<TestBody>[1],
-  source?: Partial<AgentRecord>,
-  own: Partial<AgentRecord> = {},
-  at: { a1?: string; a2?: string } = {},
-) {
+function forking(on: Parameters<TestBody>[1], source?: Partial<AgentRecord>, own: Partial<AgentRecord> = {}) {
   mock.env(on, ENV)
   mock.clock(on)
   const events = [...DONE] as unknown[]
@@ -37,8 +32,8 @@ function forking(
   })
   on('agent.list', () => ({
     value: [
-      { ...agentInfo({ id: 'a1', description: 'r', type: 'via:opencode', ...(at.a1 ? { cwd: at.a1 } : {}) }), name: 'reader' },
-      agentInfo({ id: 'a2', description: 'f', type: 'via:opencode', ...(at.a2 ? { cwd: at.a2 } : {}) }),
+      { ...agentInfo({ id: 'a1', description: 'r', type: 'via:opencode' }), name: 'reader' },
+      agentInfo({ id: 'a2', description: 'f', type: 'via:opencode' }),
     ],
   }))
   child(on, async function* (_, e) {
@@ -89,12 +84,6 @@ for (const [why, source, text, said] of [
     'fork: a1\nhost: box\ngo',
     "a1's session is on this machine, so its fork runs there too: leave out the host line, or start a new agent on box.",
   ],
-  [
-    'of OpenCode in another folder on its host',
-    { session: 's', choice: { host: 'box:/srv/app' } },
-    'fork: a1\nhost: box:/srv/other\ngo',
-    'opencode runs a fork in the folder of the agent it copies, /srv/app, not /srv/other: start a new agent there without the fork line.',
-  ],
 ] as const)
   test(`forking an agent ${why} is refused, and nothing runs`, async ($, on) => {
     const { spawns, send } = forking(on, source)
@@ -120,10 +109,13 @@ test('a host the agent holds from a message that failed does not move the fork o
   expect(spawns).toEqual([])
 })
 
-test('an OpenCode fork from another worktree is refused, as it would edit the one its source is in', async ($, on) => {
-  const { spawns, send } = forking(on, { session: 's' }, {}, { a1: '/repo', a2: '/repo-wt' })
-  expect(await send($, 'fork: a1\ngo')).toContain('opencode runs a fork in the folder of the agent it copies, /repo, not /repo-wt')
-  expect(spawns).toEqual([])
+test('an OpenCode fork tells the relay which folder its source really ran in, so it cannot edit there unasked', async ($, on) => {
+  const { spawns, store, send, events } = forking(on, {})
+  events.splice(0, 1, { relay: 'session', sessionId: FORKED, cwd: '/repo-wt' })
+  await send($, 'go', 't0', 'a1')
+  expect(store.record('a1')?.folder).toBe('/repo-wt')
+  await send($, 'fork: a1\ngo')
+  expect(spawns[1]?.env.RELAY_FORK_FOLDER).toBe('/repo-wt')
 })
 
 test('an agent forgotten in another Claude Code session cannot be forked here', async ($, on) => {
@@ -147,6 +139,32 @@ test('a fork whose first run fails before it has a session is still a fork at th
     ['ses_source', undefined],
     [undefined, FORKED],
   ])
+})
+
+test('a fork that failed is checked again at the next message: its source may run by then, and a host line may not move it', async ($, on) => {
+  const { spawns, store, send, events } = forking(on, { session: 's' })
+  events.splice(0, events.length, { relay: 'error', message: 'no such model' })
+  await send($, 'fork: a1\nmodel: typo\ngo')
+  spawns.length = 0
+  expect(await send($, 'host: box\ngo', 't2')).toContain("a1's session is on this machine")
+  store.seed('a1', { runningUntil: Number.MAX_SAFE_INTEGER })
+  expect(await send($, 'go', 't3')).toContain('a1 is still running')
+  expect(spawns).toEqual([])
+})
+
+test('a fork whose message is refused before it runs is still a fork at the next one', async ($, on) => {
+  const { spawns, send } = forking(on, { session: 'ses_source' })
+  expect(await send($, 'fork: a1\ntools: read\nconfig: temperature=1\ngo')).toContain('takes no config lines')
+  await send($, 'config: temperature=\ngo', 't2')
+  expect(spawns[0]?.env.RELAY_FORK).toBe('ses_source')
+})
+
+test("a fork's follow-up may repeat a host line that names only the machine, and stays in its folder", async ($, on) => {
+  const { spawns, store, send } = forking(on, { session: 's', choice: { host: 'box:/srv/app' } })
+  await send($, 'fork: a1\nhost: box\ngo')
+  await send($, 'host: box\ngo on', 't2')
+  expect(spawns).toHaveLength(2)
+  expect(store.record('a2')?.choice?.host).toBe('box:/srv/app')
 })
 
 for (const [how, source] of [

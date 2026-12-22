@@ -135,7 +135,9 @@ async function askedOf(turned: Turned, $: Engine, turn: Turn, defaultModel: stri
 async function askedFrom(turned: Turned, $: Engine, turn: Turn, defaultModel: string) {
   const { w, agentId, adapter, record } = turned
   const asked = await askedOf(turned, $, turn, defaultModel)
-  return typeof asked === 'string' ? asked : forked($, w, { agentId, adapter, record, asked })
+  const from = typeof asked === 'string' ? asked : await forked($, w, { adapter, record, asked })
+  if (typeof from !== 'string' && from.source !== undefined) await updateRecord(w, $, agentId, { fork: from.source })
+  return from
 }
 
 async function mergedChoice(turned: Turned, $: Engine, asked: PromptSpec): Promise<Choice | string> {
@@ -183,7 +185,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   }
   const ready = await harnessReady($, w, adapter, chosen.host)
   if (typeof ready === 'string') return yield* finish(turned, $, turn, ready)
-  await updateRecord(w, $, agentId, { report: '', handedBack: false, fork })
+  await updateRecord(w, $, agentId, { report: '', handedBack: false })
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)
   const mode = record.mode as Mode
   return startJob(e.turnId, (signal) =>
@@ -249,8 +251,8 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
       used: (usage) => {
         turn.used = added(turn.used, usage)
       },
-      save: async (id) => {
-        if (id !== session) await updateRecord(world, $, agentId, { session: id, fork: undefined })
+      save: async (id, folder) => {
+        if (id !== session) await updateRecord(world, $, agentId, { session: id, folder, fork: undefined })
       },
     })
     if (result.next === undefined) break

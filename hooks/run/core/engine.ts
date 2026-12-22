@@ -15,7 +15,7 @@ export type EngineHost = {
   readonly where?: string
   readonly timeoutMinutes: number
   after(ms: number, wake: () => void): Timer
-  save(session: string): Promise<void>
+  save(session: string, folder?: string): Promise<void>
   answer(ask: Ask): void
   failPeers(): void
   listPeers(asked: { readonly id: string; readonly child?: string }): void
@@ -70,7 +70,7 @@ async function* ingest(host: EngineHost, loop: Loop, text: string): AsyncGenerat
   while (state.asks.length > 0) host.answer(state.asks.shift() as Ask)
   for (const asked of state.lists.splice(0)) host.listPeers(asked)
   if (state.issued !== undefined) {
-    await host.save(state.issued)
+    await host.save(state.issued.id, state.issued.folder)
     state.issued = undefined
   }
 }
@@ -132,7 +132,7 @@ async function settleExit(host: EngineHost, input: EngineInput, loop: Loop, exit
 
 async function* exited(feed: Feed, host: EngineHost, input: EngineInput, loop: Loop): AsyncGenerator<Chunk, void> {
   for (const chunk of loop.take(loop.buffer)) yield chunk
-  if (loop.s.issued !== undefined) await host.save(loop.s.issued)
+  if (loop.s.issued !== undefined) await host.save(loop.s.issued.id, loop.s.issued.folder)
   const exit = await feed.result
   loop.failure = await settleExit(host, input, loop, exit)
 }
@@ -143,7 +143,7 @@ async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void
   const why = plain(loop.stderr)
   if (loop.stopped === 'limit' && why && !loop.s.writer.report.trim())
     loop.s.notices.push(`${host.name}'s stderr:\n${tail(why, STDERR_SHOWN)}`)
-  if (loop.s.issued !== undefined) await host.save(loop.s.issued)
+  if (loop.s.issued !== undefined) await host.save(loop.s.issued.id, loop.s.issued.folder)
 }
 
 const STOP_GRACE_MS = 3000

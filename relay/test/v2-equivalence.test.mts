@@ -67,7 +67,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'thinking', t: 'hmm' },
       { k: 'message' },
@@ -91,7 +91,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'message' },
       { k: 'text', t: 'one' },
@@ -118,7 +118,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'call', id: 't1', kind: 'execute', title: 'Run x.sh', path: '/repo/x.sh' },
       { k: 'called', id: 't1', output: 'boom\nexit code 3', failed: true },
@@ -134,7 +134,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'call', id: 't1', kind: 'fetch', title: 'Fetch' },
       { k: 'called', id: 't1', output: 'body', failed: false },
@@ -159,7 +159,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'call', id: 't1', kind: 'edit', title: 'Edit' },
       { k: 'called', id: 't1', output: 'src/a.ts\n- two\n+ 2\nsrc/b.ts\n+ new', failed: false },
@@ -192,7 +192,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'call', id: 't1', kind: 'execute', title: 'Run ls' },
       { k: 'called', id: 't1', output: 'a\nb\nexit code 2', failed: true },
@@ -214,7 +214,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       {
         k: 'plan',
@@ -239,7 +239,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'usage', usage: { input: 120000, cacheRead: 0, cacheWrite: 0, output: 0 } },
       { k: 'call', id: 'compaction:c1', kind: 'compact', title: 'conversation' },
@@ -262,7 +262,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'child', id: 'child', parent: 'root', title: 'Reviewer', description: 'Reviews', state: 'running' },
       { k: 'of', child: 'child', norm: { k: 'model', name: 'fast' } },
@@ -289,7 +289,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'child', id: 'child', parent: 'root', title: 'A', state: 'running' },
       { k: 'child', id: 'child', parent: 'root', state: 'idle', failure: 'bad' },
@@ -313,7 +313,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       END(),
     ],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'child', id: 'child', parent: 'root', title: 'Reviewer', state: 'running' },
       { k: 'of', child: 'child', norm: { k: 'told', t: 'Review a.ts' } },
@@ -325,7 +325,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
     'a prompt that stopped early',
     [...OPEN, heard({ sessionUpdate: 'agent_message_chunk', content: text('cut') }), END('max_tokens')],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'message' },
       { k: 'text', t: 'cut' },
@@ -338,7 +338,7 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
     'a refusal',
     [...OPEN, END('refusal')],
     [
-      { k: 'session', id: 'root' },
+      { k: 'session', id: 'root', folder: '/repo' },
       { k: 'steered' },
       { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
       USED,
@@ -353,7 +353,12 @@ const CASES: readonly (readonly [name: string, items: readonly Item[], expected:
       heard({ sessionUpdate: 'session_info_update', title: 'T' }),
       END(),
     ],
-    [{ k: 'session', id: 'root' }, { k: 'steered' }, { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } }, USED],
+    [
+      { k: 'session', id: 'root', folder: '/repo' },
+      { k: 'steered' },
+      { k: 'usage', usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 } },
+      USED,
+    ],
   ],
 ]
 

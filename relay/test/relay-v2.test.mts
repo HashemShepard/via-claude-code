@@ -445,6 +445,17 @@ for (const acp of ['1', '2'])
     assert.equal(relayEvent(run.events, 'session')?.sessionId, 's1')
   })
 
+test('a fork that would run in the folder of its source, not the one it was started in, is refused before it is made', async () => {
+  const log = logFile()
+  const run = await v2({ RELAY_FORK: 's-source', RELAY_FORK_FOLDER: '/repo-wt', FAKE_FORK: '1', FAKE_LOG: log })
+  assert.equal(run.status, 1)
+  assert.match(
+    String(relayEvent(run.events, 'error')?.message),
+    /^this harness runs a fork in the folder of the agent it copies, \/repo-wt, not \/.+: start a new agent here without the fork line$/,
+  )
+  assert.ok(!logged(log).some((line) => line.startsWith('fork')))
+})
+
 test('a fork the agent does not offer, or whose source is gone, is an error that says so', async () => {
   const log = logFile()
   const unoffered = await v2({ RELAY_FORK: 's-source', FAKE_LOG: log })

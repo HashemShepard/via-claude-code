@@ -7,6 +7,7 @@ export type RelayEnv = {
   readonly RELAY_FILES?: string
   readonly RELAY_SESSION?: string
   readonly RELAY_FORK?: string
+  readonly RELAY_FORK_FOLDER?: string
   readonly RELAY_MODEL?: string
   readonly RELAY_AGENT_MODE?: string
   readonly RELAY_CONFIG?: string

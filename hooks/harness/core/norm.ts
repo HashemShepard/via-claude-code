@@ -7,7 +7,7 @@ export type Usage = {
 
 export type Norm =
   | { readonly k: 'message' }
-  | { readonly k: 'session'; readonly id: string }
+  | { readonly k: 'session'; readonly id: string; readonly folder?: string }
   | { readonly k: 'model'; readonly name: string }
   | { readonly k: 'text' | 'thinking' | 'tool'; readonly t: string }
   | { readonly k: 'call'; readonly id: string; readonly kind: string; readonly title: string; readonly path?: string }

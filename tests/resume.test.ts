@@ -127,6 +127,7 @@ test('a first turn that ends before its spawn returns keeps its session and answ
     mode: 'default',
     description: 'd',
     session: 'pi-a1',
+    folder: '/repo',
     report: ANSWER,
     handedBack: false,
   })

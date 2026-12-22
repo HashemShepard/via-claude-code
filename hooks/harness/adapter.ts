@@ -13,7 +13,7 @@ export type Choice = {
   host?: string
 }
 
-export type Fork = { readonly session: string; readonly readOnly: boolean }
+export type Fork = { readonly session: string; readonly readOnly: boolean; readonly folder?: string }
 
 export type Adapter = {
   readonly name: string
