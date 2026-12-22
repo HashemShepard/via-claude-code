@@ -48,10 +48,10 @@ export const opencode = {
   tools: ['read'],
   thinking: 'offered',
   options: true,
-  forks: true,
+  forks: 'in place',
   defaultModel: false,
   models: 'opencode models lists them.',
-  start: ({ choice, prompt, session, root, steering, files, mode, agentId }) => {
+  start: ({ choice, prompt, session, root, steering, files, mode, agentId, fork }) => {
     const run = opencodeRun(choice, mode, agentId)
     const injected: Record<string, string> = run.agent
       ? { OPENCODE_CONFIG_CONTENT: JSON.stringify({ lsp: false, agent: { [run.agent]: READ } }) }
@@ -67,7 +67,11 @@ export const opencode = {
       model: choice.model,
       thinking: choice.thinking,
       options: choice.config,
-      ...(run.agent ? { config: { mode: run.agent }, env: { ...injected, OPENCODE_DISABLE_PROJECT_CONFIG: '1' } } : {}),
+      ...(run.agent
+        ? { config: { mode: run.agent }, env: { ...injected, OPENCODE_DISABLE_PROJECT_CONFIG: '1' } }
+        : fork?.readOnly && mode !== 'plan'
+          ? { config: { mode: 'build' } }
+          : {}),
     })
   },
   reopen: {

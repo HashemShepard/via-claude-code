@@ -8,7 +8,7 @@ export type PromptAdapter = {
   readonly tools?: readonly string[]
   readonly toolList?: string
   readonly options?: true
-  readonly forks?: true
+  readonly forks?: 'anywhere' | 'in place'
   readonly optionExample?: string
 }
 

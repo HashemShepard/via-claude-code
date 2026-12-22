@@ -1,5 +1,5 @@
 import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
-import type { Adapter, Choice, Mode } from '../harness/adapter'
+import type { Adapter, Choice, Fork, Mode } from '../harness/adapter'
 import { nearestModels } from '../harness/core/prompt'
 import { hostFrom } from '../harness/core/remote'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
@@ -32,7 +32,7 @@ export type RunInput = {
   signal: AbortSignal
   inbox: Inbox | undefined
   session: string | undefined
-  fork?: string | undefined
+  fork?: Fork | undefined
   block?: number
   guard: Readonly<Record<string, string>> | undefined
   mode: Mode
@@ -58,14 +58,14 @@ function opened($: Pick<EngineInterface, 'process'>, line: Pipe, requested: Prom
 async function relayed(
   $: Pick<EngineInterface, 'clock' | 'env' | 'plugin' | 'process' | 'fs'>,
   world: Pick<World, 'records' | 'peerMessages' | 'remotes'>,
-  run: { readonly agentId: string; readonly host?: string; readonly fork?: string | undefined },
+  run: { readonly agentId: string; readonly host?: string; readonly fork?: Fork | undefined },
   request: ProcessSpawnRequest,
 ): Promise<ProcessSpawnRequest> {
   const { agentId, host, fork } = run
   const title = world.records.get(agentId)?.description
   const data = host === undefined && (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined
   const extra = {
-    ...(fork ? { RELAY_FORK: fork } : {}),
+    ...(fork ? { RELAY_FORK: fork.session } : {}),
     ...(world.peerMessages ? { RELAY_PEER: '1' as const } : {}),
     ...(title ? { RELAY_TITLE: `via: ${title}` } : {}),
     ...(data ? { RELAY_TRACE: `${data}/traces/${agentId}-${await $.clock.now()}.jsonl` } : {}),
@@ -143,6 +143,7 @@ export async function* run(
     mode,
     installed,
     peer: world.peerMessages,
+    ...(fork ? { fork } : {}),
   })
   const type = `${$.plugin.name}:${adapter.name}`
   const line = inbox?.pipe ?? pipe()

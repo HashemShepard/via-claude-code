@@ -13,6 +13,8 @@ export type Choice = {
   host?: string
 }
 
+export type Fork = { readonly session: string; readonly readOnly: boolean }
+
 export type Adapter = {
   readonly name: string
   readonly bin: string
@@ -28,7 +30,7 @@ export type Adapter = {
   readonly toolList?: string
   readonly thinking: readonly string[] | 'offered'
   readonly options?: true
-  readonly forks?: true
+  readonly forks?: 'anywhere' | 'in place'
   readonly optionExample?: string
   readonly defaultModel: boolean
   readonly models?: string
@@ -65,6 +67,7 @@ export type Adapter = {
     mode: Mode
     installed?: string
     peer?: boolean
+    fork?: Fork
   }): ProcessSpawnRequest
   events(): (line: string) => Norm[]
 }

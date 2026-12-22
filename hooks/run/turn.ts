@@ -1,6 +1,6 @@
 import type { EngineInterface, StreamHook, TurnStepChunk, TurnStepResult } from 'claude-code'
 import { type AgentRecord, forgottenElsewhere, recordOf, updateRecord } from '../agents/record'
-import type { Adapter, Choice, Mode } from '../harness/adapter'
+import type { Adapter, Choice, Fork, Mode } from '../harness/adapter'
 import { strictest } from '../harness/core/norm'
 import { effortThinking, helpOf, isModel, type PromptSpec, promptOf } from '../harness/core/prompt'
 import { hostNeeded } from '../harness/hosted'
@@ -132,6 +132,12 @@ async function askedOf(turned: Turned, $: Engine, turn: Turn, defaultModel: stri
   return asked
 }
 
+async function askedFrom(turned: Turned, $: Engine, turn: Turn, defaultModel: string) {
+  const { w, agentId, adapter, record } = turned
+  const asked = await askedOf(turned, $, turn, defaultModel)
+  return typeof asked === 'string' ? asked : forked($, w, { agentId, adapter, record, asked })
+}
+
 async function mergedChoice(turned: Turned, $: Engine, asked: PromptSpec): Promise<Choice | string> {
   const { w, agentId, adapter, record } = turned
   const effort = effortThinking(adapter, (await $.agent.list()).find((a) => a.id === agentId)?.effort)
@@ -162,8 +168,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (record.session && !record.forgotten && (await forgottenElsewhere(w, $, agentId))) record.forgotten = true
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)
   const defaultModel = adapter.defaultModel ? w.defaultModel : ''
-  const read = await askedOf(turned, $, turn, defaultModel)
-  const from = typeof read === 'string' ? read : await forked($, w, { harness: adapter.name, record, asked: read })
+  const from = await askedFrom(turned, $, turn, defaultModel)
   if (typeof from === 'string') return yield* finish(turned, $, turn, from)
   const { asked, fork } = from
   const merged = await mergedChoice(turned, $, asked)
@@ -178,7 +183,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   }
   const ready = await harnessReady($, w, adapter, chosen.host)
   if (typeof ready === 'string') return yield* finish(turned, $, turn, ready)
-  await updateRecord(w, $, agentId, { report: '', handedBack: false })
+  await updateRecord(w, $, agentId, { report: '', handedBack: false, fork })
   if (record.forgotten) return yield* finish(turned, $, turn, forgottenText)
   const mode = record.mode as Mode
   return startJob(e.turnId, (signal) =>
@@ -193,7 +198,7 @@ type Drive = {
   agentId: string
   record: AgentRecord
   prompt: string
-  fork: string | undefined
+  fork: Fork | undefined
   chosen: Choice
   mode: Mode
   installed: string | undefined
@@ -235,7 +240,7 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
       signal,
       inbox,
       session,
-      fork: session === undefined ? drive.fork : undefined,
+      fork: session ? undefined : drive.fork,
       mode,
       installed,
       models,
@@ -245,7 +250,7 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
         turn.used = added(turn.used, usage)
       },
       save: async (id) => {
-        if (id !== session) await updateRecord(world, $, agentId, { session: id })
+        if (id !== session) await updateRecord(world, $, agentId, { session: id, fork: undefined })
       },
     })
     if (result.next === undefined) break
