@@ -110,7 +110,6 @@ const relayKinds: RelayHandlers = {
   steered: (state) => {
     state.live = true
     state.working = true
-    state.own.speaking = undefined
     return [{ k: 'steered' }, ...state.heldNotices.splice(0)]
   },
   interrupted: (state) => {

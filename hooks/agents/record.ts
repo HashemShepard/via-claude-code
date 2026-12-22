@@ -29,6 +29,7 @@ export type Records = {
 export const KEPT = 50
 const TRIES = 3
 const REPORT_KEPT = 16_000
+const REPORT_START = 4_000
 const keyOf = (agentId: string) => `agent:${agentId}`
 type Store = Pick<EngineInterface, 'store' | 'ui'>
 
@@ -85,12 +86,12 @@ function persist(world: Records, $: Store, write: () => Promise<void>): Promise<
   return world.writing
 }
 
+const shortened = (report: string): string =>
+  `${report.slice(0, REPORT_START)}…\n[middle part cut; the whole answer is in the transcript]\n…${report.slice(REPORT_START - REPORT_KEPT)}`
+
 function stored(record: AgentRecord): AgentRecord {
   const report = record.report
-  const saved =
-    report === undefined || report.length <= REPORT_KEPT
-      ? { ...record }
-      : { ...record, report: `[earlier part cut; the whole answer is in the transcript]\n…${report.slice(-REPORT_KEPT)}` }
+  const saved = report === undefined || report.length <= REPORT_KEPT ? { ...record } : { ...record, report: shortened(report) }
   delete saved.forgotten
   return saved
 }

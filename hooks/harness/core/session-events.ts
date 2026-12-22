@@ -102,7 +102,11 @@ const usageUpdate = (state: SessionState, update: Update<'usage_update'>): Norm[
   return [{ k: 'usage', usage: { input: update.used, cacheRead: 0, cacheWrite: 0, output: 0 } }]
 }
 
+const heard = (): Norm[] => [{ k: 'heard' }]
+
 const handlers: Handlers = {
+  user_message: heard,
+  user_message_chunk: heard,
   agent_message_chunk: agentMessageChunk,
   agent_message: agentMessage,
   agent_thought_chunk: agentThoughtChunk,

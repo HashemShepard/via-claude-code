@@ -4,6 +4,8 @@ export type Read = {
   agent_message_chunk: 'content' | 'messageId'
   agent_thought_chunk: 'content' | 'messageId'
   agent_message: 'messageId' | 'content'
+  user_message: never
+  user_message_chunk: never
   agent_thought: 'messageId' | 'content'
   state_update: 'state' | 'stopReason' | 'usage' | 'error'
   tool_call_update: 'toolCallId' | 'title' | 'kind' | 'status' | 'locations' | 'content' | 'rawOutput'

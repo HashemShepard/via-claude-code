@@ -14,6 +14,7 @@ export type RunState = {
   error: string
   lost: boolean
   steered: number
+  heard: boolean
   readonly compacting: Set<string>
   compacted: boolean
   readonly asks: Ask[]
@@ -38,6 +39,7 @@ export function runState(block: number): RunState {
     error: '',
     lost: false,
     steered: 0,
+    heard: false,
     compacting: new Set(),
     compacted: false,
     asks: [],
@@ -88,6 +90,13 @@ const onModel: Handler<'model'> = (state, _c, event) => {
 const onUsage: Handler<'usage'> = (state, _c, event) => {
   Object.assign(state.last, event.usage)
   state.error = ''
+  if (!state.heard) state.writer.answered()
+  return []
+}
+
+const onHeard: Handler<'heard'> = (state) => {
+  state.heard = true
+  state.writer.answered()
   return []
 }
 
@@ -98,12 +107,14 @@ const onUsed: Handler<'used'> = (state, ports, event) => {
 
 const onSteered: Handler<'steered'> = (state) => {
   state.steered += 1
+  state.writer.asked()
   return []
 }
 
 const onInterrupted: Handler<'interrupted'> = (state, ports) => {
   ports.interrupted()
   if (state.writer.report.trim() !== '') state.cut = true
+  state.writer.interrupted()
   return closeOpen(state, 'interrupted')
 }
 
@@ -140,7 +151,10 @@ const onLost: Handler<'lost'> = (state) => {
 
 const onText: Handler<'text'> = (s, _c, event) => [s.writer.text(event.t)]
 
-const onThinking: Handler<'thinking'> = (s, _c, event) => [s.writer.thinking(event.t)]
+const onThinking: Handler<'thinking'> = (state, _c, event) => {
+  if (!state.heard) state.writer.answered()
+  return [state.writer.thinking(event.t)]
+}
 
 const onCall: Handler<'call'> = (state, ports, event) => {
   state.open.set(event.id, event.title)
@@ -178,6 +192,7 @@ const onTool: Handler<'tool'> = (s, _c, event) => [s.writer.say(event.t)]
 
 const handlers: Handlers = {
   message: onMessage,
+  heard: onHeard,
   session: onSession,
   model: onModel,
   text: onText,

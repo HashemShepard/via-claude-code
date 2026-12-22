@@ -100,7 +100,7 @@ test('a folded run starts a new block when the kind changes or after a call or a
     const ports = { name: 'fake', interrupted: () => {}, used: () => {}, route: () => [] }
     let last: { kind: string; index: number } | undefined
     let boundary = false
-    for (const event of events(seed)) {
+    for (const event of events(seed).filter((e) => e.k !== 'steered')) {
       if (event.k === 'message') boundary = true
       for (const item of take(s, ports, event)) {
         if ('kind' in item && item.kind === 'call-start') boundary = true

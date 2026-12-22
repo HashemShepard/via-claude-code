@@ -355,8 +355,6 @@ test("a subagent's model is read from its config option's configId and category"
 })
 
 const NOTHING: readonly Update[] = [
-  { sessionUpdate: 'user_message', messageId: 'u', content: [text('hi')] },
-  { sessionUpdate: 'user_message_chunk', messageId: 'u', content: text('hi') },
   { sessionUpdate: 'cursor_update', cursorId: 'c' },
   { sessionUpdate: 'replay_complete' },
   { sessionUpdate: 'prompt_suggestions_update', suggestions: [] },
@@ -368,6 +366,11 @@ for (const update of NOTHING) {
     expect(begin()(line(update))).toEqual([])
   })
 }
+
+test('a message the harness read is marked, without its text', () => {
+  expect(begin()(line({ sessionUpdate: 'user_message', messageId: 'u', content: [text('hi')] }))).toEqual([{ k: 'heard' }])
+  expect(begin()(line({ sessionUpdate: 'user_message_chunk', messageId: 'u', content: text('hi') }))).toEqual([{ k: 'heard' }])
+})
 
 test('a git patch drops its headers, and keeps in-hunk lines that start like them, across sections', () => {
   const parse = begin()

@@ -38,7 +38,8 @@ export function finish(args: FinishArgs): Finished {
     report = partial ? `${partial}\n\n${text}` : text
     chunks.push(args.writer.say(partial ? `\n\n${text}` : `${emptyPrefix}${text}`))
   }
-  if (!args.writer.spoke && report.trim()) chunks.push(args.writer.say(report.trim()))
+  const unsaid = args.writer.unsaid
+  if (unsaid) chunks.push(args.writer.say(unsaid))
   add(args.stopped === 'limit' ? `${args.name} ran past ${args.timeoutMinutes} minutes and was stopped.` : undefined, '')
   add(args.notices.join('\n'), '')
   add(args.failure, '\n')

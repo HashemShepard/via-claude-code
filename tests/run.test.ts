@@ -561,9 +561,7 @@ test('only the last assistant message is the answer', async ($, on) => {
     { relay: 'steered' },
     say('msg_1', 'first'),
     used(1),
-    stopped('end_turn', { outputTokens: 1 }),
     { relay: 'model', name: 'openrouter/kimi-2' },
-    { relay: 'steered' },
     say('msg_2', 'second'),
     used(2),
     stopped('end_turn', { outputTokens: 2 }),
@@ -582,6 +580,29 @@ test('only the last assistant message is the answer', async ($, on) => {
     cache_read_input_tokens: 0,
     cache_creation_input_tokens: 0,
   })
+})
+
+test('an answer finished before a message was read is in the last text block, which is all Claude Code hands on', async ($, on) => {
+  const both = [
+    { relay: 'session', sessionId: 'pi-a1' },
+    { relay: 'model', name: 'openrouter/kimi' },
+    { relay: 'steered' },
+    say('msg_1', 'FIND'),
+    { relay: 'steered' },
+    say('msg_1', 'INGS'),
+    used(1),
+    say('msg_1', 'FOUR'),
+    used(2),
+    stopped('end_turn', { outputTokens: 2 }),
+  ]
+  arrange(on, [], [{ stream: 'stdout', text: `${both.map((e) => JSON.stringify(e)).join('\n')}\n` }])
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const { chunks, result } = await run($)
+  const whole = 'FOUR\n\nWritten before your last message:\n\nFINDINGS\n\n— answered by pi, openrouter/kimi'
+  const texts = chunks.filter((c) => c.kind === 'text')
+  const last = texts.filter((c) => c.index === texts.at(-1)?.index)
+  expect(last.map((c) => c.text).join('')).toBe(whole)
+  expect(result.answer).toBe(whole)
 })
 
 test('two usage events report only the last model call', async ($, on) => {
