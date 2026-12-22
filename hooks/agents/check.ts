@@ -1,18 +1,25 @@
 import { checkCommand, checked, HOST_VALUE, type Host, hostFrom, ssh } from '../harness/core/remote'
 import { HARNESSES } from '../harness/harnesses'
+import { keepHosted } from '../harness/hosted'
 import { onPath } from '../harness/install'
 import { type Engine, failed, listed, type Outcome } from './subject'
 
-type Reach = Pick<Engine, 'process' | 'env' | 'fs'>
+type Reach = Pick<Engine, 'process' | 'env' | 'fs' | 'store'>
 
 const OLDEST_NODE = 22
 const NPM_USERS = listed(HARNESSES.filter((harness) => 'install' in harness).map((harness) => harness.name))
 
-async function absentHere($: Reach, dest: string, names: readonly string[]): Promise<string[]> {
+async function onlyThere($: Reach, dest: string, names: readonly string[]): Promise<string[]> {
   const here = await Promise.all(HARNESSES.map(async ({ name, bin }) => !names.includes(name) || (await onPath($, bin))))
-  return HARNESSES.filter((_, at) => !here[at]).map(
-    ({ name }) =>
-      `${name} is on ${dest} but not on this machine, so there is no via:${name} agent: install it here too, then restart Claude Code.`,
+  const absent = HARNESSES.filter((_, at) => !here[at]).map(({ name }) => name)
+  const kept = await keepHosted($, dest, absent).then(
+    () => true,
+    () => false,
+  )
+  return absent.map((name) =>
+    kept
+      ? `${name} is on ${dest} but not on this machine: via offers a via:${name} agent for it from your next Claude Code session on.`
+      : `${name} is on ${dest} but not on this machine, and via could not save that to offer a via:${name} agent for it.`,
   )
 }
 
@@ -43,7 +50,7 @@ async function reportOn($: Reach, { dest, folder }: Host, found: ReadonlyMap<str
     npm: found.get('npm'),
     folder: found.get('folder'),
     harnesses,
-    problems: [...problems(found, folder, names.length), ...(await absentHere($, dest, names))],
+    problems: [...problems(found, folder, names.length), ...(await onlyThere($, dest, names))],
     unchecked: "whether each harness is signed in there: a run's first turn says so if it isn't.",
   }
   return { result: JSON.stringify(report, null, 1) }

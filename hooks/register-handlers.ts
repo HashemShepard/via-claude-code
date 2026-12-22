@@ -2,6 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
 import { recordOf } from './agents/record'
 import { descriptionOf } from './harness/core/prompt'
+import { hostsOf } from './harness/hosted'
 import { onPath } from './harness/install'
 import { cachedModels, refreshModels } from './harness/models'
 import { waitChild } from './nested/core/children'
@@ -19,6 +20,8 @@ import type { World } from './world'
 const AGENTS = 'mcp__via__agents'
 const CLAUDE = /claude|opus|sonnet|haiku|fable/i
 const KEPT = 4
+const hostWords = (hosts: readonly string[]) =>
+  hosts.length === 0 ? '' : ` Not on this machine: start the prompt with a ${hosts.map((dest) => `\`host: ${dest}\``).join(' or ')} line.`
 const DROPPED = "Earlier steps of this run were dropped from Claude Code's copy; the harness still has them."
 
 const RAISED = String(1e9)
@@ -73,13 +76,16 @@ export function onStarting(on: On, world: World): void {
     await $.tool
       .register({ ...AGENTS_SPEC, isDeferred: true })
       .catch((error: unknown) => $.ui.log(`via could not add its agents tool: ${String(error)}`))
+    const hosts = await hostsOf($)
     for (const adapter of world.adapters.values()) {
-      if (!(await onPath($, adapter.bin))) continue
+      const here = await onPath($, adapter.bin)
+      const elsewhere = here ? [] : hosts(adapter.name)
+      if (!here && elsewhere.length === 0) continue
       const models = await cachedModels($, adapter, world.defaultModel)
-      void refreshModels($, adapter).catch(() => undefined)
+      if (here) void refreshModels($, adapter).catch(() => undefined)
       await $.agent.register({
         name: adapter.name,
-        description: descriptionOf(adapter, models),
+        description: `${descriptionOf(adapter, models)}${hostWords(elsewhere)}`,
         prompt: notActivePrompt(adapter.name),
         tools: [world.tool, 'Agent', 'SendMessage'],
         model: adapter.name,
