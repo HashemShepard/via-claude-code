@@ -28,7 +28,7 @@ export const vibe = {
   steer: true,
   defaultModel: false,
   models:
-    "vibe has no command that lists models: it offers those of the person's Mistral plan, and a refused model line names them. An effort is saved as Vibe's own thinking default for that model.",
+    "It offers the models of the person's Mistral plan; a refused model line names them. An effort is saved as Vibe's own default for that model.",
   relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(VIBE, {

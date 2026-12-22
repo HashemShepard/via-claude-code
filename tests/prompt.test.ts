@@ -144,14 +144,17 @@ test('a pi-help line with a task still answers HELP, case-insensitively, without
   expect(result.answer).toBe(HELP)
 })
 
-test('an invalid pi header line answers with its reason and then HELP', async ($, on) => {
+test('an invalid pi header line answers with its reason and what to do next, not the whole help page', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'pi-tool: read\ngo' })
   const { result } = await run($)
   expect(spawns).toEqual([])
   expect(result.answer.startsWith('Invalid pi prompt line "pi-tool: read": unknown key')).toBe(true)
-  expect(result.answer).toContain(HELP)
+  expect(
+    result.answer.endsWith('\n\nNothing ran. Fix that line and send the task again; a prompt of just `via-help` lists every option.'),
+  ).toBe(true)
+  expect(result.answer).not.toContain('Model precedence')
 })
 
 test('a header of model and tools lines is all passed and stripped, with effort setting thinking', async ($, on) => {
@@ -237,18 +240,20 @@ test('help is generated from the adapter fields', () => {
   const stubHelp = helpOf(STUB, [])
   expect(stubHelp).toContain('refused: stub cannot enforce read-only tools')
   expect(stubHelp).toContain(
-    "effort (not a line) the Agent tool's effort parameter sets stub's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves stub's own default.",
+    "effort (not a line) the Agent tool's effort parameter sets stub's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves stub's own default. A follow-up message can't change it: start a new agent for another effort.",
   )
   expect(stubHelp).toContain('no mid-run steering')
   expect(stubHelp).toContain('— answered by stub')
   expect(HELP).toContain(
-    "effort (not a line) the Agent tool's effort parameter sets pi's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves pi's own default.",
+    "effort (not a line) the Agent tool's effort parameter sets pi's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves pi's own default. A follow-up message can't change it: start a new agent for another effort.",
   )
   expect(HELP).not.toContain('thinking: high')
   expect(helpOf(muse, [])).toContain("effort (not a line) refused: muse takes no thinking level; leave the Agent tool's effort out.")
   expect(descriptionOf(pi, [])).not.toContain('thinking: high')
   expect(HELP).toContain('passed to pi as its tool list')
-  expect(HELP).toContain('a list of only read, grep, find, ls is read-only; any other, such as -bash,read, can edit, except in plan mode')
+  expect(HELP).toContain(
+    'comma-separated, with no spaces. read,grep,find,ls or fewer of them is read-only; any other, such as -bash,read, can edit, except in plan mode',
+  )
   expect(HELP).toContain('at its next step')
   expect(HELP).toContain('interrupt:')
 })
@@ -281,7 +286,7 @@ test("agy's help and description say it steers mid-run and takes interrupt:, and
   expect(help).toContain('at its next step')
   expect(help).toContain('interrupt:')
   expect(help).toContain(
-    "effort (not a line) the Agent tool's effort parameter sets agy's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves agy's own default.",
+    "effort (not a line) the Agent tool's effort parameter sets agy's thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves agy's own default. A follow-up message can't change it: start a new agent for another effort.",
   )
   expect(descriptionOf(agy, [])).toContain('steers it mid-run')
 })
@@ -375,7 +380,7 @@ test('an effort line is refused without spawning the harness, naming the Agent t
   const { result } = await run($)
   expect(spawns).toEqual([])
   expect(result.answer).toContain(
-    'Invalid pi prompt line "effort: high": effort: is not a prompt line: set the Agent tool\'s effort parameter instead (low, medium, high, xhigh, max).',
+    'Invalid pi prompt line "effort: high": effort: is not a prompt line: set the Agent tool\'s effort parameter instead (low, medium, high, xhigh, max). An agent keeps the effort it started with, so start a new one to set another.',
   )
   expect(promptOf('codex-effort: high\ngo', codex).error).toContain(
     "effort: is not a prompt line: set the Agent tool's effort parameter instead",
@@ -405,13 +410,13 @@ test('a mode line is refused without spawning the harness, naming the permission
 test('a description leads with the model line and effort, says once whose mode the agent runs in, and offers tools: read as an extra', () => {
   const described = descriptionOf(codex, ['gpt-6-luna'])
   const at = (text: string) => described.indexOf(text)
-  expect(at('`model: gpt-6-luna`')).toBeGreaterThan(0)
-  expect(at("the Agent tool's effort parameter")).toBeGreaterThan(at('`model: gpt-6-luna`'))
+  expect(at('`model: <id>` (gpt-6-luna)')).toBeGreaterThan(0)
+  expect(at("the Agent tool's `effort`")).toBeGreaterThan(at('`model: <id>`'))
   expect(
     at(
-      "It runs in the user's Claude Code permission mode (bypass: no sandbox, no permission prompts); only a `tools: read` line changes it, making the run read-only.",
+      "It runs in the user's Claude Code permission mode (bypass: no sandbox, no prompts); only a `tools: read` line changes it, to read-only.",
     ),
-  ).toBeGreaterThan(at("the Agent tool's effort parameter"))
+  ).toBeGreaterThan(at("the Agent tool's `effort`"))
   expect(described.split('permission mode').length).toBe(2)
   expect(described).not.toContain('write')
   expect(descriptionOf(muse, [])).not.toContain('effort')
@@ -421,7 +426,7 @@ test('a description leads with the model line and effort, says once whose mode t
   expect(promptOf('tools: read\ngo', mcode).error).toBe(
     'Invalid mcode prompt line "tools: read": mcode cannot enforce read-only tools, so a tools line is refused.',
   )
-  expect(descriptionOf(pi, [])).toContain('only a read-only `tools:` line changes it')
+  expect(descriptionOf(pi, [])).toContain('only a `tools: read,grep,find,ls` line (or fewer) changes it, to read-only')
 })
 
 test('help puts effort and mode before the optional tools line, and marks both as not prompt lines', () => {
@@ -447,4 +452,46 @@ test('help keeps the existing mode wording for other harnesses and states plan r
   expect(helpOf(codex, [])).toContain('Plan: its own plan mode, or read-only where it has none.')
   expect(helpOf(pi, [])).toContain('Plan: its own plan mode, or read-only where it has none.')
   expect(helpOf(mcode, [])).toContain('Plan: refused (no enforceable read-only mode).')
+})
+
+test('a description names the tool that reports what is left of the plan, only for a harness that reports it', () => {
+  for (const adapter of [agy, claude, codex])
+    expect(descriptionOf(adapter, [])).toContain('`mcp__via__agents` (action usage) reports what is left of its plan.')
+  for (const adapter of [pi, opencode, muse, mcode, vibe]) expect(descriptionOf(adapter, [])).not.toContain('mcp__via__agents')
+})
+
+test("a description lists up to 12 models, and past that gives an example and the harness's own way to list them", () => {
+  const ids = Array.from({ length: 13 }, (_, i) => `m${i + 1}`)
+  const few = descriptionOf(opencode, ids.slice(0, 12))
+  expect(few).toContain(`\`model: <id>\` (${ids.slice(0, 12).join(', ')})`)
+  expect(few).not.toContain('opencode models lists them.')
+  const many = descriptionOf(opencode, ids)
+  expect(many).toContain('such as `model: m1`')
+  expect(many).toContain('opencode models lists them.')
+  expect(many).not.toContain('m2')
+  expect(descriptionOf(opencode, [])).toContain('opencode models lists them.')
+})
+
+test('config: is shown with a value the harness takes, and with none where via knows none', () => {
+  expect(descriptionOf(codex, [])).toContain('`config: fast-mode=fast` sets a model option; read-only runs take none.')
+  expect(descriptionOf(claude, [])).toContain('`config: fast=true` sets a model option.')
+  expect(descriptionOf(opencode, [])).toContain('`config: <option>=<value>` sets a model option; read-only runs take none.')
+  for (const adapter of [pi, agy, muse, vibe]) expect(descriptionOf(adapter, [])).not.toContain('config:')
+  expect(helpOf(codex, [])).toContain('such as fast-mode=fast.')
+  expect(helpOf(claude, [])).toContain('such as fast=true.')
+  expect(helpOf(opencode, [])).not.toContain('fast')
+  expect(promptOf('config: fast\ngo', claude).error).toContain('expected <option>=<value>, such as fast=true, or <option>= to drop it.')
+  expect(promptOf('config: fast\ngo', opencode).error).toContain('expected <option>=<value>, or <option>= to drop it.')
+})
+
+test('help says an option the model lacks is skipped, and a value it does not offer fails the run', () => {
+  expect(helpOf(codex, [])).toContain(
+    'an option the model does not offer is skipped with a warning naming those it does; a value the option does not offer fails the run, naming those it does;',
+  )
+})
+
+test('help says via adds the answered-by line, so nobody asks the agent for it', () => {
+  expect(helpOf(codex, [])).toContain(
+    'via itself ends a genuine answer with — answered by codex, <model>: never ask the agent for that line.',
+  )
 })

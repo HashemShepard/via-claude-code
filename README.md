@@ -75,7 +75,7 @@ flowchart LR
   relay <-- ACP --> harness[Codex, OpenCode, pi, ...]
 ```
 
-- A new harness is one adapter file in `hooks/harness/adapters/`. `via:claude` is 70 lines, with no relay change.
+- A new harness is one adapter file in `hooks/harness/adapters/`. `via:claude` needed no relay change.
 - Another lead, such as via for Codex, would replace only the client layer.
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -52,6 +52,7 @@ export const codex = {
   tools: ['read'],
   thinking: 'offered',
   options: true,
+  optionExample: 'fast-mode=fast',
   steer: true,
   defaultModel: false,
   relay: {

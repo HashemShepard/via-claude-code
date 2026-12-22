@@ -170,7 +170,7 @@ test("a description names the harness's first model from its last listing, and t
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
   await stored
   expect(cwds).toEqual(['/home/u'])
-  expect(described[0]).toContain('`model: gpt-6-luna`')
+  expect(described[0]).toContain('`model: <id>` (gpt-6-luna)')
   expect(store.get('models.codex')).toEqual(['gpt-6.1-sol'])
 })
 
@@ -234,7 +234,7 @@ test(
     })
     await $.session.start({ cwd: '/', surface: null, isInteractive: false })
     await stored
-    expect(described[0]).toContain('`model: openrouter/kimi`')
+    expect(described[0]).toContain('`model: <id>` (openrouter/kimi)')
     expect(store.get('models.pi')).toEqual(['openrouter/deepseek/v4', 'openrouter/~anthropic/claude-fable-latest'])
   },
 )

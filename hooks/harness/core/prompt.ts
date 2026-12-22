@@ -8,6 +8,7 @@ export type PromptAdapter = {
   readonly tools?: readonly string[]
   readonly toolList?: string
   readonly options?: true
+  readonly optionExample?: string
 }
 
 export type HelpAdapter = PromptAdapter & {
@@ -17,6 +18,7 @@ export type HelpAdapter = PromptAdapter & {
   readonly steer: boolean
   readonly defaultModel: boolean
   readonly models?: string
+  readonly usage?: unknown
 }
 
 const VALUE = {
@@ -43,6 +45,7 @@ export type PromptSpec = {
 export const isModel = (value: string) => VALUE.model.test(value)
 
 const LISTED = 30
+const DESCRIBED = 12
 
 function helpName(line: string, adapter: PromptAdapter): boolean {
   const name = HELP_LINE.exec(line)?.[1]?.toLowerCase()
@@ -66,7 +69,7 @@ const NOT_A_LINE: Record<string, (adapter: PromptAdapter) => string> = {
   thinking: () => THINKING_GONE,
   effort: (adapter) =>
     takesEffort(adapter)
-      ? "effort: is not a prompt line: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max)."
+      ? "effort: is not a prompt line: set the Agent tool's effort parameter instead (low, medium, high, xhigh, max). An agent keeps the effort it started with, so start a new one to set another."
       : `effort: is not a prompt line: ${adapter.name} takes no thinking level; leave the Agent tool's effort out.`,
   mode: (adapter) =>
     `mode: is not a prompt line: ${adapter.name} runs in your Claude Code permission mode${adapter.readOnly === 'none' ? '' : '; add tools: read for a read-only run'}.`,
@@ -97,12 +100,14 @@ function heldOf(line: string, adapter: PromptAdapter): Held {
   return { key, value: neutral?.[2] ?? alias?.[3] ?? '', label: neutral ? key : `${adapter.name}-${key}` }
 }
 
+const suchAs = (adapter: PromptAdapter) => (adapter.optionExample ? `, such as ${adapter.optionExample}` : '')
+
 function whyRefused(held: Held, adapter: PromptAdapter): string | undefined {
   if (Object.hasOwn(NOT_A_LINE, held.key)) return NOT_A_LINE[held.key]?.(adapter)
   if (!Object.hasOwn(VALUE, held.key)) return unknownKey(adapter)
   if (!VALUE[held.key as PromptKey].test(held.value))
     return held.key === 'config'
-      ? 'expected <option>=<value>, such as fast-mode=on, or <option>= to drop it.'
+      ? `expected <option>=<value>${suchAs(adapter)}, or <option>= to drop it.`
       : held.key === 'host'
         ? 'expected <host> or <host>:<folder>, as ssh names the host, such as me@box:~/app.'
         : 'expected one whitespace-free value.'
@@ -183,14 +188,14 @@ export function effortThinking(adapter: PromptAdapter, effort: unknown): { reado
 function effortLine(adapter: HelpAdapter): string {
   const name = adapter.name
   return takesEffort(adapter)
-    ? `effort (not a line) the Agent tool's effort parameter sets ${name}'s thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves ${name}'s own default.`
+    ? `effort (not a line) the Agent tool's effort parameter sets ${name}'s thinking level (low, medium, high, xhigh, max); one the model does not offer is refused, naming those it does; none leaves ${name}'s own default. A follow-up message can't change it: start a new agent for another effort.`
     : `effort (not a line) refused: ${name} takes no thinking level; leave the Agent tool's effort out.`
 }
 
 function configLines(adapter: HelpAdapter): string[] {
   return adapter.options
     ? [
-        `config: <id>=<v>    one of ${adapter.name}'s own options that tune its model, such as fast-mode=on; one per line. Any other, such as a mode, is refused; one the model does not offer is skipped with a warning naming those it does; <id>= drops a held one; a read-only run takes none.`,
+        `config: <id>=<v>    one of ${adapter.name}'s own options that tune its model, one per line${suchAs(adapter)}. Any other, such as a mode, is refused; an option the model does not offer is skipped with a warning naming those it does; a value the option does not offer fails the run, naming those it does; <id>= drops a held one; a read-only run takes none.`,
       ]
     : []
 }
@@ -221,23 +226,37 @@ export function helpOf(adapter: HelpAdapter, models: readonly string[]): string 
     ...configLines(adapter),
     ...hostLines(adapter),
     ...steerLines(adapter),
-    `A genuine answer ends with — answered by ${adapter.name}, <model>. Example:`,
+    `via itself ends a genuine answer with — answered by ${adapter.name}, <model>: never ask the agent for that line.`,
+    'Example:',
   ]
   if (models[0]) lines.push(`model: ${models[0]}`)
   lines.push('Review the error handling in src/api.')
   return lines.join('\n')
 }
 
+function modelWords(adapter: HelpAdapter, models: readonly string[]): string {
+  const effort = takesEffort(adapter) ? ", and the thinking level with the Agent tool's `effort`" : ''
+  const pick = 'Pick the model with a first prompt line'
+  if (models.length > 0 && models.length <= DESCRIBED) return `${pick} \`model: <id>\` (${models.join(', ')})${effort}.`
+  return `${pick} such as \`model: ${models[0] ?? '<id>'}\`${effort}.${adapter.models ? ` ${adapter.models}` : ''}`
+}
+
+function configWords(adapter: HelpAdapter): string {
+  if (!adapter.options) return ''
+  const readOnly = adapter.readOnly === 'none' ? '' : '; read-only runs take none'
+  return ` \`config: ${adapter.optionExample ?? '<option>=<value>'}\` sets a model option${readOnly}.`
+}
+
 export function descriptionOf(adapter: HelpAdapter, models: readonly string[]): string {
-  const effort = takesEffort(adapter) ? ", and the thinking level with the Agent tool's effort parameter" : ''
   const tail =
     adapter.readOnly === 'none'
       ? 'no prompt line changes it'
       : adapter.tools
-        ? 'only a `tools: read` line changes it, making the run read-only'
-        : 'only a read-only `tools:` line changes it'
-  const steer = adapter.steer ? ' SendMessage steers it mid-run; one starting `interrupt:` stops its current step first.' : ''
-  return `${adapter.about} Pick the model with a first prompt line such as \`model: ${models[0] ?? '<id>'}\`${effort}. It runs in the user's Claude Code permission mode (bypass: no sandbox, no permission prompts); ${tail}. A prompt of just \`via-help\` lists every option.${steer}`
+        ? 'only a `tools: read` line changes it, to read-only'
+        : 'only a `tools: read,grep,find,ls` line (or fewer) changes it, to read-only'
+  const steer = adapter.steer ? ' SendMessage steers it mid-run; one starting `interrupt:` stops its step first.' : ''
+  const plan = adapter.usage ? ' `mcp__via__agents` (action usage) reports what is left of its plan.' : ''
+  return `${adapter.about} ${modelWords(adapter, models)}${configWords(adapter)}${plan} It runs in the user's Claude Code permission mode (bypass: no sandbox, no prompts); ${tail}. A prompt of just \`via-help\` lists every option.${steer}`
 }
 
 export function nearestModels(asked: string, models: readonly string[], count = 3): string[] {

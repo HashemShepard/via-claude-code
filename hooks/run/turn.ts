@@ -19,6 +19,8 @@ import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
 import { remoteReady } from './remote'
 import { cutOff, type RunResult, run } from './run'
 
+const NOTHING_RAN = 'Nothing ran. Fix that line and send the task again; a prompt of just `via-help` lists every option.'
+
 type StepHook = StreamHook<'turn.step'>
 type Engine = Parameters<StepHook>[0]
 type Step = Parameters<StepHook>[1]
@@ -130,7 +132,7 @@ async function askedOf(turned: Turned, $: Engine, turn: Turn, defaultModel: stri
   }
   const asked = promptOf(turn.prompt, adapter)
   if (asked.help) return helpOf(adapter, await cachedModels($, adapter, w.defaultModel))
-  if (asked.error !== undefined) return `${asked.error}\n\n${helpOf(adapter, await cachedModels($, adapter, w.defaultModel))}`
+  if (asked.error !== undefined) return `${asked.error}\n\n${NOTHING_RAN}`
   return asked
 }
 

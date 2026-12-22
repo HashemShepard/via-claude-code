@@ -28,6 +28,7 @@ export type Adapter = {
   readonly toolList?: string
   readonly thinking: readonly string[] | 'offered'
   readonly options?: true
+  readonly optionExample?: string
   readonly steer: boolean
   readonly defaultModel: boolean
   readonly models?: string

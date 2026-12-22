@@ -1529,7 +1529,7 @@ test('a config line that is not <option>=<value> is refused, with no spawn', asy
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'config: fast-mode\ngo' })
   const { result } = await runTurn($)
   expect(spawns).toHaveLength(0)
-  expect(result.answer).toContain('expected <option>=<value>, such as fast-mode=on, or <option>= to drop it.')
+  expect(result.answer).toContain('expected <option>=<value>, such as fast-mode=fast, or <option>= to drop it.')
 })
 
 test('a lost session is forgotten, so the next message starts fresh', async ($, on) => {
