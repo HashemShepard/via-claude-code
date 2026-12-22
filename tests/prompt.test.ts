@@ -7,6 +7,7 @@ import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
 import { omp } from '../hooks/harness/adapters/omp'
 import { opencode } from '../hooks/harness/adapters/opencode'
+import { perch } from '../hooks/harness/adapters/perch'
 import { pi } from '../hooks/harness/adapters/pi'
 import { vibe } from '../hooks/harness/adapters/vibe'
 import { descriptionOf, helpOf, nearestModels, promptOf } from '../hooks/harness/core/prompt'
@@ -270,7 +271,7 @@ test('help and description say every ACP harness steers mid-run and takes interr
 })
 
 test('the description says via-help is a prompt to send, not a command to run', () => {
-  for (const adapter of [pi, omp, codex, opencode, agy, muse, mcode, claude, vibe, STUB]) {
+  for (const adapter of [pi, omp, codex, opencode, agy, muse, mcode, claude, vibe, perch, STUB]) {
     expect(descriptionOf(adapter, [])).toContain('A prompt of just `via-help` lists every option.')
   }
 })
@@ -449,7 +450,7 @@ test('help keeps the existing mode wording for other harnesses and states plan r
 })
 
 test('a description names the tool that reports what is left of the plan, only for a harness that reports it', () => {
-  for (const adapter of [agy, claude, codex])
+  for (const adapter of [agy, claude, codex, perch])
     expect(descriptionOf(adapter, [])).toContain('`mcp__via__agents` (action usage) reports what is left of its plan.')
   for (const adapter of [pi, opencode, muse, mcode, vibe]) expect(descriptionOf(adapter, [])).not.toContain('mcp__via__agents')
 })
@@ -470,7 +471,7 @@ test('config: is shown with a value the harness takes, and with none where via k
   expect(descriptionOf(codex, [])).toContain('`config: fast-mode=fast` sets a model option; read-only runs take none.')
   expect(descriptionOf(claude, [])).toContain('`config: fast=true` sets a model option.')
   expect(descriptionOf(opencode, [])).toContain('`config: <option>=<value>` sets a model option; read-only runs take none.')
-  for (const adapter of [pi, agy, muse, vibe]) expect(descriptionOf(adapter, [])).not.toContain('config:')
+  for (const adapter of [pi, agy, muse, vibe, perch]) expect(descriptionOf(adapter, [])).not.toContain('config:')
   expect(helpOf(codex, [])).toContain('such as fast-mode=fast.')
   expect(helpOf(claude, [])).toContain('such as fast=true.')
   expect(helpOf(opencode, [])).not.toContain('fast')
