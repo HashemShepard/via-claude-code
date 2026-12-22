@@ -176,7 +176,7 @@ test('a prompt goes to perch on stdin, so one that starts with dashes or is long
   assert.equal(shimRun.ran()[0]?.argv[1], '-')
   assert.equal(shimRun.ran()[0]?.stdin, 'file')
   const chunk = shimRun.messages.find((message) => message.method === 'session/update')
-  assert.equal(chunk?.params?.update?.content.text, `reply to ${text}`)
+  assert.equal(chunk?.params?.update?.content?.text, `reply to ${text}`)
   shimRun.end()
   await shimRun.exited
 })
