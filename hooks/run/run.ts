@@ -1,7 +1,7 @@
 import type { Child, EngineInterface, ProcessSpawnRequest, TurnStepChunk } from 'claude-code'
 import type { Adapter, Choice, Fork, Mode } from '../harness/adapter'
 import { nearestModels } from '../harness/core/prompt'
-import { hostFrom } from '../harness/core/remote'
+import { hostFrom, type RelayRequest } from '../harness/core/remote'
 import type { InboxLine, RelayEnv } from '../harness/core/wire-relay'
 import { closeChildren, nestedFor, route } from '../nested/core/children'
 import type { Inbox } from '../questions/state'
@@ -129,13 +129,18 @@ function hostOf(
   }
 }
 
+function withoutLogin(request: RelayRequest): RelayRequest {
+  const { RELAY_LOGIN_UNLESS: _, ...env } = request.env ?? {}
+  return { ...request, env }
+}
+
 export async function* run(
   world: World,
   adapter: Adapter,
   $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui' | 'agent' | 'store'>,
   { agentId, choice, prompt, signal, inbox, session, fork, block = 0, guard, mode, installed, models = [], save, used }: RunInput,
 ): AsyncGenerator<TurnStepChunk | Mark, RunResult> {
-  const request = adapter.start({
+  const started = adapter.start({
     choice,
     prompt,
     session,
@@ -149,6 +154,7 @@ export async function* run(
     peer: world.peerMessages,
     ...(fork ? { fork } : {}),
   })
+  const request = world.interactive ? started : withoutLogin(started)
   const type = `${$.plugin.name}:${adapter.name}`
   const line = inbox?.pipe ?? pipe()
   if (world.stdins.has(agentId)) closeChildren(world, agentId, STOPPED)

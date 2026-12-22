@@ -209,6 +209,12 @@ export function question(event: Extract<Heard, { relay: 'question' }>): Question
       : undefined
   }
   return event.mode === 'form' && isRecord(event.requestedSchema)
-    ? { id: event.id, mode: 'form', message, requestedSchema: shownSchema(event.requestedSchema) as Record<string, unknown> }
+    ? {
+        id: event.id,
+        mode: 'form',
+        message,
+        requestedSchema: shownSchema(event.requestedSchema) as Record<string, unknown>,
+        ...(event.person === true ? { person: true as const } : {}),
+      }
     : undefined
 }

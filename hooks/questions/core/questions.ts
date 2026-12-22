@@ -129,7 +129,7 @@ function shownFits(asked: Asked, offer: boolean): boolean {
 }
 
 export function planOf(question: Question, harness: string, offer: boolean): Plan | undefined {
-  if (question.mode !== 'form') return undefined
+  if (question.mode !== 'form' || question.person) return undefined
   const fields = fieldsOf(question.requestedSchema)
   if (fields === undefined) return undefined
   const sinks = linkSinks(fields)

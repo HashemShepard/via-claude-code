@@ -11,7 +11,13 @@ const shown = (request: Elicitation): RelayQuestion => {
     const { message, url, elicitationId } = request as Url
     return { mode: 'url', message, url, elicitationId }
   }
-  return { mode: 'form', message: request.message, requestedSchema: 'requestedSchema' in request ? request.requestedSchema : undefined }
+  const via = request._meta?.via as { person?: unknown } | undefined
+  return {
+    mode: 'form',
+    message: request.message,
+    requestedSchema: 'requestedSchema' in request ? request.requestedSchema : undefined,
+    ...(via?.person === true ? { person: true as const } : {}),
+  }
 }
 
 const web = (url: unknown) => {

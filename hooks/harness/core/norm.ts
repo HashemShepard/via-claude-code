@@ -50,7 +50,7 @@ export type Ask = {
 }
 
 export type Question = { readonly id: string; readonly message: string } & (
-  | { readonly mode: 'form'; readonly requestedSchema: Readonly<Record<string, unknown>> }
+  | { readonly mode: 'form'; readonly requestedSchema: Readonly<Record<string, unknown>>; readonly person?: true }
   | { readonly mode: 'url'; readonly url: string; readonly elicitationId: string }
 )
 

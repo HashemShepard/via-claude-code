@@ -14,7 +14,7 @@ export type Platform = {
   stillRunning(pids: readonly number[]): number[]
 }
 
-const harnessEnv = (extra: Readonly<Record<string, string>>) => ({
+export const harnessEnv = (extra: Readonly<Record<string, string>>) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('RELAY_'))),
   ...extra,
 })
@@ -110,5 +110,7 @@ export const createWin32 = (host: Win32Host = {}): Platform => {
 }
 
 const win32: Platform = createWin32()
+
+export const commandOf = (bin: string): string => (process.platform === 'win32' ? resolveCommand(bin) : bin)
 
 export const platform: Platform = process.platform === 'win32' ? win32 : posix

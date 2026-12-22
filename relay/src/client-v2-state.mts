@@ -1,4 +1,5 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
+import { signedOut } from './session.mts'
 import type { Shell } from './shell.mts'
 
 type Cancellable = { readonly terminal: Set<string>; readonly toolCall: Set<string>; readonly subagent: Set<string> }
@@ -27,6 +28,9 @@ export type State = {
   readonly refused: string[]
   goneOn: number
   held: acp.UpdateSessionNotification | undefined
+  signIn: (() => Promise<unknown>) | undefined
+  signingIn: boolean
+  readonly unanswered: string[]
 }
 export type Link = { readonly ctx: acp.ClientContext; readonly shell: Shell; readonly st: State; readonly id: string }
 
@@ -55,6 +59,9 @@ export const newState = (): State => ({
   refused: [],
   goneOn: 0,
   held: undefined,
+  signIn: undefined,
+  signingIn: false,
+  unanswered: [],
 })
 
 const MAX_GO_ONS = 3
@@ -62,10 +69,14 @@ const MAX_GO_ONS = 3
 export const goesOn = (shell: Shell, st: State, stopReason: string | null | undefined): boolean =>
   stopReason === 'cancelled' && st.refused.length > 0 && st.goneOn < MAX_GO_ONS && st.interrupt === undefined && !shell.stopping()
 
+export const needsSignIn = (shell: Shell, st: State, idle: acp.IdleStateUpdate): boolean =>
+  st.signIn !== undefined && st.interrupt === undefined && !shell.stopping() && idle.stopReason === 'error' && signedOut(idle.error)
+
 const heldBack = (shell: Shell, st: State, notification: acp.UpdateSessionNotification): boolean => {
   const { update } = notification
   if (notification.sessionId !== st.sessionId || !st.working) return false
-  return acp.SessionUpdate.isStateUpdate(update) && acp.StateUpdate.isIdle(update) && goesOn(shell, st, update.stopReason)
+  if (!acp.SessionUpdate.isStateUpdate(update) || !acp.StateUpdate.isIdle(update)) return false
+  return goesOn(shell, st, update.stopReason) || needsSignIn(shell, st, update)
 }
 
 export const cancelling = (st: State): void => {
@@ -150,6 +161,7 @@ const trackState = (st: State, update: acp.SessionUpdate): void => {
   } else if (acp.StateUpdate.isIdle(update) && st.working) {
     st.working = false
     st.latest = update
+    if (update.stopReason !== 'error') st.unanswered.length = 0
     st.insertedBeforeLatest = new Set(st.inserted)
   }
 }

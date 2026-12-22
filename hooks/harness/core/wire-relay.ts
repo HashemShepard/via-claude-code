@@ -20,6 +20,7 @@ export type RelayEnv = {
   readonly RELAY_DIALOGS?: string
   readonly RELAY_ASYNC_ASKS?: string
   readonly RELAY_SIGN_IN?: string
+  readonly RELAY_LOGIN_UNLESS?: string
   readonly RELAY_LOGIN?: string
   readonly RELAY_SESSION_META?: string
 }
@@ -29,7 +30,7 @@ export type AskOptionRead = 'optionId' | 'name' | 'kind'
 export type AskOption = { readonly [F in AskOptionRead]: string }
 
 export type RelayQuestion =
-  | { readonly mode: 'form'; readonly message: string; readonly requestedSchema?: unknown }
+  | { readonly mode: 'form'; readonly message: string; readonly requestedSchema?: unknown; readonly person?: true }
   | { readonly mode: 'url'; readonly message: string; readonly url: string; readonly elicitationId: string }
 
 export type QuotaMeter = {

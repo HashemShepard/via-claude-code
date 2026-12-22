@@ -23,7 +23,7 @@ export function replyOf(result: unknown): Reply {
   return reply.action === 'decline' ? { action: 'decline' } : CANCEL
 }
 
-const SAID: Record<Reply['action'], string> = { accept: 'Answered', decline: 'Declined', cancel: 'Not answered' }
+export const SAID: Record<Reply['action'], string> = { accept: 'Answered', decline: 'Declined', cancel: 'Not answered' }
 export const saidOf = (reply: Reply) =>
   reply.action === 'accept' && Object.keys(reply.content).length > 0
     ? `${SAID.accept}: ${JSON.stringify(reply.content)}`

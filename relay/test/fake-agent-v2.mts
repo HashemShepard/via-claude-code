@@ -1,5 +1,5 @@
 import { EventEmitter, once } from 'node:events'
-import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
@@ -274,6 +274,16 @@ await acp
     const work = async () => {
       await say({ sessionUpdate: 'user_message', messageId, content: [{ type: 'text', text }] })
       await say({ sessionUpdate: 'state_update', state: 'running' })
+      const store = process.env.FAKE_CREDENTIALS
+      if (store && !existsSync(store)) {
+        await say({
+          sessionUpdate: 'state_update',
+          state: 'idle',
+          stopReason: 'error',
+          error: { code: -32000, message: 'Authentication required' },
+        })
+        return
+      }
       if (turn === 'error' && messages === 1) {
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'trying' } })
         await say({

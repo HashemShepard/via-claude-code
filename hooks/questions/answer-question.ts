@@ -6,7 +6,7 @@ import { jobRunning, owe } from '../run/core/steps'
 import { isRecord } from '../shared/json'
 import type { World } from '../world'
 import { handoffText, planOf, wholeQuestions } from './core/questions'
-import { CANCEL, fromPerson, type Hand, type Outcome, replyOf, saidOf } from './person'
+import { CANCEL, fromPerson, type Hand, type Outcome, replyOf, SAID, saidOf } from './person'
 import type { Asking, Inbox } from './state'
 import { answered } from './steer'
 
@@ -14,6 +14,8 @@ const CLOSED = 'No longer needed: the harness moved on before you answered.'
 
 const isQuestion = (q: unknown): q is Question =>
   isRecord(q) && typeof q.id === 'string' && typeof q.message === 'string' && (q.mode === 'form' || q.mode === 'url')
+
+const isPrivate = (q: unknown) => isQuestion(q) && q.mode === 'form' && q.person === true
 
 type Ref = NonNullable<ReturnType<World['calls']['get']>>
 type Answering = Pick<World, 'calls' | 'inboxes' | 'jobs' | 'handed' | 'records'> & Asking
@@ -92,5 +94,5 @@ export async function answerQuestion(
   const reply = 'reply' in done ? done.reply : CANCEL
   if (ref !== undefined && inbox !== undefined)
     await answered($, { inboxes: w.inboxes, agentId: ref.agentId, inbox, line: { question: ref.id, answer: reply } })
-  return { result: saidOf(reply) }
+  return { result: isPrivate(question) ? SAID[reply.action] : saidOf(reply) }
 }

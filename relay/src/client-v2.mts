@@ -5,6 +5,7 @@ import { cancelling, type Link, newState, onUpdate, releaseHeld, type State, wat
 import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closer } from './ending.mts'
 import { env } from './env.mts'
+import { runLogin } from './login-command.mts'
 import { readTuning, sessionMeta } from './options.mts'
 import { mcpV2, peerProvider } from './peer-servers.mts'
 import { announce, forgetSession, forkOf, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
@@ -45,7 +46,10 @@ const initialize = (ctx: acp.ClientContext, shell: Shell, st: State) =>
       return shell.end(V1_MISMATCH)
     })
 
-const signInOf = (ctx: acp.ClientContext, offered: readonly acp.AuthMethod[] | undefined) => {
+const signInOf = (ctx: acp.ClientContext, shell: Shell, st: State, offered: readonly acp.AuthMethod[] | undefined) => {
+  const command = env.RELAY_LOGIN
+  const keyed = env.RELAY_LOGIN_UNLESS?.split(' ').some((name) => process.env[name])
+  if (keyed === false && command && env.RELAY_STEER) return () => runLogin(shell, command, st.sessionId ?? '')
   const methodId = env.RELAY_SIGN_IN
   if (!methodId || !env.RELAY_STEER || !offered?.some((method) => method.methodId === methodId)) return undefined
   return () => ctx.request(acp.methods.agent.auth.login, { methodId })
@@ -84,13 +88,14 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const resume = env.RELAY_SESSION
   const fork = forkOf(shell, offered)
   st.sessionId = resume
+  st.signIn = signInOf(ctx, shell, st, init.authMethods)
   const opened = await openSession(shell, resume, {
     resume: (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, ...opening }),
     create: () =>
       fork
         ? ctx.request(acp.methods.agent.session.fork, { sessionId: fork, ...opening })
         : ctx.request(acp.methods.agent.session.new, opening),
-    signIn: signInOf(ctx, init.authMethods),
+    signIn: st.signIn,
   })
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId
   st.sessionId = id

@@ -76,9 +76,21 @@ test("a claude agent runs the pinned claude-agent-acp behind the relay over ACP 
     RELAY_POLICY: 'ask',
     RELAY_STEER: 'prompt',
     RELAY_LOGIN: 'claude auth login',
+    RELAY_LOGIN_UNLESS: 'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN',
     CLAUDE_CODE_EXECUTABLE: 'claude',
   })
   expect(result.answer).toBe('PONG\n\n— answered by claude, haiku')
+})
+
+test('in a session with nobody to ask, a signed-out claude starts no login', async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  await runTurn($)
+  expect(spawns[0]?.env?.RELAY_LOGIN).toBe('claude auth login')
+  expect(spawns[0]?.env?.RELAY_LOGIN_UNLESS).toBeUndefined()
 })
 
 test("a claude agent's sessions stay out of Remote Control, as Claude Code's own agents do: a run's and a usage check's", async ($, on) => {

@@ -9,6 +9,7 @@ const CLAUDE: AcpSpec = {
   env: { CLAUDE_CODE_EXECUTABLE: 'claude' },
   steer: 'prompt',
   login: 'claude auth login',
+  loginUnless: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'],
   acp: 2,
   modes: {
     readOnly: { agentMode: 'plan', policy: 'deny' },

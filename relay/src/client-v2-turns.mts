@@ -1,6 +1,6 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import { backgroundOf, cancelling, goesOn, helpersWork, type Link, releaseHeld } from './client-v2-state.mts'
-import { codeOf, pause, rpcCode } from './session.mts'
+import { backgroundOf, cancelling, goesOn, helpersWork, type Link, needsSignIn, releaseHeld } from './client-v2-state.mts'
+import { codeOf, notSignedIn, pause, rpcCode } from './session.mts'
 
 const REQUEST_CANCELLED = -32800
 const FOLLOW_UP_MS = 5000
@@ -21,6 +21,7 @@ export const send = (link: Link, text: string, steered = true): void => {
   if (steered) shell.out({ relay: 'steered' })
   st.refused.length = 0
   st.sentPrompt = true
+  if (steered) st.unanswered.push(text)
   const before = st.latest
   st.latest = undefined
   const sent = { cancelled: false }
@@ -100,9 +101,36 @@ const awaitsHelpers = (link: Link): boolean => {
   return st.lingering !== undefined
 }
 
+const signInThenResend = (link: Link, failed: acp.IdleStateUpdate): void => {
+  const { shell, st } = link
+  const signIn = st.signIn
+  st.signIn = undefined
+  st.held = undefined
+  st.latest = undefined
+  st.signingIn = true
+  const interrupted = (): boolean => {
+    st.signingIn = false
+    if (st.interrupt === undefined) return false
+    st.latest = failed
+    st.check()
+    return true
+  }
+  signIn?.().then(
+    () => interrupted() || send(link, st.unanswered.join('\n\n'), false),
+    (error: unknown) =>
+      shell.stopping() ||
+      interrupted() ||
+      notSignedIn(shell, new Error(`${shell.reason('error' in failed ? failed.error : undefined)}: ${shell.reason(error)}`)),
+  )
+}
+
 export const checkSettled = (link: Link): void => {
   const { st } = link
   if (st.latest === undefined || st.inFlight.size > 0 || st.openQuestions > 0) return
+  if (needsSignIn(link.shell, st, st.latest)) {
+    signInThenResend(link, st.latest)
+    return
+  }
   if (st.interrupt === undefined && st.queue.length === 0 && goesOn(link.shell, st, st.latest.stopReason)) st.held = undefined
   else releaseHeld(link.shell, st)
   if (st.interrupt !== undefined) {
@@ -131,7 +159,7 @@ export const listenForInbox = (link: Link): void => {
   link.shell.listen({
     steer: (text) => {
       if (st.finishing) return
-      if (st.interrupt === undefined) send(link, text)
+      if (st.interrupt === undefined && !st.signingIn) send(link, text)
       else st.queue.push(text)
     },
     interrupt: (text) => {

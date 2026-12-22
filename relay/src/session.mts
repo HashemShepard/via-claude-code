@@ -148,10 +148,10 @@ export const openSession = async <Resumed, Created>(
   })
 }
 
-const signedOut = (error: unknown) =>
+export const signedOut = (error: unknown) =>
   codeOf(error) === AUTH_REQUIRED && /auth/i.test(String((error as { message?: unknown } | null | undefined)?.message ?? ''))
 
-const notSignedIn = (shell: Shell, error: unknown): never => {
+export const notSignedIn = (shell: Shell, error: unknown): never => {
   const how = env.RELAY_LOGIN ? `run \`${env.RELAY_LOGIN}\` where it runs` : "sign in with the harness's own CLI"
   const message = `the agent is not signed in (${shell.reason(error)}): ${how}, then try again.`
   shell.out({ relay: 'error', message })
