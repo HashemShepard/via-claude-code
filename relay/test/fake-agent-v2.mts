@@ -98,6 +98,7 @@ const SIGN_IN_URL = {
 
 const login = async (client: acp.AgentContext, request: { methodId: string; requestId: acp.RequestId }) => {
   const { methodId, requestId } = request
+  if (signIn === 'dies') process.exit(1)
   log(`login ${methodId}`)
   const asking = client.request(acp.methods.client.elicitation.create, { ...SIGN_IN_URL, requestId })
   if (signIn === 'elsewhere') {

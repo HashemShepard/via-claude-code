@@ -98,6 +98,14 @@ test('a harness with no sign-in method names its login command when via knows it
   assert.equal(relayEvent(run.events, 'error')?.message, LOGIN_TEXT('Authentication required'))
 })
 
+test('a harness that dies while signing in still leaves the person told how to sign in', async () => {
+  const { run } = signingIn({ FAKE_SIGN_IN: 'dies', RELAY_LOGIN: LOGIN })
+  assert.equal(await run.exited, 1, run.stderr)
+  const said = String(relayEvent(run.events, 'error')?.message)
+  assert.match(said, /^the agent is not signed in \(/)
+  assert.ok(said.includes(`run \`${LOGIN}\``), said)
+})
+
 test('a sign-in finished elsewhere closes the open question, and the run goes on', async () => {
   const { run, log } = signingIn({ FAKE_SIGN_IN: 'elsewhere' })
   assert.equal(await run.exited, 0, run.stderr)

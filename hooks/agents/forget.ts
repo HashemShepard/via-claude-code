@@ -1,12 +1,16 @@
 import type { Adapter } from '../harness/adapter'
+import { tail } from '../harness/core/events'
 import { hostFrom } from '../harness/core/remote'
 import type { RelayLineOf, Unchecked } from '../harness/core/wire-relay'
 import { relayReady } from '../harness/install'
 import { remoteReady, remoteRequest } from '../run/remote'
 import { isRecord } from '../shared/json'
+import { plain } from '../shared/text'
 import type { World } from '../world'
 import { type AgentRecord, forgetRecord, freshRecord } from './record'
 import { type Engine, failed, live, markedRunning, type Outcome, type Subject } from './subject'
+
+const STDERR_SHOWN = 500
 
 type Forgetting = {
   w: World
@@ -59,9 +63,7 @@ export function relayLines(stdout: string): RelayLine[] {
 }
 
 export function failureWhy(said: readonly RelayLine[], ran: Ran): unknown {
-  const lines = ran.stderr.trim().split('\n')
-  const last = lines.findLast((line) => line.trim() !== '' && !line.startsWith('acp relay: ')) ?? lines.pop()
-  return said.find((line) => line.relay === 'error')?.message ?? (last || `exit ${ran.exitCode}`)
+  return said.find((line) => line.relay === 'error')?.message ?? (tail(plain(ran.stderr), STDERR_SHOWN) || `exit ${ran.exitCode}`)
 }
 
 const HOW: Readonly<Record<Forgotten['how'], string>> = { archived: 'archived', deleted: 'deleted', gone: 'already gone from' }

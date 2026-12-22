@@ -1,6 +1,5 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { AGENTS_SPEC } from '../hooks/agents/agents'
-import { failureWhy } from '../hooks/agents/forget'
 import type { AgentRecord } from '../hooks/agents/record'
 import { HARNESSES } from '../hooks/harness/harnesses'
 import { child } from './child'
@@ -548,19 +547,20 @@ test('forget deletes the session the store holds now, which another session may 
   expect(ran.find((r) => r.argv[1]?.endsWith('relay.mjs'))?.env).toEqual({ RELAY_DELETE: 'ses_new' })
 })
 
-test("usage and forget say the harness's own last words when it dies, not only the relay's line about it", async ($, on) => {
+test('a forget whose harness dies shows the end of what it printed, with how it ended', async ($, on) => {
   mock.env(on, ENV)
   stored(on, { o1: { harness: 'opencode', session: 'ses_1' } })
   dialog(on, 'Forget it')
+  const crash = 'Error: boom\n    at run (index.js:1:1)\n\nNode.js v26.15.1\nacp relay: the harness exited with 1'
   processes(on, (argv) =>
     argv[1]?.endsWith('relay.mjs')
-      ? { exitCode: 3, stdout: '', stderr: 'unknown command acp\nacp relay: the harness exited with 3\n' }
+      ? { exitCode: 1, stdout: '', stderr: `\u001b[31m${'x'.repeat(3000)}\u001b[0m\n${crash}\n` }
       : SERVICE_UP(argv),
   )
-  expect((await call($, { action: 'forget', agent: 'o1' })).text).toContain('unknown command acp')
-  expect(failureWhy([], { exitCode: 3, stdout: '', stderr: 'acp relay: the harness exited with 3\n' })).toBe(
-    'acp relay: the harness exited with 3',
-  )
+  const { text } = await call($, { action: 'forget', agent: 'o1' })
+  expect(text).toContain(crash)
+  expect(text).toContain('did not delete session ses_1: …x')
+  expect(text.length).toBeLessThan(1000)
 })
 
 test('forget deletes nothing when the session changes, or a run starts, while the person is asked', async ($, on) => {
