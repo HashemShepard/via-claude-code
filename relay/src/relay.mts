@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { Readable, Writable } from 'node:stream'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type { AskOption, InboxLine, PeerReply, Policy, RelayLine } from '../../hooks/harness/core/wire-relay.ts'
@@ -18,7 +19,6 @@ import { reason } from './reason.mts'
 import { type Saver, savedUpdate } from './saved.mts'
 import { pause } from './session.mts'
 import type { Answered, AskedCall, Closed, Inbox, Picked } from './shell.mts'
-import { stdinLines } from './stdin.mts'
 
 type Answer = (optionId: string | null) => void
 
@@ -68,8 +68,9 @@ const cwd = process.cwd()
 const forget = env.RELAY_DELETE
 const quota = env.RELAY_QUOTA
 if (quota !== undefined && quota !== '1' && quota !== 'session') fail(`RELAY_QUOTA must be 1 or session, not ${quota}`)
-const stdin = forget || quota ? undefined : stdinLines()
-const requested = stdin === undefined ? '' : requestLine((await stdin.request) ?? '')
+const stdin =
+  forget || quota ? undefined : createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY })[Symbol.asyncIterator]()
+const requested = stdin === undefined ? '' : requestLine((await stdin.next()).value ?? '')
 const prompt = requested ?? fail('stdin must start with the request, one JSON string on its own line')
 trace('prompt', prompt)
 
@@ -132,7 +133,6 @@ const stop = async (code: number, warn = false) => {
   process.exit(code)
 }
 process.on('SIGTERM', () => void stop(0))
-void stdin?.ended.then(() => stop(0))
 process.on('SIGINT', () => void stop(0))
 process.stdout.on('error', () => void (stopping || stop(0)))
 process.stderr.on('error', () => {})
@@ -221,9 +221,15 @@ const listen = (next: Inbox) => {
   for (const value of held.splice(0)) deliver(value, next)
 }
 
-stdin?.each((raw, lineNumber) => {
-  if (raw.trim()) readInboxLine(raw, lineNumber)
-})
+const readInbox = async (lines: AsyncIterable<string>) => {
+  let lineNumber = 0
+  for await (const raw of lines) {
+    lineNumber += 1
+    if (raw.trim()) readInboxLine(raw, lineNumber)
+  }
+  await stop(0)
+}
+if (stdin !== undefined) void readInbox(stdin)
 
 const dialogOf = (toolCallId: string | undefined, raw: { message?: unknown; method?: unknown } | undefined) => {
   const prefix = env.RELAY_DIALOGS
