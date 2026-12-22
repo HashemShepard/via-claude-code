@@ -54,13 +54,11 @@ export const codex = {
   options: true,
   optionExample: 'fast-mode=fast',
   defaultModel: false,
-  relay: {
-    install: {
-      package: '@agentclientprotocol/codex-acp',
-      folder: 'relay/codex-acp',
-      entry: 'node_modules/@agentclientprotocol/codex-acp/dist/index.js',
-      latest: 'codexAcp',
-    },
+  install: {
+    package: '@agentclientprotocol/codex-acp',
+    folder: 'relay/codex-acp',
+    entry: 'node_modules/@agentclientprotocol/codex-acp/dist/index.js',
+    latest: 'codexAcp',
   },
   unsafeReadOnly: {
     folder: '.codex',

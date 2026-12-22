@@ -37,9 +37,7 @@ export type Adapter = {
     env(stdout: string): Record<string, string> | undefined
     readonly why: string
   }
-  readonly relay?: {
-    readonly install?: { readonly package: string; readonly folder: string; readonly entry: string; readonly latest?: string }
-  }
+  readonly install?: { readonly package: string; readonly folder: string; readonly entry: string; readonly latest?: string }
   readonly reopen?: {
     argv(session: string): readonly string[]
     readonly midRun: boolean

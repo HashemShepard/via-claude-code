@@ -50,7 +50,6 @@ export const opencode = {
   options: true,
   defaultModel: false,
   models: 'opencode models lists them.',
-  relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode, agentId }) => {
     const run = opencodeRun(choice, mode, agentId)
     const injected: Record<string, string> = run.agent

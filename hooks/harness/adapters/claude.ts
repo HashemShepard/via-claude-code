@@ -39,12 +39,10 @@ export const claude = {
   optionExample: 'fast=true',
   defaultModel: false,
   models: 'A full model id works too.',
-  relay: {
-    install: {
-      package: '@agentclientprotocol/claude-agent-acp',
-      folder: 'relay/claude-agent-acp',
-      entry: 'node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js',
-    },
+  install: {
+    package: '@agentclientprotocol/claude-agent-acp',
+    folder: 'relay/claude-agent-acp',
+    entry: 'node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js',
   },
   start: ({ choice, prompt, session, root, steering, files, mode, installed }) => {
     if (installed === undefined) throw new Error('claude-agent-acp is not installed')

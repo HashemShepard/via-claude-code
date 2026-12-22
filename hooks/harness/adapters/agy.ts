@@ -74,7 +74,6 @@ export const agy = {
   plan: 'native',
   thinking: 'offered',
   defaultModel: false,
-  relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(AGY, { root, prompt, readOnly: false, mode, steering, files, session, model: choice.model, thinking: choice.thinking }),
   reopen: { argv: (session) => ['agy', '--conversation', session], midRun: false },

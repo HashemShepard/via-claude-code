@@ -44,7 +44,6 @@ export const muse = {
   thinking: [],
   defaultModel: false,
   models: 'muse exec --list-models lists them.',
-  relay: {},
   unsafeReadOnly: {
     folder: '.mcp.json',
     harmless: [],

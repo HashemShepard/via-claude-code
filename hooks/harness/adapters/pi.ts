@@ -54,13 +54,7 @@ export const pi = {
   thinking: 'offered',
   defaultModel: true,
   models: 'pi --list-models <search> finds patterns.',
-  relay: {
-    install: {
-      package: 'pi-acp',
-      folder: 'relay/pi-acp',
-      entry: 'node_modules/pi-acp/dist/index.js',
-    },
-  },
+  install: { package: 'pi-acp', folder: 'relay/pi-acp', entry: 'node_modules/pi-acp/dist/index.js' },
   start: ({ choice, prompt, session, root, steering, files, mode, installed, peer }) => {
     if (installed === undefined) throw new Error('pi-acp is not installed')
     return acpStart(PI, {

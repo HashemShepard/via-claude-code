@@ -28,7 +28,6 @@ export const vibe = {
   defaultModel: false,
   models:
     "It offers the models of the person's Mistral plan; a refused model line names them. An effort is saved as Vibe's own default for that model.",
-  relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(VIBE, {
       root,

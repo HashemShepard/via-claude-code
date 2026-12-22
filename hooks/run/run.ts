@@ -60,7 +60,6 @@ async function relayed(
   run: { readonly agentId: string; readonly host?: string },
   request: ProcessSpawnRequest,
 ): Promise<ProcessSpawnRequest> {
-  if (request.argv[1] !== `${$.plugin.root}/relay/relay.mjs`) return request
   const { agentId, host } = run
   const title = world.records.get(agentId)?.description
   const data = host === undefined && (await $.env.get('VIA_TRACE')) === '1' ? await dataDir($) : undefined

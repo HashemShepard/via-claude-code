@@ -58,7 +58,6 @@ export const mcode = {
   options: true,
   defaultModel: false,
   models: 'mcode provider list --json lists custom models; built-in MiniMax ones work too.',
-  relay: {},
   start: ({ choice, prompt, session, root, steering, files, mode }) =>
     acpStart(MCODE, {
       root,

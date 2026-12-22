@@ -11,7 +11,7 @@ async function report($: Engine, world: World, adapter: Adapter): Promise<Report
   const harness = adapter.name
   const usage = adapter.usage
   if (usage === undefined) return { harness, why: `${harness} reports no usage to via.` }
-  const ready = adapter.relay?.install ? await relayReady(world, $, adapter, world.latest.has(harness)) : {}
+  const ready = adapter.install ? await relayReady(world, $, adapter, world.latest.has(harness)) : {}
   if (typeof ready === 'string') return { harness, why: ready }
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   const request = usage.request({ root: $.plugin.root, installed: ready.installed })

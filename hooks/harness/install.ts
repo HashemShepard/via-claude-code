@@ -128,7 +128,7 @@ export async function relayReady(world: Installs, $: Engine, adapter: Adapter, l
   const [version, typescript] = (await world.node)?.split(' ') ?? []
   if (typescript !== 'strip' && typescript !== 'transform')
     return `via needs a Node that runs TypeScript by default, 22.18 or later (23.6 or later on Node 23), on PATH to run ${adapter.name}${version ? `, not ${version}` : ''}. Install a current Node LTS and restart Claude Code.`
-  const install = adapter.relay?.install
+  const install = adapter.install
   if (!install) return {}
   const name = install.package.split('/').at(-1) as string
   const data = await dataDir($)

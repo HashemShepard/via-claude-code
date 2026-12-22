@@ -78,8 +78,7 @@ function notForgottenWhy(said: readonly RelayLine[], ran: Ran): string {
 
 async function readyOf($: Engine, forgetting: Forgetting, host: string | undefined): Promise<{ installed?: string } | string> {
   const { w, adapter } = forgetting
-  if (!adapter.relay) return {}
-  const install = adapter.relay.install
+  const install = adapter.install
   const latest = w.latest.has(adapter.name)
   return host === undefined || install === undefined
     ? relayReady(w, $, adapter, latest)

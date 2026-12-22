@@ -2,7 +2,7 @@ import { HOST_VALUE } from './remote'
 
 export type PromptAdapter = {
   readonly name: string
-  readonly relay?: { readonly install?: unknown }
+  readonly install?: unknown
   readonly readOnly: 'enforced' | 'none'
   readonly thinking: readonly string[] | 'offered'
   readonly tools?: readonly string[]
@@ -211,7 +211,7 @@ function steerLines(adapter: HelpAdapter): string[] {
 }
 
 const hostLines = (adapter: HelpAdapter): string[] => [
-  `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.relay?.install === undefined ? `${adapter.bin} and node` : `${adapter.bin}, node and npm`} must be on its PATH. Set it in the first message: the session stays on that machine.`,
+  `host: <host>[:<folder>]  optional. Runs ${adapter.name} on that machine over ssh (BatchMode, so a key or agent login), in that folder; ${adapter.install === undefined ? `${adapter.bin} and node` : `${adapter.bin}, node and npm`} must be on its PATH. Set it in the first message: the session stays on that machine.`,
 ]
 
 export function helpOf(adapter: HelpAdapter, models: readonly string[]): string {
