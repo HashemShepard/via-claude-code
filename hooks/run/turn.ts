@@ -14,7 +14,7 @@ import { differs, mergedOf, moved } from './choice'
 import type { Job, Mark } from './core/jobs'
 import { added } from './core/report'
 import { endJob, jobResult, pump, startJob } from './core/steps'
-import { deliver, HANDBACK_TOOL, handbackAsked, respond, textChunks } from './handback'
+import { deliver, HANDBACK_TOOL, respond, textChunks } from './handback'
 import { ANYWAY, readOnlyGuard, unsafeRefusal } from './read-only'
 import { remoteReady } from './remote'
 import { cutOff, type RunResult, run } from './run'
@@ -43,16 +43,12 @@ export async function adapterOf(world: World, $: Engine, agentId: string): Promi
   return adapter
 }
 
-async function handbackOf($: Engine, agentId: string, record: AgentRecord): Promise<boolean> {
-  return record.handback || (await handbackAsked($, agentId))
-}
-
 type Turned = { w: World; e: Step; agentId: string; adapter: Adapter; record: AgentRecord }
 
 async function* replay(turned: Turned, $: Engine, force = false): AsyncGenerator<TurnStepChunk, TurnStepResult> {
   const { w, e, agentId, adapter, record } = turned
   const said = record.report || cutOff(adapter.name)
-  if (!record.handedBack && (force || (await handbackOf($, agentId, record).catch(() => record.handback)))) {
+  if (!record.handedBack && (force || record.handback)) {
     await updateRecord(w, $, agentId, { handedBack: true })
     return yield* deliver(adapter.name, { e, block: 0, report: said, usage: null })
   }
@@ -64,9 +60,8 @@ async function* nestedStep(turned: Turned, $: Engine, signal: AbortSignal): Asyn
   let job = w.jobs.get(agentId)
   if (job === undefined) {
     if (record.report !== undefined) return yield* replay(turned, $)
-    const handback = await handbackOf($, agentId, record)
     job = startJob(e.turnId, (signal) =>
-      childRun(w, { agentId, name: adapter.name, e, signal, handback, wait: (key) => $.viaChildren.wait({ key }) }),
+      childRun(w, { agentId, name: adapter.name, e, signal, handback: record.handback, wait: (key) => $.viaChildren.wait({ key }) }),
     )
     w.jobs.set(agentId, job)
   }
@@ -117,7 +112,7 @@ export async function* turnStep(world: World, $: Engine, event: Step, next: Para
 
 async function* finish(turned: Turned, $: Engine, turn: Turn, text: string): AsyncGenerator<TurnStepChunk, TurnStepResult> {
   const { w, e, agentId, adapter, record } = turned
-  const handback = await handbackOf($, agentId, record).catch(() => record.handback)
+  const handback = record.handback
   turn.done = true
   await updateRecord(w, $, agentId, { report: text, handedBack: handback })
   if (handback) return yield* deliver(adapter.name, { e, block: 0, report: text, usage: null })
@@ -263,7 +258,7 @@ async function* driveRun(world: World, $: EngineInterface, drive: Drive): AsyncG
     await holdUntil(world, $, agentId)
   }
   if (result.aborted) return yield* respond(e, [{ kind: 'stop', stopReason: 'end_turn', usage: null }], '')
-  const handback = await handbackOf($, agentId, record).catch(() => record.handback)
+  const handback = record.handback
   turn.done = true
   await updateRecord(world, $, agentId, { report: result.signed, handedBack: handback })
   if (handback) return yield* deliver(adapter.name, { e, block: result.block, report: result.signed, usage: result.usage })

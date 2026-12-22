@@ -1,4 +1,4 @@
-import type { EngineInterface, TurnStepChunk, TurnStepResult, TurnUsage } from 'claude-code'
+import type { TurnStepChunk, TurnStepResult, TurnUsage } from 'claude-code'
 import { each } from './core/writer'
 
 export const HANDBACK_TOOL = 'SubagentHandback'
@@ -26,11 +26,6 @@ export async function* respond(
     stopReason: stop?.kind === 'stop' ? stop.stopReason : 'end_turn',
     usage: stop?.kind === 'stop' ? stop.usage : null,
   }
-}
-
-export async function handbackAsked($: Pick<EngineInterface, 'session'>, agentId: string): Promise<boolean> {
-  const rows = await $.session.messages({ agentId })
-  return Array.isArray(rows) && rows.some((m) => m.role === 'user' && m.text.includes(HANDBACK_TOOL))
 }
 
 export type DeliverInput = { e: { turnId: string; index: number }; block: number; report: string; usage: TurnUsage | null }

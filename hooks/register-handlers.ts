@@ -1,6 +1,5 @@
 import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
-import { updateRecord } from './agents/record'
 import { descriptionOf } from './harness/core/prompt'
 import { HARNESSES } from './harness/harnesses'
 import { onPath } from './harness/install'
@@ -193,8 +192,7 @@ export function onTurnStep(on: On, world: World): void {
     const why = next.error.message ? `${next.error.kind}: ${next.error.message}` : next.error.kind
     $.ui.log(`via's step for ${adapter.name} failed (${why})`)
     endJob(world, agentId)
-    const report = `The ${adapter.name}${record.nested ? ' subagent' : ''} failed: via could not render its next step.`
-    if (record.nested && !record.report) await updateRecord(world, $, agentId, { report })
+    const report = `The ${adapter.name} failed: via could not render its next step.`
     return yield* respond(event, textChunks(report), report)
   })
 }

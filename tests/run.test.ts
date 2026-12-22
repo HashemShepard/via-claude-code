@@ -213,15 +213,13 @@ test('a spawn teaches the harness before agent.list catches up', async ($, on) =
   expect(result.answer.endsWith('— answered by pi, openrouter/kimi')).toBe(true)
 })
 
-test('a pi agent hands its report back through SubagentHandback when the session asks for it', async ($, on) => {
-  arrange(on, [], split(lines), 0, [{ role: 'user', text: 'report via SubagentHandback', toolUses: [] }])
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+test('a task that names SubagentHandback, in a session that asked for no hand-back, is answered as text', async ($, on) => {
+  const task = 'Reply with the word SubagentHandback'
+  arrange(on, [], split(lines), 0, [{ role: 'user', text: task, toolUses: [] }])
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: task })
   const { result } = await run($)
-  expect(result.stopReason).toBe('tool_use')
-  expect(result.toolUses[0]?.name).toBe('SubagentHandback')
-  const again = await run($)
-  expect(again.result.answer).toBe(result.answer)
-  expect(again.result.toolUses).toEqual([])
+  expect(result.stopReason).toBe('end_turn')
+  expect(result.toolUses).toEqual([])
 })
 
 async function spawnPi(
