@@ -62,7 +62,6 @@ export const codex = {
   },
   unsafeReadOnly: {
     folder: '.codex',
-    harmless: [],
     own: true,
     why: "codex-acp trusts a working folder you haven't marked untrusted, so codex would load this project's .codex config, whose MCP servers and hooks run outside its sandbox",
   },

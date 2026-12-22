@@ -46,7 +46,6 @@ export const muse = {
   models: 'muse exec --list-models lists them.',
   unsafeReadOnly: {
     folder: '.mcp.json',
-    harmless: [],
     why: "muse loads this project's MCP servers from .mcp.json at session start when the folder is trusted, and they run before any permission applies",
   },
   start: ({ choice, prompt, session, root, steering, files, mode }) =>

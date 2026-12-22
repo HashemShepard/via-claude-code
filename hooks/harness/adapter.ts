@@ -31,7 +31,7 @@ export type Adapter = {
   readonly optionExample?: string
   readonly defaultModel: boolean
   readonly models?: string
-  readonly unsafeReadOnly?: { readonly folder: string; readonly harmless: readonly string[]; readonly why: string; readonly own?: boolean }
+  readonly unsafeReadOnly?: { readonly folder: string; readonly why: string; readonly own?: boolean }
   readonly readOnlyGuard?: {
     readonly argv: readonly string[]
     env(stdout: string): Record<string, string> | undefined

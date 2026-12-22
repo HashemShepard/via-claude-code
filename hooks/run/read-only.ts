@@ -8,13 +8,13 @@ async function statOf($: Engine, path: string) {
   return $.fs.stat(path, { resolve: true }).catch(() => undefined)
 }
 
-async function occupant($: Engine, path: string, harmless: readonly string[], skip?: string): Promise<string | undefined> {
+async function occupant($: Engine, path: string, skip?: string): Promise<string | undefined> {
   const found = await statOf($, path)
   const hit = skip !== undefined && found?.realPath === skip ? undefined : found
   if (hit === undefined) return undefined
   if (hit.kind !== 'dir') return hit.realPath ?? path
   const entries = await $.fs.list(path).catch(() => undefined)
-  return entries === undefined || entries.some((entry) => !harmless.includes(entry.name)) ? (hit.realPath ?? path) : undefined
+  return entries === undefined || entries.length > 0 ? (hit.realPath ?? path) : undefined
 }
 
 async function climb($: Engine, prefix: string): Promise<'top' | 'unchecked' | 'up'> {
@@ -24,15 +24,10 @@ async function climb($: Engine, prefix: string): Promise<'top' | 'unchecked' | '
   return here.realPath === up.realPath ? 'top' : 'up'
 }
 
-async function foundAbove(
-  $: Engine,
-  folder: string,
-  harmless: readonly string[],
-  skip?: string,
-): Promise<string | 'unchecked' | undefined> {
+async function foundAbove($: Engine, folder: string, skip?: string): Promise<string | 'unchecked' | undefined> {
   let prefix = ''
   for (let depth = 0; depth < 64; depth += 1) {
-    const found = await occupant($, `${prefix}${folder}`, harmless, skip)
+    const found = await occupant($, `${prefix}${folder}`, skip)
     if (found !== undefined) return found
     const next = await climb($, prefix)
     if (next === 'top') return undefined
@@ -58,7 +53,7 @@ export async function unsafeRefusal(adapter: Adapter, $: Engine, chosen: Choice)
   const unsafe = chosen.tools === 'read' ? adapter.unsafeReadOnly : undefined
   const ownHome = unsafe?.own ? (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) : undefined
   const own = ownHome ? (await statOf($, `${ownHome}/${unsafe?.folder}`))?.realPath : undefined
-  const found = unsafe ? await foundAbove($, unsafe.folder, unsafe.harmless, own) : undefined
+  const found = unsafe ? await foundAbove($, unsafe.folder, own) : undefined
   if (!unsafe || !found) return undefined
   return found === 'unchecked'
     ? `${adapter.name} cannot run read-only here: this folder and those above it could not all be checked for ${unsafe.folder}, and ${unsafe.why}. ${ANYWAY}`
