@@ -17,6 +17,7 @@ export type RelayEnv = {
   readonly RELAY_TITLE?: string
   readonly RELAY_TRACE?: string
   readonly RELAY_PEER?: '1'
+  readonly RELAY_PEER_CONFIG?: string
   readonly RELAY_DIALOGS?: string
   readonly RELAY_ASYNC_ASKS?: string
   readonly RELAY_SIGN_IN?: string

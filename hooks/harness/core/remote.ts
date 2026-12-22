@@ -70,7 +70,7 @@ export const checked = (stdout: string): Map<string, string> =>
   )
 
 const DIR = '"$HOME"/.cache/via-relay'
-export const RELAY_FILES = ['relay.mjs', 'peer.mjs', 'pi-tools.sh', 'pi-peer.ts'] as const
+export const RELAY_FILES = ['relay.mjs', 'peer.mjs', 'pi-tools.sh', 'pi-peer.ts', 'omp-peer.yml'] as const
 
 export const placedTest = (hash: string) => RELAY_FILES.map((name) => `test -f ${DIR}/${hash}/${name}`).join(' && ')
 

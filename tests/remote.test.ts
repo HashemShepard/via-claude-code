@@ -88,6 +88,7 @@ test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put the
     'peer.mjs': `contents of ${ROOT}/relay/peer.mjs`,
     'pi-tools.sh': `contents of ${ROOT}/relay/pi-tools.sh`,
     'pi-peer.ts': `contents of ${ROOT}/relay/pi-peer.ts`,
+    'omp-peer.yml': `contents of ${ROOT}/relay/omp-peer.yml`,
   })
   const argv = spawns[0]?.argv ?? []
   expect(argv.slice(0, 10)).toEqual([

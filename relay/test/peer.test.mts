@@ -21,7 +21,7 @@ const opened = async (agent: string[], env: Record<string, string>) => {
   const log = join(dirs.root, 'log')
   const run = await runRelay({ agent, prompt: 'hi', cwd: dirs.work, env: { FAKE_ECHO: '1', FAKE_MCP: '1', FAKE_LOG: log, ...env } })
   assert.equal(run.status, 0, run.stderr)
-  return { servers: logged(log, 'mcp'), env: logged(log, 'peer-env') }
+  return { servers: logged(log, 'mcp'), env: logged(log, 'peer-env'), args: logged(log, 'peer-args') }
 }
 
 test('without RELAY_PEER the session opens with no MCP servers, and the harness gets no peer address', async () => {
@@ -50,6 +50,14 @@ test('with RELAY_PEER, an ACP v2 harness that takes HTTP servers gets via as one
     ['Authorization'],
   )
   assert.match(String(servers?.[0]?.headers[0]?.value), /^Bearer [0-9a-f]{64}$/)
+})
+
+test("with peer messages on, via's omp settings go on the command, and the person's own list of settings files is left alone", async () => {
+  const configured = { RELAY_PEER_CONFIG: '/via/omp-peer.yml' }
+  const on = await opened(v1Agent, { RELAY_PEER: '1', ...configured })
+  assert.deepEqual(on.args, [['--config', '/via/omp-peer.yml']])
+  const off = await opened(v1Agent, configured)
+  assert.deepEqual(off.args, [[]])
 })
 
 test('RELAY_PEER other than 1 fails before the harness starts', async () => {

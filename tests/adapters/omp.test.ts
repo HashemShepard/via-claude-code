@@ -160,3 +160,13 @@ test('the model list is the selectors `omp models --json` prints', () => {
   ]
   expect(omp.catalogue.ids(JSON.stringify({ models: sized }))).toEqual(['openai/gpt-6-luna', 'apple/on-device', 'custom/unsized'])
 })
+
+for (const [what, options, config] of [
+  ["with peer messages on, omp runs via's own message tools without asking", { peerMessages: true }, `${ROOT}/relay/omp-peer.yml`],
+  ['with peer messages off, omp gets no settings from via', {}, undefined],
+] as const)
+  test(what, { options }, async ($, on) => {
+    const { spawns, send } = arrange(on)
+    await send($, 'go')
+    expect(spawns[0]?.env?.RELAY_PEER_CONFIG).toBe(config)
+  })

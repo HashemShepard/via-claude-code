@@ -1,6 +1,7 @@
 import { isRecord } from '../../shared/json'
 import type { Adapter } from '../adapter'
 import { relayEvents } from '../core/relay-events'
+import type { RelayEnv } from '../core/wire-relay'
 import { type AcpSpec, acpStart } from '../spec'
 
 const approving = (mode: 'always-ask' | 'yolo') => ['omp', 'acp', '--approval-mode', mode] as const
@@ -46,7 +47,7 @@ export const omp = {
   forks: 'in place',
   defaultModel: false,
   models: 'omp models lists them.',
-  start: ({ choice, prompt, session, root, steering, files, mode }) =>
+  start: ({ choice, prompt, session, root, steering, files, mode, peer }) =>
     acpStart(OMP, {
       root,
       prompt,
@@ -57,6 +58,7 @@ export const omp = {
       session,
       model: choice.model,
       thinking: choice.thinking,
+      ...(peer ? { env: { RELAY_PEER_CONFIG: `${root}/relay/omp-peer.yml` } satisfies RelayEnv } : {}),
     }),
   reopen: { argv: (session) => ['omp', '--session', session], midRun: false },
   events: () => relayEvents('omp'),

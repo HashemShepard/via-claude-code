@@ -84,10 +84,11 @@ const peers: Peers | undefined =
     : undefined
 const peerEnv: Readonly<Record<string, string>> =
   peers === undefined ? {} : { VIA_PEER_URL: peers.endpoint.url, VIA_PEER_TOKEN: peers.endpoint.token }
+const peerArgs = peers !== undefined && env.RELAY_PEER_CONFIG ? ['--config', env.RELAY_PEER_CONFIG] : []
 
 const agent = (() => {
   try {
-    return platform.spawnHarness(bin as string, args, peerEnv)
+    return platform.spawnHarness(bin as string, [...args, ...peerArgs], peerEnv)
   } catch (error) {
     return fail(`could not start ${bin}: ${reason(error)}`)
   }

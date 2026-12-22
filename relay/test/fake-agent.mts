@@ -89,6 +89,7 @@ await acp
     if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
     acpServers = ctx.params.mcpServers.filter(acp.isMcpServerAcp)
     if (process.env.FAKE_MCP) log(`peer-env ${JSON.stringify({ url: process.env.VIA_PEER_URL, token: process.env.VIA_PEER_TOKEN })}`)
+    if (process.env.FAKE_MCP) log(`peer-args ${JSON.stringify(process.argv.slice(2))}`)
     return {
       sessionId: 's1',
       ...(process.env.FAKE_OPTIONS ? { configOptions: OPTIONS } : {}),

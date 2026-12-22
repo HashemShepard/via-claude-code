@@ -1,0 +1,4 @@
+tools:
+  approval:
+    mcp__via_agents: allow
+    mcp__via_message: allow
