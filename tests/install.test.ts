@@ -237,6 +237,38 @@ test('npm ci failing removes the staging folder and reports the failure', async 
   expect(files.has(MARK)).toBe(false)
 })
 
+const OFFLINE = [
+  'npm error code ECONNREFUSED',
+  'npm error syscall connect',
+  'npm error errno ECONNREFUSED',
+  'npm error FetchError: request to http://127.0.0.1:9/zod/-/zod-3.25.76.tgz failed, reason: connect ECONNREFUSED 127.0.0.1:9',
+  'npm error     at ClientRequest.<anonymous> (/Users/sean/.local/share/mise/installs/node/26.15.1/lib/node_modules/npm/node_modules/minipass-fetch/lib/index.js:130:14)',
+  'npm error }',
+  'npm error',
+  "npm error If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'",
+  'npm error A complete log of this run can be found in: /home/u/.npm/_logs/2026-12-22T05_03_45_386Z-debug-0.log',
+].join('\n')
+
+const DENIED = [
+  'npm error code EACCES',
+  'npm error syscall mkdir',
+  'npm error path /data/acp/node_modules',
+  'npm error errno -13',
+  "npm error Error: EACCES: permission denied, mkdir '/data/acp/node_modules'",
+  'npm error',
+  'npm error The operation was rejected by your operating system.',
+  'npm error It is likely you do not have the permissions to access this file as the current user',
+  'npm error A complete log of this run can be found in: /home/u/.npm/_logs/2026-12-22T05_03_46_089Z-debug-0.log',
+].join('\n')
+
+test('an install that fails offline or on permissions says which error npm hit, without the log path', async () => {
+  const failed = async (npmStderr: string) => String(await relayReady(testWorld(), fake({ npm: 1, npmStderr }).$, codex, false))
+  const said = 'codex could not install codex-acp-9.4.2 (npm ci): '
+
+  expect(await failed(OFFLINE)).toBe(`${said}code ECONNREFUSED; syscall connect; errno ECONNREFUSED`)
+  expect(await failed(DENIED)).toBe(`${said}code EACCES; syscall mkdir; path /data/acp/node_modules`)
+})
+
 test('npm ci throwing, as a timeout does, removes the staging folder and reports the failure', async () => {
   const { $, files, folders, installs, removals } = fake({ npmThrows: 'npm ci timed out' })
 

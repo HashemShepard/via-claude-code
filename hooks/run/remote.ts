@@ -1,5 +1,5 @@
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
-import { PINNED_FILES } from '../harness/core/lock'
+import { npmWhy, PINNED_FILES } from '../harness/core/lock'
 import {
   type Host,
   hex,
@@ -79,7 +79,7 @@ async function installOn($: $, dest: string, install: Install, pin: string | und
   const dir = ran.stdout.trim().split('\n').at(-1)
   if (ran.exitCode !== 0 || !dir?.startsWith('/'))
     throw new Error(
-      `could not install ${name} on ${dest}: ${ran.stderr.trim().split('\n').slice(-3).join(' ') || (ran.exitCode === 0 ? 'the install printed no folder' : `ssh exited with ${ran.exitCode}`)}`,
+      `could not install ${name} on ${dest}: ${npmWhy(ran.stderr) || (ran.exitCode === 0 ? 'the install printed no folder' : `ssh exited with ${ran.exitCode}`)}`,
     )
   return `${dir}/${install.entry}`
 }

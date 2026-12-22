@@ -101,7 +101,7 @@ test('an install that fails on the host fails the run with what npm said, and th
   let failing = true
   const { spawns, installs } = remote(on, { fails: () => failing })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
-  expect((await runTurn($)).result.answer).toBe('could not install codex-acp on box: npm error code E404 npm error 404 Not Found')
+  expect((await runTurn($)).result.answer).toBe('could not install codex-acp on box: code E404; 404 Not Found')
   expect(spawns).toEqual([])
   failing = false
   await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'again' })

@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import { dataDir } from '../shared/data'
 import type { Adapter } from './adapter'
-import { lockedVersion, NPM_FLAGS, PINNED_FILES } from './core/lock'
+import { lockedVersion, NPM_FLAGS, npmWhy, PINNED_FILES } from './core/lock'
 import { pathCandidates } from './core/path'
 
 type Engine = Pick<EngineInterface, 'process' | 'env' | 'fs' | 'plugin'>
@@ -111,7 +111,7 @@ async function installed($: Engine, target: Target): Promise<string> {
   if (ran.exitCode !== 0 && target.latest && (await isFile($, target.entry))) return target.entry
   if (ran.exitCode !== 0) {
     if (!target.latest) await removeFolder($, staged.dir)
-    throw new Error(ran.stderr.trim().split('\n').slice(-3).join(' ') || `npm ci exited with ${ran.exitCode}`)
+    throw new Error(npmWhy(ran.stderr) || `npm ci exited with ${ran.exitCode}`)
   }
   if (target.latest) return target.entry
   await $.fs.write(staged.done, '')
