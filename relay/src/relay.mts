@@ -270,7 +270,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
     close = next
     closeSessionId = sessionId
   },
-})
+}).catch((error: unknown) => end(reason(error)))
 
 out({ relay: 'done', stopReason: result.stopReason })
 cancel = async () => {}

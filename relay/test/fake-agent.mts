@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/unstable'
+import { hangUp } from './support/hang-up.mts'
 import { PNG } from './support/png.mts'
 
 const echo = process.env.FAKE_ECHO === '1'
@@ -172,6 +173,7 @@ await acp
         sessionId: 's1',
         update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'holding' } },
       })
+      if (process.env.FAKE_HANG_UP) hangUp(process.env.FAKE_HANG_UP)
       await new Promise<void>((resolve) => {
         release = resolve
       })

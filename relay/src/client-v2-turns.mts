@@ -111,7 +111,7 @@ export const listenForInbox = (link: Link): void => {
       if (st.finishing) return
       st.interrupt = st.interrupt === undefined ? text : `${st.interrupt}\n\n${text}`
       cancelling(st)
-      void ctx.notify(acp.methods.agent.session.cancel, { sessionId: id })
+      ctx.notify(acp.methods.agent.session.cancel, { sessionId: id }).catch(() => {})
     },
   })
 }

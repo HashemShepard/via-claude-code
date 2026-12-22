@@ -57,7 +57,7 @@ export const listenForInbox = (chat: Chat): void => {
     },
     interrupt: (text) => {
       chat.interrupt = chat.interrupt === undefined ? text : `${chat.interrupt}\n\n${text}`
-      void chat.run.ctx.notify(acp.methods.agent.session.cancel, { sessionId: chat.link.sessionId })
+      chat.run.ctx.notify(acp.methods.agent.session.cancel, { sessionId: chat.link.sessionId }).catch(() => {})
     },
   })
 }

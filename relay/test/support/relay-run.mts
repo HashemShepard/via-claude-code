@@ -60,6 +60,7 @@ export function startRelay({ agent, prompt, env, cwd, backstopMs = 30_000, write
   })
   run.stderr.on('data', (data: Buffer) => {
     stderr += data
+    printed.emit('line')
   })
   run.stdin.on('error', () => {})
   const request = `${JSON.stringify(prompt)}\n`

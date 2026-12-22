@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
+import { hangUp } from './support/hang-up.mts'
 import { PNG } from './support/png.mts'
 
 const log = (what: string) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${what}\n`)
@@ -271,6 +272,7 @@ await acp
       if (turn === 'hang' && messages === 1) {
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'holding' } })
         hanging = true
+        if (process.env.FAKE_HANG_UP) hangUp(process.env.FAKE_HANG_UP)
         await once(cancels, 'cancel')
         hanging = false
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled', usage: USAGE })
