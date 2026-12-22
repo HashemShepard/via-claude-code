@@ -3,13 +3,13 @@ import type { Adapter } from '../harness/adapter'
 import { type Host, hostFrom, quote, ssh, sshOpen } from '../harness/core/remote'
 import { HARNESSES } from '../harness/harnesses'
 import type { World } from '../world'
+import { check } from './check'
 import { forget } from './forget'
 import { type AgentRecord, forgottenElsewhere, freshRecord } from './record'
-import { type Engine, failed, live, markedRunning, type Outcome, type Subject } from './subject'
+import { type Engine, failed, listed, live, markedRunning, type Outcome, type Subject } from './subject'
 import { usage } from './usage'
 
 const AGENTS_TOOL = 'agents'
-const listed = (names: readonly string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 const ALL: readonly Adapter[] = HARNESSES
 const NAMES = listed(ALL.map((harness) => harness.name))
 const REPORTING = listed(ALL.filter((harness) => harness.usage !== undefined).map((harness) => harness.name))
@@ -22,13 +22,15 @@ export const AGENTS_SPEC = {
     '- open (agent): that command alone. Run it in a terminal pane for the person to watch or take over; via opens nothing.',
     "- forget (agent): deletes the agent's harness session and via's record of it, once the person says yes in a dialog. The agent can no longer be resumed.",
     `- usage (harness, optional): what each installed harness reports is used of the person's plan, as pools of meters (percent used, when it resets). ${REPORTING} report it; the others say why not. Check it before a large run, to pick a harness with room.`,
+    '- check (host): whether a `host:` line for that machine would work: ssh, node, npm, the folder and which harnesses it has. Use it before the first run on a machine, or when one fails.',
   ].join('\n'),
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'open', 'forget', 'usage'] },
+      action: { type: 'string', enum: ['list', 'open', 'forget', 'usage', 'check'] },
       agent: { type: 'string', description: 'The agent id from list (open and forget).' },
       harness: { type: 'string', description: 'One harness by name, such as codex (usage). Omit for all installed.' },
+      host: { type: 'string', description: 'machine[:folder], as in a `host:` line (check).' },
     },
     required: ['action'],
     additionalProperties: false,
@@ -188,12 +190,13 @@ async function subjectOf($: Engine, world: World, agentId: string): Promise<Subj
 export async function agentsCall(
   $: Engine,
   world: World,
-  input: { action?: unknown; agent?: unknown; harness?: unknown },
+  input: { action?: unknown; agent?: unknown; harness?: unknown; host?: unknown },
 ): Promise<Outcome> {
+  if (input.action === 'check') return check($, input.host)
   if (input.action === 'list') return { result: await list($, world) }
   if (input.action === 'usage')
     return usage($, world, typeof input.harness === 'string' && input.harness.trim() ? input.harness.trim() : undefined)
-  if (input.action !== 'open' && input.action !== 'forget') return failed('action must be list, open, forget or usage.')
+  if (input.action !== 'open' && input.action !== 'forget') return failed('action must be list, open, forget, usage or check.')
   const agentId = typeof input.agent === 'string' ? input.agent.trim() : ''
   if (!agentId) return failed(`${input.action} needs an agent: an id from list.`)
   const subject = await subjectOf($, world, agentId)

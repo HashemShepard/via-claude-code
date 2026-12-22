@@ -22,6 +22,29 @@ export const sshOpen = (host: Host, argv: readonly string[]): string => {
   return `ssh -t ${quote(host.dest)} ${quote(host.folder ? `cd ${folderWord(host.folder)} && ${command}` : command)}`
 }
 
+const CHECKED = 'via-check'
+
+export const checkCommand = (folder: string | undefined, bins: readonly string[]) => {
+  const say = (what: string, value: string) => `v=$(${value} 2>/dev/null) && printf '${CHECKED} %s %s\\n' ${what} "$v"`
+  const script = [
+    say('node', 'node -v'),
+    say('npm', 'command -v npm'),
+    say('folder', folder === undefined ? 'pwd' : `cd ${folderWord(folder)} && pwd`),
+    ...bins.map((bin) => say(quote(bin), `command -v ${quote(bin)}`)),
+    'exit 0',
+  ]
+  return `sh -c ${quote(script.join('\n'))}`
+}
+
+export const checked = (stdout: string): Map<string, string> =>
+  new Map(
+    stdout
+      .split('\n')
+      .map((line) => line.split(' '))
+      .filter(([mark, what]) => mark === CHECKED && what !== undefined)
+      .map(([, what, ...value]) => [what as string, value.join(' ')]),
+  )
+
 const DIR = '"$HOME"/.cache/via-relay'
 export const RELAY_FILES = ['relay.mjs', 'peer.mjs', 'pi-tools.sh', 'pi-peer.ts'] as const
 

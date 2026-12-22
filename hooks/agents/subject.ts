@@ -18,5 +18,7 @@ export type Subject = {
 
 export const live = (status: string | undefined) => status === 'running' || status === 'pending' || status === 'paused'
 
+export const listed = (names: readonly string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
 export type Outcome = { result: string; isError?: true }
 export const failed = (result: string): Outcome => ({ result, isError: true })

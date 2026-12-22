@@ -162,7 +162,7 @@ export function onTools(on: On, world: World, step: string): void {
   ).catch(() => ({
     deny: 'via could not report this harness tool call.',
   }))
-  on('tool.call', { tool: AGENTS as 'Bash' }, ($, e) => agentsCall($, world, e as { action?: unknown; agent?: unknown; harness?: unknown }))
+  on('tool.call', { tool: AGENTS as 'Bash' }, ($, e) => agentsCall($, world, e as Parameters<typeof agentsCall>[2]))
   on('tool.call', { tool: 'AskUserQuestion' }, ($, e, next) => showQuestions(world, $, e, next))
 }
 
