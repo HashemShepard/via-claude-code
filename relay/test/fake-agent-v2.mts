@@ -219,9 +219,9 @@ await acp
     log(`archive ${ctx.params.sessionId}`)
     return {}
   })
-  .onNotification(acp.methods.agent.session.cancel, () => {
-    log('cancel')
-    cancels.emit('cancel')
+  .onNotification(acp.methods.agent.session.cancel, ({ params }) => {
+    log(params.sessionId === SESSION ? 'cancel' : `cancel ${params.sessionId}`)
+    cancels.emit(params.sessionId === SESSION ? 'cancel' : params.sessionId)
   })
   .onRequest(acp.methods.agent.terminal.cancel, async (ctx) => {
     log(`terminal/cancel ${ctx.params.terminalId}`)
@@ -329,10 +329,33 @@ await acp
           await say({ ...first, stopReason: 'error', error: { code: -32603, message: 'the model is overloaded' } })
         else await say({ ...first, stopReason: 'end_turn' })
         await say({ sessionUpdate: 'state_update', state: 'idle', background: null })
-        await Promise.race([released(String(process.env.FAKE_RELEASE)), once(turns, 'closed')])
+        const helper = (state: acp.StateUpdate, capabilities: acp.SubagentSessionCapabilities = { cancel: {} }) =>
+          say({ sessionUpdate: 'subagent_update', sessionId: 's2', title: 'Helper', state, capabilities })
+        await helper({ state: 'running', background: [] })
+        if (process.env.FAKE_HELPER === 'held') {
+          hanging = true
+          cancels.once('cancel', () => {
+            hanging = false
+          })
+        }
+        const ended = await Promise.race([
+          released(String(process.env.FAKE_RELEASE)).then(() => 'finished'),
+          once(cancels, 's2').then(() => 'cancelled'),
+          once(turns, 'closed'),
+        ])
         if (closed) return
-        log('helper finished')
+        log(`helper ${String(ended)}`)
+        if (process.env.FAKE_HELPER === 'server') return helper({ state: 'idle', stopReason: 'end_turn', background: [server] })
+        await helper(
+          ended === 'cancelled'
+            ? { state: 'idle', stopReason: 'cancelled', background: [] }
+            : { state: 'idle', stopReason: 'end_turn', background: [] },
+        )
         await say({ sessionUpdate: 'state_update', state: 'idle', background: [server] })
+        if (process.env.FAKE_HELPER !== 'reports') return
+        await say({ sessionUpdate: 'state_update', state: 'running' })
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a2', content: { type: 'text', text: ' reported' } })
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE, background: [server] })
         return
       }
       if (turn === 'background' && messages === 1) {

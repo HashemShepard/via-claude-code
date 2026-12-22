@@ -1,7 +1,6 @@
 import type { AgentInfo, TurnStepChunk } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { RelayLine } from '../hooks/harness/core/wire-relay'
-import { listing } from '../hooks/run/core/peer'
 import { child, STOP } from './child'
 import { agentInfo, bottom, run, runTurn, STEP, type TestOn } from './helpers'
 
@@ -18,7 +17,7 @@ const STOPPED = 'the via agent stopped before the call finished'
 
 function arrange(on: TestOn, events: readonly unknown[], agents?: () => readonly AgentInfo[]) {
   const clock = mock.clock(on)
-  bottom(on, undefined, undefined, undefined, undefined, agents)
+  const store = bottom(on, undefined, undefined, undefined, undefined, agents)
   on('session.messages', () => {
     throw new Error('the transcript was read')
   })
@@ -30,7 +29,7 @@ function arrange(on: TestOn, events: readonly unknown[], agents?: () => readonly
     })
     return { value: { code: 0, signal: null } }
   })
-  return { clock, spawns }
+  return { clock, spawns, store }
 }
 
 const used = (chunks: readonly TurnStepChunk[]) =>
@@ -229,20 +228,17 @@ test(
   },
 )
 
-test("the agents a harness is told of leave out a harness's own subagents, which take no messages", () => {
-  const listed = listing(
-    SESSION_AGENTS,
-    'a1',
-    new Map([
-      ['a3', 'a1/c#1'],
-      ['a5', 'a2/c#1'],
-    ]),
-  )
-  expect(listed.split('\n')).toEqual([
-    'main: the lead of this session',
-    'reviewer: via:codex, idle, Review the port',
-    'checker: general-purpose, running, Check one',
-  ])
+test("a harness's agents call leaves out harnesses' own subagents, those of an earlier process too", ON, async ($, on) => {
+  const { clock, spawns, store } = arrange(on, [...OPENING, { relay: 'peers', id: 'p9' }], () => SESSION_AGENTS)
+  store.seed('a3', { harness: 'codex', nested: true })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = run($)
+  await clock.settle()
+  const reply = JSON.parse(spawns[0]?.lines?.[1] ?? '{}') as { text?: string }
+  expect(reply.text).toContain('reviewer: via:codex')
+  expect(reply.text).not.toContain('a3')
+  await clock.advance(30 * 60 * 1000)
+  await pending
 })
 
 test("a harness's agents call that can't read the agent list still answers the harness, at once", ON, async ($, on) => {

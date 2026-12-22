@@ -1,8 +1,9 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import { cancelling, goesOn, type Link, releaseHeld } from './client-v2-state.mts'
+import { backgroundOf, cancelling, goesOn, helpersWork, type Link, releaseHeld } from './client-v2-state.mts'
 import { codeOf, pause, rpcCode } from './session.mts'
 
 const REQUEST_CANCELLED = -32800
+const FOLLOW_UP_MS = 5000
 
 const failedPrompt = (link: Link, error: unknown): never => {
   const message = link.shell.reason(error)
@@ -20,6 +21,7 @@ export const send = (link: Link, text: string, steered = true): void => {
   if (steered) shell.out({ relay: 'steered' })
   st.refused.length = 0
   st.sentPrompt = true
+  const before = st.latest
   st.latest = undefined
   const sent = { cancelled: false }
   st.inFlight.add(sent)
@@ -38,27 +40,30 @@ export const send = (link: Link, text: string, steered = true): void => {
         st.inFlight.delete(sent)
         if (shell.stopping() || shell.closed(error)) return
         if (!sent.cancelled || codeOf(error) !== REQUEST_CANCELLED) return failedPrompt(link, error)
+        if (!st.working) st.latest ??= before
         st.check()
       },
     )
 }
 
-const cancelsOf = (link: Link, idle: acp.IdleStateUpdate): Promise<unknown>[] => {
+const cancelsOf = (link: Link): Promise<unknown>[] => {
   const { ctx, st, id } = link
-  return (idle.background ?? []).flatMap((work) => {
+  return backgroundOf(st).flatMap((work): Promise<unknown>[] => {
     if (acp.BackgroundWork.isTerminal(work) && st.cancellable.terminal.has(work.terminalId))
       return [ctx.request(acp.methods.agent.terminal.cancel, { sessionId: id, terminalId: work.terminalId })]
     if (acp.BackgroundWork.isToolCall(work) && st.cancellable.toolCall.has(work.toolCallId))
       return [ctx.request(acp.methods.agent.toolCall.cancel, { sessionId: id, toolCallId: work.toolCallId })]
+    if (acp.BackgroundWork.isSubagent(work) && st.cancellable.subagent.has(work.sessionId))
+      return [ctx.notify(acp.methods.agent.session.cancel, { sessionId: work.sessionId })]
     return []
   })
 }
 
-const interruptThenSend = (link: Link, idle: acp.IdleStateUpdate): void => {
+const interruptThenSend = (link: Link): void => {
   const { st } = link
   if (st.settling) return
   st.settling = true
-  const cancels = cancelsOf(link, idle)
+  const cancels = cancelsOf(link)
   void Promise.race([Promise.allSettled(cancels), pause(2000)]).then(() => {
     st.settling = false
     const text = st.interrupt
@@ -76,13 +81,30 @@ const goOn = (refused: readonly string[]): string =>
     'Do not ask for it again. Go on with the task within your sandbox, and give your full final answer; if the task needs what was refused, say so in that answer.',
   ].join(' ')
 
+const awaitsHelpers = (link: Link): boolean => {
+  const { st } = link
+  if (helpersWork(st)) {
+    st.waitedForHelper = true
+    return true
+  }
+  if (st.waitedForHelper) {
+    st.waitedForHelper = false
+    st.lingering = true
+    void pause(FOLLOW_UP_MS).then(() => {
+      st.lingering = false
+      st.check()
+    })
+  }
+  return st.lingering
+}
+
 export const checkSettled = (link: Link): void => {
   const { st } = link
   if (st.latest === undefined || st.inFlight.size > 0 || st.openQuestions > 0) return
   if (st.interrupt === undefined && st.queue.length === 0 && goesOn(link.shell, st, st.latest.stopReason)) st.held = undefined
   else releaseHeld(link.shell, st)
   if (st.interrupt !== undefined) {
-    interruptThenSend(link, st.latest)
+    interruptThenSend(link)
     return
   }
   const next = st.queue.shift()
@@ -95,7 +117,7 @@ export const checkSettled = (link: Link): void => {
     send(link, goOn(st.refused), false)
     return
   }
-  if (st.latest.background?.some(acp.BackgroundWork.isSubagent)) return
+  if (awaitsHelpers(link)) return
   const last = st.latest
   st.check = () => {}
   st.finishing = true
@@ -114,7 +136,8 @@ export const listenForInbox = (link: Link): void => {
       if (st.finishing) return
       st.interrupt = st.interrupt === undefined ? text : `${st.interrupt}\n\n${text}`
       cancelling(st)
-      ctx.notify(acp.methods.agent.session.cancel, { sessionId: id }).catch(() => {})
+      const isResting = st.latest !== undefined && st.inFlight.size === 0 && st.openQuestions === 0
+      if (!isResting) ctx.notify(acp.methods.agent.session.cancel, { sessionId: id }).catch(() => {})
       if (!st.settling) st.check()
     },
   })

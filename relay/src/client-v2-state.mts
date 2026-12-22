@@ -1,7 +1,7 @@
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import type { Shell } from './shell.mts'
 
-type Cancellable = { readonly terminal: Set<string>; readonly toolCall: Set<string> }
+type Cancellable = { readonly terminal: Set<string>; readonly toolCall: Set<string>; readonly subagent: Set<string> }
 export type State = {
   sessionId: string | undefined
   sentPrompt: boolean
@@ -11,6 +11,10 @@ export type State = {
   insertedBeforeLatest: Set<string>
   check: () => void
   readonly cancellable: Cancellable
+  readonly background: Map<string, readonly acp.BackgroundWork[]>
+  readonly helpers: Map<string, boolean>
+  waitedForHelper: boolean
+  lingering: boolean
   readonly inFlight: Set<{ cancelled: boolean }>
   openQuestions: number
   spokeV1: boolean | undefined
@@ -34,7 +38,11 @@ export const newState = (): State => ({
   inserted: new Set(),
   insertedBeforeLatest: new Set(),
   check: () => {},
-  cancellable: { terminal: new Set(), toolCall: new Set() },
+  cancellable: { terminal: new Set(), toolCall: new Set(), subagent: new Set() },
+  background: new Map(),
+  helpers: new Map(),
+  waitedForHelper: false,
+  lingering: false,
   inFlight: new Set(),
   openQuestions: 0,
   spokeV1: undefined,
@@ -103,6 +111,29 @@ const trackCancel = (ids: Set<string>, id: string, capabilities: { readonly canc
   else ids.delete(id)
 }
 
+const isActive = (state: acp.StateUpdate): boolean => !acp.StateUpdate.isIdle(state)
+
+const works = (st: State, sessionId: string): boolean =>
+  (st.helpers.get(sessionId) ?? true) || (st.background.get(sessionId) ?? []).some((work) => isWorkingHelper(st, work))
+
+const isWorkingHelper = (st: State, work: acp.BackgroundWork): boolean => acp.BackgroundWork.isSubagent(work) && works(st, work.sessionId)
+
+export const backgroundOf = (st: State): readonly acp.BackgroundWork[] => st.background.get(st.sessionId ?? '') ?? []
+
+export const helpersWork = (st: State): boolean => backgroundOf(st).some((work) => isWorkingHelper(st, work))
+
+const trackBackground = (st: State, sessionId: string, update: acp.SessionUpdate): void => {
+  if (acp.SessionUpdate.isSubagentUpdate(update)) {
+    if (update.capabilities !== undefined) trackCancel(st.cancellable.subagent, update.sessionId, update.capabilities)
+    if (update.state) trackActivity(st, update.sessionId, update.state)
+  } else if (acp.SessionUpdate.isStateUpdate(update)) trackActivity(st, sessionId, update)
+}
+
+const trackActivity = (st: State, sessionId: string, state: acp.StateUpdate): void => {
+  if (sessionId !== st.sessionId) st.helpers.set(sessionId, isActive(state))
+  if ('background' in state && Array.isArray(state.background)) st.background.set(sessionId, state.background)
+}
+
 const trackCancellable = (st: State, update: acp.SessionUpdate): void => {
   if (acp.SessionUpdate.isTerminalUpdate(update) && update.capabilities !== undefined)
     trackCancel(st.cancellable.terminal, update.terminalId, update.capabilities)
@@ -119,10 +150,6 @@ const trackState = (st: State, update: acp.SessionUpdate): void => {
     st.working = false
     st.latest = update
     st.insertedBeforeLatest = new Set(st.inserted)
-    st.check()
-  } else if (acp.StateUpdate.isIdle(update) && st.latest !== undefined && Array.isArray(update.background)) {
-    st.latest = { ...st.latest, background: update.background }
-    st.check()
   }
 }
 
@@ -141,14 +168,19 @@ export const releaseHeld = (shell: Shell, st: State): void => {
   st.held = undefined
 }
 
+const trackOwn = (shell: Shell, st: State, { sessionId, update }: acp.UpdateSessionNotification): void => {
+  trackUserMessage(st, update)
+  trackToolCall(shell, sessionId, update)
+  trackCancellable(st, update)
+  trackState(st, update)
+}
+
 export const onUpdate = (shell: Shell, st: State, notification: acp.UpdateSessionNotification): void => {
   const line = st.sentPrompt ? { ...notification, update: shell.savedUpdate(notification.update) } : notification
   if (startsTurn(st, notification)) releaseHeld(shell, st)
   if (heldBack(shell, st, notification)) st.held = line
   else shell.out(line)
-  if (notification.sessionId !== st.sessionId) return
-  trackUserMessage(st, notification.update)
-  trackToolCall(shell, notification.sessionId, notification.update)
-  trackCancellable(st, notification.update)
-  trackState(st, notification.update)
+  trackBackground(st, notification.sessionId, notification.update)
+  if (notification.sessionId === st.sessionId) trackOwn(shell, st, notification)
+  if (acp.SessionUpdate.isStateUpdate(notification.update) || acp.SessionUpdate.isSubagentUpdate(notification.update)) st.check()
 }

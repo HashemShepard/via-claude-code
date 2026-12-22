@@ -89,7 +89,7 @@ type Hosted = Pick<RunInput, 'agentId' | 'inbox' | 'save'> & { line: Pipe; model
 function hostOf(
   world: World,
   adapter: Adapter,
-  $: Pick<EngineInterface, 'process' | 'clock' | 'ui' | 'agent'>,
+  $: Pick<EngineInterface, 'process' | 'clock' | 'ui' | 'agent' | 'store'>,
   hosted: Hosted,
 ): EngineHost {
   const { agentId, inbox, save, line, models, host } = hosted
@@ -132,7 +132,7 @@ function hostOf(
 export async function* run(
   world: World,
   adapter: Adapter,
-  $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui' | 'agent'>,
+  $: Pick<EngineInterface, 'process' | 'clock' | 'plugin' | 'fs' | 'env' | 'ui' | 'agent' | 'store'>,
   { agentId, choice, prompt, signal, inbox, session, fork, block = 0, guard, mode, installed, models = [], save, used }: RunInput,
 ): AsyncGenerator<TurnStepChunk | Mark, RunResult> {
   const request = adapter.start({

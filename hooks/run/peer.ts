@@ -1,4 +1,5 @@
 import type { EngineInterface } from 'claude-code'
+import { recordOf } from '../agents/record'
 import type { PeerReply } from '../harness/core/wire-relay'
 import type { World } from '../world'
 import { listing, NOT_SENT, type Outcome, PEER_STOPPED, said, unlisted } from './core/peer'
@@ -32,13 +33,19 @@ export async function answerPeer<Sent extends Outcome>(
   }
 }
 
+async function messageable($: Pick<EngineInterface, 'agent'> & Parameters<typeof recordOf>[1], world: Parameters<typeof recordOf>[0]) {
+  const agents = await $.agent.list()
+  const records = await Promise.all(agents.map((agent) => recordOf(world, $, agent.id)))
+  return agents.filter((_, at) => !records[at]?.nested)
+}
+
 export async function listPeers(
-  $: Pick<EngineInterface, 'process' | 'agent'>,
-  world: Pick<World, 'nested'>,
+  $: Pick<EngineInterface, 'process' | 'agent'> & Parameters<typeof recordOf>[1],
+  world: Parameters<typeof recordOf>[0],
   asked: { agentId: string; line: Pipe; id: string },
 ): Promise<void> {
-  const answer = await $.agent.list().then(
-    (agents) => ({ ok: true, text: listing(agents, asked.agentId, world.nested) }),
+  const answer = await messageable($, world).then(
+    (agents) => ({ ok: true, text: listing(agents, asked.agentId) }),
     (error: unknown) => ({ ok: false, text: unlisted(error) }),
   )
   await replyPeer($, asked.line, { peer: asked.id, ...answer })

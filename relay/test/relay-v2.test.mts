@@ -397,35 +397,56 @@ const withHelper = async (env: Record<string, string> = {}) => {
     backstopMs: 10_000,
   })
   await run.until(() => idles(run.events).length === 2)
+  await run.until((line) => get(line, 'update', 'sessionUpdate') === 'subagent_update')
   return { run, log, release }
 }
 
-for (const [stop, exit] of [
-  ['end_turn', 0],
-  ['error', 1],
+const freed = async ({ run, release }: Awaited<ReturnType<typeof withHelper>>) => {
+  const releasing = openSync(release, 'r+')
+  writeSync(releasing, 'go')
+  const status = await run.exited
+  closeSync(releasing)
+  return status
+}
+
+for (const [what, env, exit, stop, said] of [
+  ['ends its turn', {}, 0, 'end_turn', 'started'],
+  ['fails its turn', { FAKE_HELPER_STOP: 'error' }, 1, 'error', 'started'],
+  ['ends its turn, and takes another to report,', { FAKE_HELPER: 'reports' }, 0, 'end_turn', 'started reported'],
+  ['ends its turn, and leaves a server of the helper running,', { FAKE_HELPER: 'server' }, 0, 'end_turn', 'started'],
 ] as const)
-  test(`a run whose agent ends its turn (${stop}) with a helper still working waits for the helper, and not for a terminal`, async () => {
-    const { run, log, release } = await withHelper({ FAKE_HELPER_STOP: stop })
-    const releasing = openSync(release, 'r+')
-    writeSync(releasing, 'go')
-    const status = await run.exited
-    closeSync(releasing)
-    assert.equal(status, exit, run.stderr)
-    assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'helper finished', 'close'])
-    assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: stop })
+  test(`a run whose agent ${what} while a helper works waits for the helper, and for no terminal`, async () => {
+    const helped = await withHelper(env)
+    assert.equal(await freed(helped), exit, helped.run.stderr)
+    assert.deepEqual(logged(helped.log).slice(1), ['new', 'prompt hi', 'helper finished', 'close'])
+    assert.deepEqual(relayEvent(helped.run.events, 'done'), { relay: 'done', stopReason: stop })
+    assert.equal(answer(helped.run.events), said)
   })
 
-for (const [how, line, sent] of [
-  ['a message', { steer: 'more' }, 'more'],
-  ['an interrupt', { interrupt: 'stop' }, 'stop'],
-] as const)
-  test(`${how} sent while the run waits for a helper runs at once`, async () => {
-    const { run, log } = await withHelper()
-    run.send('steer' in line ? line.steer : line)
-    assert.equal(await run.exited, 0, run.stderr)
-    assert.equal(answer(run.events), `startedecho ${sent}`)
-    assert.ok(logged(log).includes(`prompt ${sent}`))
-  })
+test('a message sent while the run waits for a helper runs at once, and the helper goes on', async () => {
+  const helped = await withHelper()
+  helped.run.send('more')
+  await helped.run.until(() => answer(helped.run.events) === 'startedecho more')
+  assert.equal(await freed(helped), 0, helped.run.stderr)
+  assert.deepEqual(logged(helped.log).slice(1), ['new', 'prompt hi', 'prompt more', 'helper finished', 'close'])
+})
+
+test('an interrupt sent while the run waits for a helper stops the helper and runs at once', async () => {
+  const { run, log } = await withHelper()
+  run.send({ interrupt: 'stop' })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.equal(answer(run.events), 'startedecho stop')
+  assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'cancel s2', 'helper cancelled', 'prompt stop', 'close'])
+})
+
+test('an interrupt that cancels a message before its turn starts, while a helper works, still runs', async () => {
+  const { run, log } = await withHelper({ FAKE_HELPER: 'held', FAKE_HOLD: '1' })
+  run.send('more')
+  await run.until(() => logged(log).includes('held more'))
+  run.send({ interrupt: 'stop' })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.equal(answer(run.events), 'startedecho stop')
+})
 
 test('an idle repeated with nothing new since the last one ends nothing: the run waits for the turn it sent', async () => {
   const events = await interrupted({ FAKE_REPEAT: '1' })
