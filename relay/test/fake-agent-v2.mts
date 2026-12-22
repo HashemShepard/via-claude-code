@@ -165,8 +165,8 @@ await acp
     return process.env.FAKE_OPTIONS ? { sessionId: SESSION, configOptions: options() } : { sessionId: SESSION }
   })
   .onRequest(acp.methods.agent.session.resume, async (ctx) => {
-    if (process.env.FAKE_LOST === 'auth' || !signedIn) throw acp.RequestError.authRequired()
     if (process.env.FAKE_LOST === 'code') throw new acp.RequestError(-32002, 'gone away', { sessionId: ctx.params.sessionId })
+    if (process.env.FAKE_LOST === 'auth' || !signedIn) throw acp.RequestError.authRequired()
     if (process.env.FAKE_LOST === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
     log(`resume ${ctx.params.sessionId} replayFrom=${JSON.stringify(ctx.params.replayFrom ?? null)}`)
     if (ctx.params._meta) log(`meta ${JSON.stringify(ctx.params._meta)}`)

@@ -106,6 +106,7 @@ function arrange(
     installs?: { argv: string[]; cwd?: string }[]
     codexAt?: string[]
     projectCodex?: boolean
+    unlistable?: boolean
     unwalkable?: boolean
     homeCodex?: boolean
     nodes?: string[][]
@@ -180,18 +181,21 @@ function arrange(
     if (e.path.endsWith('/.codex')) return { value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false, realPath: e.path } }
     return { value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false, ...(o.unwalkable ? {} : { realPath: e.path }) } }
   })
-  on('fs.list', (_, e) => ({
-    value:
-      e.path === `${DATA}/acp`
-        ? (o.acp ?? []).map((name) => ({
-            name,
-            kind: 'dir' as const,
-            size: 0,
-            mtimeMs: (o.acp ?? []).indexOf(name),
-            isLink: false,
-          }))
-        : [{ name: 'config.toml', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }],
-  }))
+  on('fs.list', (_, e) => {
+    if (o.unlistable && e.path.endsWith('/.codex')) throw new Error('EACCES')
+    return {
+      value:
+        e.path === `${DATA}/acp`
+          ? (o.acp ?? []).map((name) => ({
+              name,
+              kind: 'dir' as const,
+              size: 0,
+              mtimeMs: (o.acp ?? []).indexOf(name),
+              isLink: false,
+            }))
+          : [{ name: 'config.toml', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }],
+    }
+  })
   pluginData(on)
   on('fs.read', (_, e) => ({
     value: e.path.endsWith('/relay/codex-acp/package-lock.json') ? (o.lock ?? LOCK) : `contents of ${e.path}`,
@@ -521,9 +525,9 @@ test("plan mode runs codex in its read-only sandbox and its own plan mode, witho
   expect(spawns[0]?.env?.CODEX_CONFIG).toBeUndefined()
 })
 
-test('a read-only run whose MCP listing fails is refused, with no spawn', async ($, on) => {
+test('a read-only run whose MCP listing fails is refused, with no spawn, whatever the failed command printed', async ($, on) => {
   const spawns: Spawn[] = []
-  arrange(on, spawns, undefined, { mcp: { exitCode: 1, stdout: '' } })
+  arrange(on, spawns, undefined, { mcp: { exitCode: 1, stdout: JSON.stringify([{ name: 'node_repl' }]) } })
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'tools: read\nlook' })
   const { result } = await runTurn($)
   expect(spawns).toHaveLength(0)
@@ -1771,6 +1775,15 @@ test('a walk that cannot finish, as when a hook withholds realPath, refuses read
   const { result } = await runTurn($)
   expect(spawns).toHaveLength(0)
   expect(result.answer).toContain('could not all be checked for .codex')
+})
+
+test("read-only is refused under a project's .codex folder that cannot be listed, rather than taking it as empty", async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns, undefined, { projectCodex: true, unlistable: true })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'tools: read\nlook' })
+  const { result } = await runTurn($)
+  expect(spawns).toHaveLength(0)
+  expect(result.answer).toContain("codex cannot run read-only here: codex-acp trusts a working folder you haven't marked untrusted")
 })
 
 test("the person's own ~/.codex does not void read-only", async ($, on) => {

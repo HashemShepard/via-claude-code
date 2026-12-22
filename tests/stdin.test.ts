@@ -19,30 +19,34 @@ test('a run that ends on its own sends only the request line, then ends its stdi
   expect(spawns[0]?.closed).toBe(false)
 })
 
-test('a request over 4 MiB goes in sends of at most 4 MiB, no character cut, and a steer sent meanwhile lands whole after it', async ($, on) => {
-  const clock = mock.clock(on)
-  const spawns: Spawn[] = []
-  let steer: Promise<unknown> | undefined
-  const sending = () => {
-    steer ??= $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't' })
-    return undefined
-  }
-  hang(on, spawns, undefined, undefined, undefined, { sending })
-  const prompt = `${'a'.repeat(1_398_099)}🙂${'é'.repeat(2_000_000)}`
-  await $.turn.start({ turnId: 't1', agentId: 'a1', text: prompt })
-  const pending = runTurn($)
-  await clock.settle()
-  await steer
-  const sends = spawns[0]?.sends ?? []
-  expect(sends.length).toBeGreaterThan(2)
-  expect(sends.every((piece) => bytes(piece) <= SEND_LIMIT)).toBe(true)
-  expect(sends.some((piece) => /[\ud800-\udbff]$/.test(piece))).toBe(false)
-  expect(spawns[0]?.input).toBe(prompt)
-  expect(spawns[0]?.lines?.slice(1)).toEqual([JSON.stringify('also do B')])
-  await clock.advance(30 * 60 * 1000)
-  await pending
-  expect(spawns[0]?.lines?.at(-1)).toBe(STOP)
-})
+test(
+  'a request over 4 MiB goes in sends of at most 4 MiB, no character cut, and a steer sent meanwhile lands whole after it',
+  { options: { timeoutMinutes: 1 } },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    const spawns: Spawn[] = []
+    let steer: Promise<unknown> | undefined
+    const sending = () => {
+      steer ??= $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't' })
+      return undefined
+    }
+    hang(on, spawns, undefined, undefined, undefined, { sending })
+    const prompt = `${'a'.repeat(1_398_099)}🙂${'é'.repeat(2_000_000)}`
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: prompt })
+    const pending = runTurn($)
+    await clock.settle()
+    await steer
+    const sends = spawns[0]?.sends ?? []
+    expect(sends.length).toBeGreaterThan(2)
+    expect(sends.every((piece) => bytes(piece) <= SEND_LIMIT)).toBe(true)
+    expect(sends.some((piece) => /[\ud800-\udbff]$/.test(piece))).toBe(false)
+    expect(spawns[0]?.input).toBe(prompt)
+    expect(spawns[0]?.lines?.slice(1)).toEqual([JSON.stringify('also do B')])
+    await clock.advance(60 * 1000)
+    await pending
+    expect(spawns[0]?.lines?.at(-1)).toBe(STOP)
+  },
+)
 
 test('a read that fails ends the run with that failure, and the relay is asked to stop, then stopped', async () => {
   const sent: string[] = []

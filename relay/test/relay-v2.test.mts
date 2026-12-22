@@ -533,6 +533,27 @@ for (const [subject, title, command] of [
     assert.equal(answer(run.events), 'chose allow_once')
   })
 
+test('an interrupt answers a permission request the agent still waits on as cancelled, so its turn ends and the interrupt runs', async () => {
+  const b = sandbox()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: { RELAY_ACP: '2', FAKE_TURN: 'ask', FAKE_SUBJECT: 'none', RELAY_POLICY: 'ask', RELAY_STEER: 'prompt' },
+  })
+  await run.until((line) => relayEvent([line], 'ask') !== undefined)
+  const first = relayEvent(run.events, 'ask')
+  run.send({ interrupt: 'stop' })
+  const second = await run.until((line) => {
+    const ask = relayEvent([line], 'ask')
+    return ask !== undefined && ask.id !== first?.id
+  })
+  run.send({ answer: relayEvent([second], 'ask')?.id ?? '', optionId: 'allow_once' })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.equal(answer(run.events), 'chose cancelledchose allow_once')
+  assert.equal(relayEventsNamed(run.events, 'interrupted').length, 1)
+})
+
 test('a v2 permission request by id alone is not filled from another session: v2 remembers only its own session’s tool calls', async () => {
   const box = sandbox()
   const run = startRelay({

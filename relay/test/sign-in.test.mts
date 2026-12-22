@@ -133,6 +133,30 @@ for (const [why, env] of [
     assert.deepEqual(logged(log).slice(1), ['new'])
   })
 
+test('a lost session starts no sign-in, though the harness offers the method via names: the run says the session is lost', async () => {
+  const b = sandbox()
+  const log = join(b.root, 'log')
+  const run = await runRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: {
+      RELAY_ACP: '2',
+      RELAY_STEER: 'steering',
+      RELAY_SIGN_IN: 'device',
+      RELAY_SESSION: 's-old',
+      FAKE_SIGN_IN: 'ask',
+      FAKE_LOST: 'code',
+      FAKE_LOG: log,
+    },
+    backstopMs: 10_000,
+  })
+  assert.equal(relayEvent(run.events, 'question'), undefined)
+  assert.ok(relayEvent(run.events, 'session_lost'))
+  assert.equal(run.status, 1)
+  assert.deepEqual(logged(log).slice(1), [])
+})
+
 test('an interrupt during sign-in waits for the sign-in, then interrupts the first step with its text', async () => {
   const { run, log } = signingIn({ FAKE_SIGN_IN: 'ask' })
   const asked = await askedIn(run)

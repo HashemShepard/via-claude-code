@@ -31,3 +31,9 @@ test('a POSIX PATH is still split on colons when PATHEXT is set, as a Windows ho
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
   expect(names).toContain('codex')
 })
+
+test('a harness a POSIX PATH folder holds only as codex.exe, as WSL shows a Windows install, is found', async ($, on) => {
+  const names = registered(on, { PATH: '/usr/bin:/mnt/c/tools' }, ['/mnt/c/tools/codex.exe'])
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  expect(names).toContain('codex')
+})
