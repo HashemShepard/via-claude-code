@@ -89,13 +89,15 @@ const awaitsHelpers = (link: Link): boolean => {
   }
   if (st.waitedForHelper) {
     st.waitedForHelper = false
-    st.lingering = true
+    const linger = {}
+    st.lingering = linger
     void pause(FOLLOW_UP_MS).then(() => {
-      st.lingering = false
+      if (st.lingering !== linger) return
+      st.lingering = undefined
       st.check()
     })
   }
-  return st.lingering
+  return st.lingering !== undefined
 }
 
 export const checkSettled = (link: Link): void => {

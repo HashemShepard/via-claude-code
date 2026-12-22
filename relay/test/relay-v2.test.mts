@@ -401,7 +401,7 @@ const withHelper = async (env: Record<string, string> = {}) => {
   return { run, log, release }
 }
 
-const freed = async ({ run, release }: Awaited<ReturnType<typeof withHelper>>) => {
+const freed = async ({ run, release }: Pick<Awaited<ReturnType<typeof withHelper>>, 'run' | 'release'>) => {
   const releasing = openSync(release, 'r+')
   writeSync(releasing, 'go')
   const status = await run.exited
@@ -437,6 +437,34 @@ test('an interrupt sent while the run waits for a helper stops the helper and ru
   assert.equal(await run.exited, 0, run.stderr)
   assert.equal(answer(run.events), 'startedecho stop')
   assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'cancel s2', 'helper cancelled', 'prompt stop', 'close'])
+})
+
+test("an interrupt stops a helper's own helper too", async () => {
+  const b = sandbox()
+  const log = join(b.root, 'log')
+  const env = { RELAY_ACP: '2', FAKE_TURN: 'nested', FAKE_LOG: log, RELAY_STEER: 'prompt' }
+  const run = startRelay({ agent: v2Agent, prompt: 'hi', cwd: b.work, env, backstopMs: 12_000 })
+  await run.until(() => idles(run.events).length === 1)
+  run.send({ interrupt: 'stop' })
+  assert.equal(await run.exited, 0, run.stderr)
+  assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'cancel s2', 'cancel s3', 'prompt stop', 'close'])
+})
+
+test("a run whose background helper ended in the agent's last turn still waits for the turn that reports it", async () => {
+  const b = sandbox()
+  const release = join(b.root, 'release')
+  execFileSync('mkfifo', [release])
+  const env = { RELAY_ACP: '2', FAKE_TURN: 'reports', FAKE_RELEASE: release }
+  const run = startRelay({ agent: v2Agent, prompt: 'hi', cwd: b.work, env, backstopMs: 12_000 })
+  await run.until(() => idles(run.events).length === 1)
+  assert.equal(await freed({ run, release }), 0, run.stderr)
+  assert.equal(answer(run.events), 'reported')
+})
+
+test('a helper the agent lost sight of does not hold the run', async () => {
+  const run = await v2({ FAKE_TURN: 'lost' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: 'end_turn' })
 })
 
 test('an interrupt that cancels a message before its turn starts, while a helper works, still runs', async () => {

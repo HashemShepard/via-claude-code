@@ -14,7 +14,7 @@ export type State = {
   readonly background: Map<string, readonly acp.BackgroundWork[]>
   readonly helpers: Map<string, boolean>
   waitedForHelper: boolean
-  lingering: boolean
+  lingering: object | undefined
   readonly inFlight: Set<{ cancelled: boolean }>
   openQuestions: number
   spokeV1: boolean | undefined
@@ -42,7 +42,7 @@ export const newState = (): State => ({
   background: new Map(),
   helpers: new Map(),
   waitedForHelper: false,
-  lingering: false,
+  lingering: undefined,
   inFlight: new Set(),
   openQuestions: 0,
   spokeV1: undefined,
@@ -111,16 +111,15 @@ const trackCancel = (ids: Set<string>, id: string, capabilities: { readonly canc
   else ids.delete(id)
 }
 
-const isActive = (state: acp.StateUpdate): boolean => !acp.StateUpdate.isIdle(state)
+const isActive = (state: acp.StateUpdate): boolean => acp.StateUpdate.isRunning(state) || acp.StateUpdate.isRequiresAction(state)
 
-const works = (st: State, sessionId: string): boolean =>
-  (st.helpers.get(sessionId) ?? true) || (st.background.get(sessionId) ?? []).some((work) => isWorkingHelper(st, work))
+export const backgroundOf = (st: State, sessionId = st.sessionId ?? ''): readonly acp.BackgroundWork[] => {
+  const own = st.background.get(sessionId) ?? []
+  return own.flatMap((work) => (acp.BackgroundWork.isSubagent(work) ? [work, ...backgroundOf(st, work.sessionId)] : [work]))
+}
 
-const isWorkingHelper = (st: State, work: acp.BackgroundWork): boolean => acp.BackgroundWork.isSubagent(work) && works(st, work.sessionId)
-
-export const backgroundOf = (st: State): readonly acp.BackgroundWork[] => st.background.get(st.sessionId ?? '') ?? []
-
-export const helpersWork = (st: State): boolean => backgroundOf(st).some((work) => isWorkingHelper(st, work))
+export const helpersWork = (st: State): boolean =>
+  backgroundOf(st).some((work) => acp.BackgroundWork.isSubagent(work) && (st.helpers.get(work.sessionId) ?? true))
 
 const trackBackground = (st: State, sessionId: string, update: acp.SessionUpdate): void => {
   if (acp.SessionUpdate.isSubagentUpdate(update)) {
@@ -130,6 +129,8 @@ const trackBackground = (st: State, sessionId: string, update: acp.SessionUpdate
 }
 
 const trackActivity = (st: State, sessionId: string, state: acp.StateUpdate): void => {
+  const listed = backgroundOf(st).some((work) => acp.BackgroundWork.isSubagent(work) && work.sessionId === sessionId)
+  if (listed && st.helpers.get(sessionId) && !isActive(state)) st.waitedForHelper = true
   if (sessionId !== st.sessionId) st.helpers.set(sessionId, isActive(state))
   if ('background' in state && Array.isArray(state.background)) st.background.set(sessionId, state.background)
 }

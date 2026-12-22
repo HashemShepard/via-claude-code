@@ -315,6 +315,42 @@ await acp
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE })
         return
       }
+      if (turn === 'nested' && messages === 1) {
+        const told = (sessionId: string, state: acp.StateUpdate) =>
+          say({ sessionUpdate: 'subagent_update', sessionId, title: sessionId, state, capabilities: { cancel: {} } })
+        await told('s2', { state: 'idle', stopReason: 'end_turn', background: [{ type: 'subagent', sessionId: 's3' }] })
+        await told('s3', { state: 'running', background: [] })
+        const background = [{ type: 'subagent', sessionId: 's2' } as const]
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'started' } })
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE, background })
+        await once(cancels, 's3')
+        await told('s3', { state: 'idle', stopReason: 'cancelled', background: [] })
+        await told('s2', { state: 'idle', stopReason: 'end_turn', background: [] })
+        await say({ sessionUpdate: 'state_update', state: 'idle', background: [] })
+        return
+      }
+      if (turn === 'reports' && messages === 1) {
+        const working = [{ type: 'subagent', sessionId: 's2' } as const]
+        const helper = (state: acp.StateUpdate) => say({ sessionUpdate: 'subagent_update', sessionId: 's2', title: 's2', state })
+        await say({ sessionUpdate: 'state_update', state: 'running', background: working })
+        await helper({ state: 'running', background: [] })
+        await helper({ state: 'idle', stopReason: 'end_turn', background: [] })
+        await say({ sessionUpdate: 'state_update', state: 'running', background: [] })
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE, background: [] })
+        await Promise.race([released(String(process.env.FAKE_RELEASE)), once(turns, 'closed')])
+        if (closed) return
+        await say({ sessionUpdate: 'state_update', state: 'running' })
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'reported' } })
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE, background: [] })
+        return
+      }
+      if (turn === 'lost' && messages === 1) {
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'started' } })
+        const background = [{ type: 'subagent', sessionId: 's2' } as const]
+        await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE, background })
+        await say({ sessionUpdate: 'subagent_update', sessionId: 's2', title: 's2', state: { state: 'unknown' } })
+        return
+      }
       if (turn === 'helper' && messages === 1) {
         const working = { type: 'subagent', sessionId: 's2' } as const
         const server = { type: 'terminal', terminalId: 't-server' } as const
