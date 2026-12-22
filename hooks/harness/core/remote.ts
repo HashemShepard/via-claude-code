@@ -27,6 +27,7 @@ const CHECKED = 'via-check'
 export const checkCommand = (folder: string | undefined, bins: readonly string[]) => {
   const say = (what: string, value: string) => `v=$(${value} 2>/dev/null) && printf '${CHECKED} %s %s\\n' ${what} "$v"`
   const script = [
+    'echo',
     say('node', 'node -v'),
     say('npm', 'command -v npm'),
     say('folder', folder === undefined ? 'pwd' : `cd ${folderWord(folder)} && pwd`),

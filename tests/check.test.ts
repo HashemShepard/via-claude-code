@@ -65,6 +65,12 @@ test('check names each thing a run on the host would miss', async ($, on) => {
   ])
 })
 
+test("the check starts on a line of its own, so a startup file's unfinished line cannot hide what follows", async ($, on) => {
+  const ran = host(on, { exitCode: 0, stdout: said() })
+  await check($, { host: 'box' })
+  expect(ran[0]?.[6]).toMatch(/^sh -c 'echo\n/)
+})
+
 test('check says when the node there is too old for a run', async ($, on) => {
   host(on, { exitCode: 0, stdout: said(['node', 'v20.11.0'], ['npm', '/n'], ['folder', '/home/me'], ['opencode', '/o']) })
   const { result } = await check($, { host: 'box' })
