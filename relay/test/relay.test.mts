@@ -224,6 +224,26 @@ test('a stopped run cancels the turn, then closes the session, before the kill',
   assert.equal(relayEvent(run.events, 'done'), undefined)
 })
 
+for (const [what, steer, lines] of [
+  ['a queued message', '', ['more', { stop: true }]],
+  ["an interrupt's text", 'prompt', [{ interrupt: 'more' }, { stop: true }]],
+  ['a message that arrives after it', 'prompt', [{ stop: true }, 'more']],
+  ['a message that arrives after it, by the steering extension,', 'steering', [{ stop: true }, 'more']],
+] as const)
+  test(`a stop sends no new prompt: ${what} is dropped`, async () => {
+    const log = logFile()
+    const env = { FAKE_CLOSE: 'resume', FAKE_HANG: 'once', FAKE_ECHO: '1', FAKE_LOG: log, RELAY_STEER: steer }
+    const run = startRelay({ agent, prompt: 'hi', cwd: sandbox().work, env })
+    await run.until((line) => answer([line]) === 'holding')
+    for (const line of lines) run.send(line)
+    assert.equal(await run.exited, 0, run.stderr)
+    assert.deepEqual(
+      logged(log).filter((line) => !['cancel', 'close'].includes(line)),
+      ['prompt'],
+    )
+    assert.doesNotMatch(run.stderr, /steer refused/)
+  })
+
 const traced = (file: string, line: unknown, ended: Promise<unknown>) =>
   new Promise<void>((resolve, reject) => {
     const seen = `"kind":"inbox","data":${JSON.stringify(line)}}`

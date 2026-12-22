@@ -353,6 +353,37 @@ test('an interrupt whose cancels the agent never answers still says interrupted 
   assert.ok(logged(log).includes('prompt stop'))
 })
 
+const stoppedAfter = async (env: Record<string, string>, act: (run: ReturnType<typeof startRelay>) => unknown) => {
+  const log = logFile()
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: sandbox().work,
+    env: { RELAY_ACP: '2', FAKE_LOG: log, RELAY_STEER: 'prompt', ...env },
+  })
+  await run.until((line) => answer([line]) === 'holding')
+  await act(run)
+  assert.equal(await run.exited, 0, run.stderr)
+  return logged(log).filter((line) => line.startsWith('prompt '))
+}
+
+test("a stop while an interrupt waits for its cancels ends the run: the interrupt's text is never sent", async () => {
+  const prompts = await stoppedAfter({ FAKE_TURN: 'background', FAKE_CANCEL: 'again' }, async (run) => {
+    run.send({ interrupt: 'more' })
+    await run.until((line) => get(line, 'update', 'title') === 'stopping c-cancel')
+    run.send({ stop: true })
+  })
+  assert.deepEqual(prompts, ['prompt hi'])
+})
+
+test('a message that arrives after a stop is never sent', async () => {
+  const prompts = await stoppedAfter({ FAKE_TURN: 'hang' }, (run) => {
+    run.send({ stop: true })
+    run.send('more')
+  })
+  assert.deepEqual(prompts, ['prompt hi'])
+})
+
 test('an idle repeated with nothing new since the last one ends nothing: the run waits for the turn it sent', async () => {
   const events = await interrupted({ FAKE_REPEAT: '1' })
   assert.deepEqual(outline(events), ['session', 'steered', 'running', 'idle', 'interrupted', 'steered', 'idle', 'running', 'idle', 'done'])

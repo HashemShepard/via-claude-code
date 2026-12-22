@@ -98,7 +98,6 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId
   st.sessionId = id
   shell.onCancel(async () => {
-    st.stopping = true
     releaseHeld(shell, st)
     cancelling(st)
     await ctx.notify(acp.methods.agent.session.cancel, { sessionId: id })

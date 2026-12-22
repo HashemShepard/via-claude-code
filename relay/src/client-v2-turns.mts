@@ -15,6 +15,7 @@ const failedPrompt = (link: Link, error: unknown): never => {
 
 export const send = (link: Link, text: string, steered = true): void => {
   const { ctx, shell, st, id } = link
+  if (shell.stopping()) return
   releaseHeld(shell, st)
   if (steered) shell.out({ relay: 'steered' })
   st.refused.length = 0
@@ -78,7 +79,7 @@ const goOn = (refused: readonly string[]): string =>
 export const checkSettled = (link: Link): void => {
   const { st } = link
   if (st.latest === undefined || st.inFlight.size > 0 || st.openQuestions > 0) return
-  if (st.interrupt === undefined && st.queue.length === 0 && goesOn(st, st.latest.stopReason)) st.held = undefined
+  if (st.interrupt === undefined && st.queue.length === 0 && goesOn(link.shell, st, st.latest.stopReason)) st.held = undefined
   else releaseHeld(link.shell, st)
   if (st.interrupt !== undefined) {
     interruptThenSend(link, st.latest)
@@ -89,7 +90,7 @@ export const checkSettled = (link: Link): void => {
     send(link, next)
     return
   }
-  if (goesOn(st, st.latest.stopReason)) {
+  if (goesOn(link.shell, st, st.latest.stopReason)) {
     st.goneOn += 1
     send(link, goOn(st.refused), false)
     return

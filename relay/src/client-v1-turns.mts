@@ -15,7 +15,7 @@ const refused = (chat: Chat, text: string, error: unknown): void => {
 
 const extensionSteer = async (chat: Chat, text: string): Promise<void> => {
   const { ctx, shell } = chat.run
-  if (!chat.run.turn.busy || chat.interrupt !== undefined) return void chat.queue.push(text)
+  if (shell.stopping() || !chat.run.turn.busy || chat.interrupt !== undefined) return void chat.queue.push(text)
   const reply = await ctx
     .request<{ outcome?: string }>('_session/steering', prompted(chat, text))
     .catch((error: unknown) => refused(chat, text, error))
@@ -31,6 +31,7 @@ const steerByExtension = (chat: Chat, text: string): Promise<void> =>
 
 const steerByPrompt = async (chat: Chat, text: string): Promise<void> => {
   const { ctx, shell, turn } = chat.run
+  if (shell.stopping()) return
   const response = await ctx
     .request(acp.methods.agent.session.prompt, prompted(chat, text))
     .catch((error: unknown) => refused(chat, text, error))
@@ -96,11 +97,11 @@ const promptOnce = async (chat: Chat, text: string): Promise<void> => {
   turn.busy = false
   chat.last = response
   printEnded(chat.run, sessionId, response)
-  if (chat.interrupt !== undefined) await afterInterrupt(chat)
+  if (chat.interrupt !== undefined && !shell.stopping()) await afterInterrupt(chat)
 }
 
 export const converse = async (chat: Chat): Promise<void> => {
-  while (chat.queue.length > 0 || chat.steering.size > 0) {
+  while (!chat.run.shell.stopping() && (chat.queue.length > 0 || chat.steering.size > 0)) {
     if (chat.queue.length === 0) {
       await Promise.all(chat.steering)
       continue

@@ -215,19 +215,23 @@ await acp
   .onRequest(acp.methods.agent.terminal.cancel, async (ctx) => {
     log(`terminal/cancel ${ctx.params.terminalId}`)
     if (process.env.FAKE_CANCEL === 'hang') await new Promise<never>(() => {})
+    const again = process.env.FAKE_CANCEL === 'again' ? once(cancels, 'cancel') : undefined
     await ctx.client.notify(acp.methods.client.session.update, {
       sessionId: SESSION,
       update: { sessionUpdate: 'notice', severity: 'info', title: `stopping ${ctx.params.terminalId}` },
     })
+    await again
     return {}
   })
   .onRequest(acp.methods.agent.toolCall.cancel, async (ctx) => {
     log(`tool_call/cancel ${ctx.params.toolCallId}`)
     if (process.env.FAKE_CANCEL === 'hang') await new Promise<never>(() => {})
+    const again = process.env.FAKE_CANCEL === 'again' ? once(cancels, 'cancel') : undefined
     await ctx.client.notify(acp.methods.client.session.update, {
       sessionId: SESSION,
       update: { sessionUpdate: 'notice', severity: 'info', title: `stopping ${ctx.params.toolCallId}` },
     })
+    await again
     return {}
   })
   .onRequest(acp.methods.agent.session.prompt, async (ctx) => {
