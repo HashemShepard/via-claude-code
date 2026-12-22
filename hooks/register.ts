@@ -124,14 +124,20 @@ async function spawned(spawn: Spawn, $: Host): Promise<AgentSpawnResult> {
   }
 }
 
+function lost($: Pick<EngineInterface, 'ui'>, name: string, why: string): void {
+  const text = `Your message did not reach ${name}: ${why}. Type it again, or ask the main agent to send it with SendMessage.`
+  $.ui.toast(text, { timeoutMs: 15_000 })
+  $.ui.log(text)
+}
+
 function onAppend(on: On, world: World): void {
   on('session.append', async ($, event, next) => {
     const inbox = event.agentId === undefined ? undefined : world.inboxes.get(event.agentId)
     const theirs = event.origin.kind === 'composer' || event.origin.kind === 'bridge'
     if (inbox !== undefined && theirs && event.message.type === 'attachment' && event.message.name === 'queued_command') {
       const message = typed(event.message.content)
-      if (message && (await steer($, inbox, message)) === 'undelivered')
-        $.ui.log(`via could not pass your message to ${inbox.name}: it had already finished`)
+      if (!message) lost($, inbox.name, "via could not read it out of Claude Code's wrapper")
+      else if ((await steer($, inbox, message)) === 'undelivered') lost($, inbox.name, 'it had already finished')
     }
     return next(event)
   })

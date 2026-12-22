@@ -148,6 +148,32 @@ test("a queued delivery the person did not type, or whose framing is not a typed
   await pending
 })
 
+test('a typed message via cannot read is reported in the agent view and in the main transcript', async ($, on) => {
+  const clock = mock.clock(on)
+  const said: string[] = []
+  on('ui.toast', (_, event) => {
+    said.push(`toast: ${event.text}`)
+    return { value: undefined }
+  })
+  on('ui.log', (_, event) => {
+    said.push(`log: ${event.text}`)
+    return { value: undefined }
+  })
+  hang(on, [])
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  const pending = run($)
+  await clock.settle()
+  await $.session.append(QUEUED('a1', 'also do B'))
+  expect(said).toEqual([])
+  const reworded = { type: 'text' as const, text: '<system-reminder>\nYour user typed this mid-turn:\nalso do B\n</system-reminder>' }
+  await $.session.append({ ...QUEUED('a1', 'x'), message: { ...QUEUED('a1', 'x').message, content: [reworded] } })
+  const text =
+    "Your message did not reach pi: via could not read it out of Claude Code's wrapper. Type it again, or ask the main agent to send it with SendMessage."
+  expect(said).toEqual([`toast: ${text}`, `log: ${text}`])
+  await clock.advance(30 * 60 * 1000)
+  await pending
+})
+
 test('a SendMessage to an agent with no live run becomes a follow-up', async ($, on) => {
   const writes: Write[] = []
   bottom(on, writes)
