@@ -55,6 +55,7 @@ let deferring = false
 let closing = false
 let closed = false
 const asking = new AbortController()
+let replied: Promise<void> | undefined
 const mcp = new acp.McpOverAcpCaller({ clientInfo: { name: 'fake-v2', version: '1' } })
 let acpServers: acp.McpServerAcpDeclaration[] = []
 const turns = new EventEmitter()
@@ -190,6 +191,7 @@ await acp
     closed = true
     asking.abort()
     turns.emit('closed')
+    await replied
     if (process.env.FAKE_CLOSE === 'inbox') {
       closing = true
       const trace = String(process.env.FAKE_TRACE)
@@ -340,9 +342,9 @@ await acp
         if (closed) return
       }
       if (ask === 'early' && messages === 1) {
-        const replied = ctx.client.request(acp.methods.client.elicitation.create, question(ask), { cancellationSignal: asking.signal })
+        const early = ctx.client.request(acp.methods.client.elicitation.create, question(ask), { cancellationSignal: asking.signal })
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'asked' } })
-        const reply = await replied
+        const reply = await early
         const said = reply.action === 'accept' ? Object.values(reply.content ?? {}).join(' ') : reply.action
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: ` got ${said}` } })
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE })
@@ -350,7 +352,7 @@ await acp
         return
       }
       if (ask !== undefined && messages === 1) {
-        void ctx.client.request(acp.methods.client.elicitation.create, question(ask), { cancellationSignal: asking.signal }).then(
+        replied = ctx.client.request(acp.methods.client.elicitation.create, question(ask), { cancellationSignal: asking.signal }).then(
           async (reply) => {
             log(`replied ${reply.action}`)
             if (ask !== 'async' || reply.action !== 'accept') return
