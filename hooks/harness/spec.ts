@@ -53,7 +53,11 @@ export type AcpSpec = {
   readonly asyncAsks?: string
   readonly signIn?: string
   readonly login?: string
+  readonly sessionMeta?: Readonly<Record<string, unknown>>
 }
+
+const sessionMetaEnv = (spec: AcpSpec): Record<string, string> =>
+  spec.sessionMeta ? ({ RELAY_SESSION_META: JSON.stringify(spec.sessionMeta) } satisfies RelayEnv) : {}
 
 export type AcpRun = {
   readonly root: string
@@ -93,7 +97,11 @@ export function acpUsage(
 ): { argv: readonly string[]; env: Record<string, string> } {
   return {
     argv: relayArgv(config.root, config.command ?? spec.command),
-    env: { ...({ RELAY_QUOTA: spec.quota ?? '1', ...(spec.acp === 2 ? { RELAY_ACP: '2' } : {}) } satisfies RelayEnv), ...(spec.env ?? {}) },
+    env: {
+      ...({ RELAY_QUOTA: spec.quota ?? '1', ...(spec.acp === 2 ? { RELAY_ACP: '2' } : {}) } satisfies RelayEnv),
+      ...sessionMetaEnv(spec),
+      ...(spec.env ?? {}),
+    },
   }
 }
 
@@ -123,6 +131,7 @@ export function acpStart(spec: AcpSpec, run: AcpRun): ProcessSpawnRequest {
       ...((spec.asyncAsks ? { RELAY_ASYNC_ASKS: spec.asyncAsks } : {}) satisfies RelayEnv),
       ...((spec.signIn ? { RELAY_SIGN_IN: spec.signIn } : {}) satisfies RelayEnv),
       ...((spec.login ? { RELAY_LOGIN: spec.login } : {}) satisfies RelayEnv),
+      ...sessionMetaEnv(spec),
       ...(spec.env ?? {}),
       ...(run.env ?? {}),
     },

@@ -1,6 +1,7 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import type { AgentRecord } from '../../hooks/agents/record'
+import { claude } from '../../hooks/harness/adapters/claude'
 import { child } from '../child'
 import { agentInfo, agentStore, DATA, idle, pluginData, ROOT, runTurn } from '../helpers'
 
@@ -78,6 +79,19 @@ test("a claude agent runs the pinned claude-agent-acp behind the relay over ACP 
     CLAUDE_CODE_EXECUTABLE: 'claude',
   })
   expect(result.answer).toBe('PONG\n\n— answered by claude, haiku')
+})
+
+test("a claude agent's sessions stay out of Remote Control, as Claude Code's own agents do: a run's and a usage check's", async ($, on) => {
+  const spawns: Spawn[] = []
+  arrange(on, spawns)
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  await runTurn($)
+  const usage = claude.usage.request({ root: ROOT, installed: '/acp/index.js' })
+  for (const env of [spawns[0]?.env, usage.env]) {
+    expect(JSON.parse(env?.RELAY_SESSION_META ?? '{}')).toEqual({
+      claudeCode: { options: { settings: { remoteControlAtStartup: false }, settingsDelivery: 'argv' } },
+    })
+  }
 })
 
 test('claude-agent-acp is installed from its committed lockfile on first use', async ($, on) => {

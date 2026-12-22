@@ -20,6 +20,7 @@ export type RelayEnv = {
   readonly RELAY_STDIN_END?: 'stop'
   readonly RELAY_SIGN_IN?: string
   readonly RELAY_LOGIN?: string
+  readonly RELAY_SESSION_META?: string
 }
 
 export type AskOptionRead = 'optionId' | 'name' | 'kind'

@@ -5,7 +5,7 @@ import { cancelling, type Link, newState, onUpdate, releaseHeld, type State, wat
 import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
 import { closeOutcome } from './ending.mts'
 import { env } from './env.mts'
-import { currentModel, readTuning } from './options.mts'
+import { currentModel, readTuning, sessionMeta } from './options.mts'
 import { mcpV2, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
 import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
@@ -74,7 +74,7 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   const { cwd } = shell
   const init = await initialize(ctx, shell, st)
   const offered = init.capabilities?.session
-  const mcpServers = mcpV2(shell.peer, init, ctx)
+  const opening = { cwd, mcpServers: mcpV2(shell.peer, init, ctx), ...sessionMeta(shell.fail) }
   if (shell.forget) {
     await forgetV2(ctx, shell, offered)
     return undefined
@@ -84,15 +84,15 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
     await reportQuota(
       shell,
       () => ctx.request(acp.methods.agent.quota.status, {}),
-      () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
+      () => ctx.request(acp.methods.agent.session.new, opening),
     )
     return undefined
   }
   const resume = env.RELAY_SESSION
   st.sessionId = resume
   const opened = await openSession(shell, resume, {
-    resume: (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, cwd, mcpServers }),
-    create: () => ctx.request(acp.methods.agent.session.new, { cwd, mcpServers }),
+    resume: (sessionId) => ctx.request(acp.methods.agent.session.resume, { sessionId, ...opening }),
+    create: () => ctx.request(acp.methods.agent.session.new, opening),
     signIn: signInOf(ctx, init.authMethods),
   })
   const id = resume ?? (opened as acp.NewSessionResponse).sessionId

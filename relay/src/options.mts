@@ -24,7 +24,7 @@ const TUNING = ['model_config', 'speed']
 
 export const isReserved = (id: string, category: unknown): boolean => !TUNING.includes(String(category)) || id === 'mode' || id === 'model'
 
-const envObject = (name: 'RELAY_CONFIG' | 'RELAY_OPTIONS', fail: Fail): Record<string, unknown> => {
+const envObject = (name: 'RELAY_CONFIG' | 'RELAY_OPTIONS' | 'RELAY_SESSION_META', fail: Fail): Record<string, unknown> => {
   try {
     return JSON.parse(env[name] || '{}') as Record<string, unknown>
   } catch {
@@ -69,6 +69,9 @@ export const tune = async (surface: Surface, options: Record<string, unknown>, e
   for (const [configId, value] of Object.entries(options)) await tuneOne(surface, configId, value)
   for (const [configId, value] of Object.entries(extra)) await surface.set(configId, value)
 }
+
+export const sessionMeta = (fail: Fail): { _meta?: Record<string, unknown> } =>
+  env.RELAY_SESSION_META ? { _meta: envObject('RELAY_SESSION_META', fail) } : {}
 
 export const readTuning = (shell: Shell): Tuning => {
   const modeId = env.RELAY_AGENT_MODE

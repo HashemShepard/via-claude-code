@@ -153,6 +153,7 @@ await acp
     sessionOpened = true
     log('new')
     if (process.env.FAKE_MCP) log(`mcp ${JSON.stringify(ctx.params.mcpServers)}`)
+    if (ctx.params._meta) log(`meta ${JSON.stringify(ctx.params._meta)}`)
     acpServers = (ctx.params.mcpServers ?? []).filter(acp.isMcpServerAcp)
     if (process.env.FAKE_NEW === 'auth' || !signedIn) throw acp.RequestError.authRequired()
     if (process.env.FAKE_NEW === 'server') throw new acp.RequestError(-32000, 'workspace path does not exist')
@@ -164,6 +165,7 @@ await acp
     if (process.env.FAKE_LOST === 'code') throw new acp.RequestError(-32002, 'gone away', { sessionId: ctx.params.sessionId })
     if (process.env.FAKE_LOST === 'other') throw acp.RequestError.internalError(undefined, 'disk on fire')
     log(`resume ${ctx.params.sessionId} replayFrom=${JSON.stringify(ctx.params.replayFrom ?? null)}`)
+    if (ctx.params._meta) log(`meta ${JSON.stringify(ctx.params._meta)}`)
     await ctx.client.notify(acp.methods.client.session.update, {
       sessionId: ctx.params.sessionId,
       update: { sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn' },

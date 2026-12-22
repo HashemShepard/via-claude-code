@@ -21,6 +21,7 @@ const CLAUDE: AcpSpec = {
   },
   thinking: 'effort',
   quota: 'session',
+  sessionMeta: { claudeCode: { options: { settings: { remoteControlAtStartup: false }, settingsDelivery: 'argv' } } },
 }
 
 const ALIASES = ['fable', 'opus', 'sonnet', 'haiku']

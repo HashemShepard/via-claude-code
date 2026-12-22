@@ -428,7 +428,12 @@ test('usage asks each installed harness for what is left of its plan: Codex and 
     {
       argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', expect.stringContaining('/acp/claude-agent-acp-0.118.1/')],
       cwd: '/home/u',
-      env: { RELAY_QUOTA: 'session', RELAY_ACP: '2', CLAUDE_CODE_EXECUTABLE: 'claude' },
+      env: {
+        RELAY_QUOTA: 'session',
+        RELAY_ACP: '2',
+        RELAY_SESSION_META: expect.stringContaining('remoteControlAtStartup'),
+        CLAUDE_CODE_EXECUTABLE: 'claude',
+      },
       stdin: '',
     },
   ])

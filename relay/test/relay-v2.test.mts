@@ -649,6 +649,21 @@ test('RELAY_QUOTA=session opens a session for an agent that has no pools before 
   assert.deepEqual(logged(log).slice(1), ['quota', 'new', 'quota'])
 })
 
+test('RELAY_SESSION_META goes with every session the relay opens: a new one, a resumed one, and one for quota', async () => {
+  const meta = JSON.stringify({ harness: { quiet: true } })
+  for (const [how, opened] of [
+    [{}, 'new'],
+    [{ RELAY_SESSION: 's1' }, 'resume s1 replayFrom=null'],
+    [{ RELAY_QUOTA: 'session', FAKE_QUOTA: 'session' }, 'new'],
+  ] as const) {
+    const log = logFile()
+    const run = await v2({ ...how, RELAY_SESSION_META: meta, FAKE_LOG: log }, 'RELAY_QUOTA' in how ? '' : 'hi')
+    assert.equal(run.status, 0, run.stderr)
+    const said = logged(log)
+    assert.equal(said[said.indexOf(opened) + 1], `meta ${meta}`)
+  }
+})
+
 test('RELAY_QUOTA=1 reports an empty list as it is: only RELAY_QUOTA=session opens a session', async () => {
   const log = logFile()
   const run = await v2({ RELAY_QUOTA: '1', FAKE_QUOTA: 'session', FAKE_LOG: log }, '')
