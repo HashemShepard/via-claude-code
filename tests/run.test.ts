@@ -437,7 +437,7 @@ test('an aborted follow-up leaves no report for a step with no turn to repeat', 
     plugin: { root: '/' },
     agent: { list: async () => [agentInfo({ id: 'a1', description: 'x', type: 'via:pi' })] },
     session: { messages: async () => [] },
-    store: { get: async () => undefined, set: async () => {} },
+    store: { get: async () => undefined, set: async () => {}, keys: async () => [] },
     state: {
       get: async (ref: { key: string; id: string }) => ({ value: state.get(`${ref.key}:${ref.id}`), version: 1 }),
       set: async (ref: { key: string; id: string }, value: unknown) => {

@@ -2,7 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
 import { recordOf } from './agents/record'
 import { descriptionOf } from './harness/core/prompt'
-import { hostsOf } from './harness/hosted'
+import { hostLines, hostsOf } from './harness/hosted'
 import { onPath } from './harness/install'
 import { cachedModels, refreshModels } from './harness/models'
 import { waitChild } from './nested/core/children'
@@ -21,7 +21,7 @@ const AGENTS = 'mcp__via__agents'
 const CLAUDE = /claude|opus|sonnet|haiku|fable/i
 const KEPT = 4
 const hostWords = (hosts: readonly string[]) =>
-  hosts.length === 0 ? '' : ` Not on this machine: start the prompt with a ${hosts.map((dest) => `\`host: ${dest}\``).join(' or ')} line.`
+  hosts.length === 0 ? '' : ` Not on this machine: start the prompt with a ${hostLines(hosts)} line.`
 const DROPPED = "Earlier steps of this run were dropped from Claude Code's copy; the harness still has them."
 
 const RAISED = String(1e9)
@@ -85,7 +85,7 @@ export function onStarting(on: On, world: World): void {
       if (here) void refreshModels($, adapter).catch(() => undefined)
       await $.agent.register({
         name: adapter.name,
-        description: `${descriptionOf(adapter, models)}${hostWords(elsewhere)}`,
+        description: `${descriptionOf(here ? adapter : { ...adapter, usage: undefined }, models)}${hostWords(elsewhere)}`,
         prompt: notActivePrompt(adapter.name),
         tools: [world.tool, 'Agent', 'SendMessage'],
         model: adapter.name,

@@ -3,6 +3,7 @@ import { type AgentRecord, forgottenElsewhere, recordOf, updateRecord } from '..
 import type { Adapter, Choice, Mode } from '../harness/adapter'
 import { strictest } from '../harness/core/norm'
 import { effortThinking, helpOf, isModel, type PromptSpec, promptOf } from '../harness/core/prompt'
+import { hostNeeded } from '../harness/hosted'
 import { cachedModels } from '../harness/models'
 import { childRun } from '../nested/children'
 import { cancelRefused } from '../questions/refused'
@@ -166,7 +167,7 @@ async function* begin(turned: Turned, $: Engine, turn: Turn): AsyncGenerator<Tur
   if (typeof merged === 'string') return yield* finish(turned, $, turn, merged)
   const chosen = chosenOf(turned, merged, defaultModel)
   if (typeof chosen === 'string') return yield* finish(turned, $, turn, chosen)
-  const unsafe = await unsafeRefusal(adapter, $, chosen)
+  const unsafe = (chosen.host === undefined ? await hostNeeded($, adapter) : undefined) ?? (await unsafeRefusal(adapter, $, chosen))
   if (unsafe !== undefined) return yield* finish(turned, $, turn, unsafe)
   const guard = chosen.tools === 'read' ? await readOnlyGuard($, adapter) : undefined
   if (typeof guard === 'string') {

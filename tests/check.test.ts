@@ -1,5 +1,5 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
-import { pluginData } from './helpers'
+import { agentInfo, pluginData, runTurn } from './helpers'
 
 type Answer = { exitCode: number; stdout?: string; stderr?: string }
 
@@ -22,7 +22,7 @@ const check = ($: Parameters<TestBody>[0], input: Record<string, unknown>) =>
   $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', action: 'check', ...input } as never)
 
 const said = (...found: [string, string][]) =>
-  ['Welcome to box', ...found.map(([what, value]) => `via-check ${what} ${value}`), ''].join('\n')
+  ['Welcome to box', ...found.map(([what, value]) => `via-check ${what} ${value}`), 'via-check done yes', ''].join('\n')
 
 test('check says what a host has for a run: node, npm, the folder and the harnesses on its PATH, in one ssh call', async ($, on) => {
   const ran = host(on, {
@@ -77,40 +77,102 @@ test('check says when the node there is too old for a run', async ($, on) => {
   expect(JSON.parse(String(result)).problems).toEqual(['node there is v20.11.0: a run needs 22 or later.'])
 })
 
-test('a harness only a checked host has gets its agent from the next session on, until a check no longer finds it there', async ($, on) => {
-  const base: [string, string][] = [
-    ['node', 'v26.1.0'],
-    ['npm', '/n'],
-    ['folder', '/home/me'],
-    ['codex', '/c'],
-  ]
+const READY: [string, string][] = [
+  ['node', 'v26.1.0'],
+  ['npm', '/n'],
+  ['folder', '/home/me'],
+  ['codex', '/c'],
+]
+const VIBE: [string, string] = ['vibe', '/v']
+
+function sessions(on: Parameters<TestBody>[1]) {
   const kept = new Map<string, unknown>()
   on('store.get', (_, e) => ({ value: kept.get(e.key) as never }))
+  on('store.keys', () => ({ value: [...kept.keys()] }))
   on('store.set', (_, e) => {
     kept.set(e.key, e.value)
     return { value: undefined }
   })
+  on('store.delete', (_, e) => {
+    kept.delete(e.key)
+    return { value: undefined }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  let agents: { name: string; description: string }[] = []
+  let agents = new Map<string, string>()
   on('agent.register', (_, e) => {
-    agents.push({ name: e.name, description: e.description })
+    agents.set(e.name, e.description)
     return { value: { agent: `via:${e.name}` } }
   })
-  const answer: Answer = { exitCode: 0, stdout: said(...base, ['vibe', '/v']) }
+  return async ($: Parameters<TestBody>[0]) => {
+    agents = new Map()
+    await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+    return agents
+  }
+}
+
+test('a harness only a checked host has gets its agent from the next session on, until a check no longer finds it there', async ($, on) => {
+  const next = sessions(on)
+  const answer: Answer = { exitCode: 0, stdout: said(...READY, VIBE) }
   host(on, answer, ['codex'])
   const { result } = await check($, { host: 'box' })
   expect(JSON.parse(String(result)).problems).toEqual([
     'vibe is on box but not on this machine: via offers a via:vibe agent for it from your next Claude Code session on.',
   ])
-  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
-  expect(agents.map(({ name }) => name)).toEqual(['codex', 'vibe'])
-  expect(agents[0]?.description).not.toContain('Not on this machine')
-  expect(agents[1]?.description).toContain('Not on this machine: start the prompt with a `host: box` line.')
-  answer.stdout = said(...base)
+  const agents = await next($)
+  expect([...agents.keys()]).toEqual(['codex', 'vibe'])
+  expect(agents.get('codex')).not.toContain('Not on this machine')
+  expect(agents.get('vibe')).toContain('Not on this machine: start the prompt with a `host: box` line.')
+  answer.stdout = said(...READY)
   await check($, { host: 'box' })
-  agents = []
-  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
-  expect(agents.map(({ name }) => name)).toEqual(['codex'])
+  expect([...(await next($)).keys()]).toEqual(['codex'])
+})
+
+test('two hosts checked at once are both remembered, and an agent for a harness not here does not offer its usage', async ($, on) => {
+  const next = sessions(on)
+  host(on, { exitCode: 0, stdout: said(...READY) }, [])
+  await Promise.all([check($, { host: 'box1' }), check($, { host: 'box2' })])
+  const codex = (await next($)).get('codex')
+  expect(codex).toContain('`host: box1` or `host: box2`')
+  expect(codex).not.toContain('action usage')
+})
+
+test('a check its host cut short fails, and forgets nothing about that host', async ($, on) => {
+  const next = sessions(on)
+  const answer: Answer = { exitCode: 0, stdout: said(...READY, VIBE) }
+  host(on, answer, ['codex'])
+  await check($, { host: 'box' })
+  answer.stdout = 'This account runs backups only.\n'
+  const { result, isError } = await check($, { host: 'box' })
+  expect(isError).toBe(true)
+  expect(result).toBe(
+    'The check did not run to its end on box: its login ends or replaces the command. It printed: This account runs backups only.',
+  )
+  expect([...(await next($)).keys()]).toContain('vibe')
+})
+
+test('a host whose node cannot run via gets no agent until a later check finds one that can', async ($, on) => {
+  const next = sessions(on)
+  host(on, { exitCode: 0, stdout: said(...READY.slice(1), VIBE) }, ['codex'])
+  const { result } = await check($, { host: 'box' })
+  expect(JSON.parse(String(result)).problems).toContain(
+    'vibe is on box but not on this machine: fix node there and check again to get a via:vibe agent for it.',
+  )
+  expect([...(await next($)).keys()]).toEqual(['codex'])
+})
+
+test('an agent for a harness only a host has refuses a prompt with no host line at once, and names the line', async ($, on) => {
+  sessions(on)
+  const answer: Answer = { exitCode: 0, stdout: said(...READY) }
+  const ran = host(on, answer, [])
+  on('agent.list', () => ({ value: [agentInfo({ id: 'a1', description: 'x', type: 'via:codex' })] }))
+  on('session.messages', () => ({ value: [] }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await check($, { host: 'box' })
+  ran.length = 0
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'look around' })
+  const { result } = await runTurn($)
+  expect(result.answer).toContain('codex is not on this machine. Start the prompt with `host: box` to run it there.')
+  expect(ran).toEqual([])
 })
 
 for (const bad of [undefined, '', '-oProxyCommand=x', 'a b'])

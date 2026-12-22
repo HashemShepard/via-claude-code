@@ -32,7 +32,7 @@ export const checkCommand = (folder: string | undefined, bins: readonly string[]
     say('npm', 'command -v npm'),
     say('folder', folder === undefined ? 'pwd' : `cd ${folderWord(folder)} && pwd`),
     ...bins.map((bin) => say(quote(bin), `command -v ${quote(bin)}`)),
-    'exit 0',
+    say('done', 'echo yes'),
   ]
   return `sh -c ${quote(script.join('\n'))}`
 }
