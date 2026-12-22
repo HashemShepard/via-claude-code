@@ -63,8 +63,7 @@ export type Adapter = {
     guard?: Readonly<Record<string, string>>
     mode: Mode
     installed?: string
-    models?: readonly string[]
     peer?: boolean
   }): ProcessSpawnRequest
-  events(session: string | undefined): (line: string) => Norm[]
+  events(): (line: string) => Norm[]
 }

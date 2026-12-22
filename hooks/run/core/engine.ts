@@ -33,7 +33,6 @@ export type EngineInput = {
   readonly ports: RunPorts
   readonly parse: (line: string) => Norm[]
   readonly block: number
-  readonly session: string | undefined
   readonly prompt: string
   readonly model: string | undefined
   readonly models: readonly string[]
@@ -220,7 +219,7 @@ async function* conclude(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, Ru
 }
 
 export async function* engine(feed: Feed, host: EngineHost, input: EngineInput): AsyncGenerator<StepChunk | Mark, RunResult> {
-  const state = runState(input.block, input.session)
+  const state = runState(input.block)
   const loop: Loop = {
     s: state,
     take: (line) => input.parse(line).flatMap((event) => take(state, input.ports, event)),

@@ -39,7 +39,7 @@ function events(seed: number): Norm[] {
 type Folded = { items: (StepChunk | Mark)[]; interrupts: number; input: Norm[] }
 
 function fold(seed: number): Folded {
-  const s = runState(0, undefined)
+  const s = runState(0)
   let interrupts = 0
   const input = events(seed)
   const items = input.flatMap((event) =>
@@ -69,7 +69,7 @@ test('an interrupt ends every open call as failed and tells the host once', () =
   for (const seed of seeds) {
     const { input, interrupts } = fold(seed)
     expect(interrupts).toBe(input.filter((e) => e.k === 'interrupted').length)
-    const s = runState(0, undefined)
+    const s = runState(0)
     const ports = { name: 'fake', interrupted: () => {}, used: () => {}, route: () => [] }
     const open = new Set<string>()
     for (const event of input) {
@@ -96,7 +96,7 @@ test('a folded run says all its text, in order', () => {
 
 test('a folded run starts a new block when the kind changes or after a call or a new message, and only then', () => {
   for (const seed of seeds) {
-    const s = runState(0, undefined)
+    const s = runState(0)
     const ports = { name: 'fake', interrupted: () => {}, used: () => {}, route: () => [] }
     let last: { kind: string; index: number } | undefined
     let boundary = false

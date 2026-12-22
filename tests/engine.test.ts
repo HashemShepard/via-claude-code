@@ -55,7 +55,6 @@ async function drive(feed: Feed, h: EngineHost, model?: string): Promise<{ items
     ports: { name: h.name, interrupted: () => {}, used: () => {}, route: () => [] },
     parse,
     block: 0,
-    session: undefined,
     prompt: 'hi',
     model,
     models: [],

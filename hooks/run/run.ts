@@ -140,7 +140,6 @@ export async function* run(
     guard,
     mode,
     installed,
-    models,
     peer: world.peerMessages,
   })
   const type = `${$.plugin.name}:${adapter.name}`
@@ -157,9 +156,8 @@ export async function* run(
       used,
       route: (event) => route(world, agentId, type, event),
     },
-    parse: adapter.events(session),
+    parse: adapter.events(),
     block,
-    session,
     prompt,
     model: choice.model,
     models,
