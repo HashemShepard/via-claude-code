@@ -106,6 +106,7 @@ export const connectV1: Driver = async (shell) => {
   const base: Base = { shell, toV2: translator(), turn: { busy: false, sentPrompt: false, spokeIdle: false }, banners: new Map() }
   const last = await acp
     .client({ name: 'via' })
+    .onConnect(shell.onConnect)
     .onRequest(acp.methods.client.session.requestPermission, (ctx) =>
       shell.ask({ ...ctx.params.toolCall, sessionId: ctx.params.sessionId }, ctx.params.options),
     )

@@ -36,7 +36,7 @@ export const send = (link: Link, text: string, steered = true): void => {
       },
       (error: unknown) => {
         st.inFlight.delete(sent)
-        if (shell.stopping()) return
+        if (shell.stopping() || shell.closed(error)) return
         if (!sent.cancelled || codeOf(error) !== REQUEST_CANCELLED) return failedPrompt(link, error)
         st.check()
       },

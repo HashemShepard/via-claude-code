@@ -53,8 +53,9 @@ const initialize = (ctx: acp.ClientContext, shell: Shell, st: State) =>
       capabilities: { elicitation: { form: {}, url: {} } },
     })
     .catch((error: unknown) => {
-      if (st.spokeV1) return shell.fail(V1_MISMATCH)
-      throw error
+      if (!st.spokeV1) throw error
+      shell.out({ relay: 'error', message: V1_MISMATCH })
+      return shell.end(V1_MISMATCH)
     })
 
 const signInOf = (ctx: acp.ClientContext, offered: readonly acp.AuthMethod[] | undefined) => {
@@ -174,6 +175,7 @@ export const connectV2: Driver = async (shell) => {
   const st = newState()
   const ended = await acp
     .client({ name: 'via' })
+    .onConnect(shell.onConnect)
     .onRequest(acp.methods.client.session.requestPermission, (ctx) => askPermission(shell, st, ctx.params))
     .onRequest(acp.methods.client.elicitation.create, (ctx) => elicitOpen(shell, st, ctx.params, ctx.signal))
     .onNotification(acp.methods.client.elicitation.complete, (ctx) => shell.completed(ctx.params.elicitationId))

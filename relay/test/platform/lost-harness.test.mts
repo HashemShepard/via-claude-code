@@ -127,6 +127,74 @@ for (const [acp, fake] of agents) {
   })
 }
 
+const DIES = `
+const { closeSync, writeSync } = require('node:fs')
+const [version, at, how] = process.argv.slice(1)
+let unanswered = how === 'exits on a steer' ? 1 : 0
+const v1 = { protocolVersion: 1, agentCapabilities: { loadSession: true } }
+const v2 = { protocolVersion: 2, info: { name: 'dies', version: '1' }, capabilities: { session: {} } }
+const results = { initialize: version === '2' ? v2 : v1, 'session/new': { sessionId: 's1' }, 'session/load': {}, 'session/resume': {} }
+require('node:readline').createInterface({ input: process.stdin }).on('line', (raw) => {
+  const { id, method } = JSON.parse(raw)
+  if (method !== at) return writeSync(1, JSON.stringify({ jsonrpc: '2.0', id, result: results[method] }) + '\\n')
+  if (unanswered-- > 0) return
+  writeSync(2, 'thread main panicked\\n')
+  if (how === 'closes its output') closeSync(1)
+  else process.exit(101)
+})`
+
+const dying = (acp: string, at: string, { how = 'exits', env = {} }: { how?: string; env?: Record<string, string> } = {}) =>
+  runRelay({ agent: ['node', '-e', DIES, acp, at, how], prompt: 'hi', cwd: sandbox().work, env: { RELAY_ACP: acp, ...env } })
+
+for (const [acp, reopen] of [
+  ['1', 'session/load'],
+  ['2', 'session/resume'],
+] as const) {
+  for (const [at, env] of [
+    ['initialize', {}],
+    ['session/new', {}],
+    [reopen, { RELAY_SESSION: 's1' }],
+    ['session/set_config_option', { RELAY_MODEL: 'm1' }],
+    ['session/prompt', {}],
+  ] as const)
+    test(`ACP v${acp}: a harness that dies instead of answering ${at} gives the run its exit code and its own words, not an error event`, async () => {
+      const run = await dying(acp, at, { env })
+      assert.equal(run.status, 101, run.stderr)
+      assert.equal(run.stderr, 'thread main panicked\nacp relay: the harness exited with 101\n')
+      assert.deepEqual(relayEvent(run.events, 'agent_exit'), { relay: 'agent_exit', code: 101 })
+      assert.equal(relayEvent(run.events, 'error'), undefined)
+      assert.deepEqual(promptErrors(run.events), [])
+    })
+
+  test(`ACP v${acp}: a harness that dies on a steer gives the run its exit code and its own words, not an error event`, async () => {
+    const run = startRelay({
+      agent: ['node', '-e', DIES, acp, 'session/prompt', 'exits on a steer'],
+      prompt: 'hi',
+      cwd: sandbox().work,
+      env: { RELAY_ACP: acp, RELAY_STEER: 'prompt' },
+    })
+    await run.until((line) => relayEvent([line], 'steered') !== undefined)
+    run.send('more')
+    assert.equal(await run.exited, 101, run.stderr)
+    assert.equal(run.stderr, 'thread main panicked\nacp relay: the harness exited with 101\n')
+    assert.equal(relayEvent(run.events, 'error'), undefined)
+    assert.deepEqual(promptErrors(run.events), [])
+  })
+
+  for (const at of ['session/new', 'session/prompt'])
+    test(
+      `ACP v${acp}: a harness that closes its output instead of answering ${at}, but lives on, ends the run with its own words`,
+      posixOnly,
+      async () => {
+        const run = await dying(acp, at, { how: 'closes its output' })
+        assert.equal(run.status, 1, run.stderr)
+        assert.equal(run.stderr, 'thread main panicked\nacp relay: ACP connection closed\n')
+        assert.equal(relayEvent(run.events, 'error'), undefined)
+        assert.deepEqual(promptErrors(run.events), [])
+      },
+    )
+}
+
 const LENGTH = 5_000_000
 const LONG_ANSWER = `
 const line = (message) => JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n'

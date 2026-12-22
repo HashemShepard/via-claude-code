@@ -138,6 +138,7 @@ process.stdout.on('error', () => void (stopping || stop(0)))
 process.stderr.on('error', () => {})
 
 let final: Answered | undefined
+let connection: AbortSignal | undefined
 const exited = new Promise<void>((resolve) => agent.once('exit', () => resolve()))
 const lost = async (error: unknown): Promise<never> => {
   await Promise.race([exited, pause(500)])
@@ -266,11 +267,18 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   quota,
   peer: peers,
   out,
-  fail,
+  fail: (message) => {
+    if (connection?.aborted) throw connection.reason
+    return fail(message)
+  },
   end,
   reason,
   stop,
   stopping: () => stopping,
+  onConnect: ({ signal }) => {
+    connection = signal
+  },
+  closed: (error) => connection?.aborted === true && error === connection.reason,
   answered: (result) => {
     final = result
   },

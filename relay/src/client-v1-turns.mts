@@ -8,7 +8,8 @@ const prompted = (chat: Chat, text: string): acp.PromptRequest => ({
   prompt: [{ type: 'text', text }, ...(chat.images ? chat.run.shell.attached(text) : [])],
 })
 
-const refused = (chat: Chat, text: string, error: unknown): void => {
+const refused = async (chat: Chat, text: string, error: unknown): Promise<void> => {
+  if (chat.run.shell.closed(error)) await new Promise<never>(() => {})
   process.stderr.write(`acp relay: steer refused, queued: ${chat.run.shell.reason(error)}\n`)
   chat.queue.push(text)
 }
@@ -93,7 +94,9 @@ const promptOnce = async (chat: Chat, text: string): Promise<void> => {
   turn.spokeIdle = false
   const response = await ctx
     .request(acp.methods.agent.session.prompt, prompted(chat, text))
-    .catch((error: unknown) => (shell.stopping() ? new Promise<never>(() => {}) : failedPrompt(chat.run, sessionId, error)))
+    .catch((error: unknown) =>
+      shell.stopping() || shell.closed(error) ? new Promise<never>(() => {}) : failedPrompt(chat.run, sessionId, error),
+    )
   turn.busy = false
   chat.last = response
   printEnded(chat.run, sessionId, response)
