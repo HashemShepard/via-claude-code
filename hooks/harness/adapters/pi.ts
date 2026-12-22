@@ -1,8 +1,6 @@
 import type { Adapter } from '../adapter'
 import { relayEvents } from '../core/relay-events'
-import { type AcpSpec, acpStart } from '../spec'
-
-const THINKING = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+import { type AcpSpec, acpForget, acpStart } from '../spec'
 
 const READ_TOOLS = new Set(['read', 'grep', 'find', 'ls'])
 const readsOnly = (tools: string) => tools.split(',').every((tool) => READ_TOOLS.has(tool.trim()))
@@ -53,7 +51,7 @@ export const pi = {
   },
   readOnly: 'enforced',
   toolList: `passed to pi as its tool list: a list of only ${[...READ_TOOLS].join(', ')} is read-only; any other, such as -bash,read, can edit, except in plan mode, and loads the project's .pi extensions.`,
-  thinking: THINKING,
+  thinking: 'offered',
   steer: true,
   defaultModel: true,
   models: 'pi --list-models <search> finds patterns.',
@@ -90,5 +88,11 @@ export const pi = {
     })
   },
   reopen: { argv: (session) => ['pi', '--session', session], midRun: false },
+  forget: {
+    request: ({ root, session, installed }) => {
+      if (installed === undefined) throw new Error('pi-acp is not installed')
+      return acpForget(PI, { root, session, command: ['node', installed] })
+    },
+  },
   events: () => relayEvents('pi'),
 } as const satisfies Adapter

@@ -1,6 +1,6 @@
 import type { AgentInfo } from 'claude-code'
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
-import { PI } from '../../hooks/harness/adapters/pi'
+import { PI, pi } from '../../hooks/harness/adapters/pi'
 import { acpMode } from '../../hooks/harness/spec'
 import { child } from '../child'
 import { bottom, ENV, expectPiSpawn, idle, ROOT, run, runTurn, type Spawn, STEP, type Write } from '../helpers'
@@ -279,3 +279,10 @@ test(
     expect(spawns[0]?.env?.VIA_PI_TOOLS).toBeUndefined()
   },
 )
+
+test('forgetting a pi agent has the pinned pi-acp delete its session', () => {
+  expect(pi.forget.request({ root: ROOT, session: SID, installed: '/acp/index.js' })).toEqual({
+    argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', '/acp/index.js'],
+    env: { RELAY_DELETE: SID },
+  })
+})
