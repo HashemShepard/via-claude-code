@@ -1,8 +1,10 @@
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
+import type { Adapter } from '../harness/adapter'
 import { npmWhy, PINNED_FILES } from '../harness/core/lock'
 import {
   type Host,
   hex,
+  hostFrom,
   installCommand,
   onHost,
   placeCommand,
@@ -11,10 +13,11 @@ import {
   type RelayRequest,
   ssh,
 } from '../harness/core/remote'
-import { pinOf } from '../harness/install'
+import { type Installs, pinOf, relayReady } from '../harness/install'
 
 export type Remotes = { remotes: Map<string, Promise<string>> }
 type $ = Pick<EngineInterface, 'fs' | 'plugin' | 'process'>
+type Readying = Remotes & Installs & { latest: ReadonlySet<string> }
 
 const failedRun = (error: unknown): ProcessRunResult => ({
   exitCode: -1,
@@ -84,7 +87,7 @@ async function installOn($: $, dest: string, install: Install, pin: string | und
   return `${dir}/${install.entry}`
 }
 
-export async function remoteInstalled($: $, world: Remotes, { host, install, latest }: Installing): Promise<string> {
+async function remoteInstalled($: $, world: Remotes, { host, install, latest }: Installing): Promise<string> {
   const name = install.package.split('/').at(-1) as string
   const version = latest ? undefined : await pinOf($, install)
   if (!latest && version === undefined)
@@ -101,8 +104,15 @@ export async function remoteInstalled($: $, world: Remotes, { host, install, lat
   return installing
 }
 
-export function remoteReady($: $, world: Remotes, installing: Installing): Promise<{ installed: string } | string> {
-  return remoteInstalled($, world, installing).then(
+export function harnessReady(
+  $: $ & Pick<EngineInterface, 'env'>,
+  world: Readying,
+  adapter: Adapter,
+  host: string | undefined,
+): Promise<{ installed?: string } | string> {
+  const latest = world.latest.has(adapter.name)
+  if (host === undefined || adapter.install === undefined) return relayReady(world, $, adapter, latest)
+  return remoteInstalled($, world, { host: hostFrom(host), install: adapter.install, latest }).then(
     (installed) => ({ installed }),
     (error: unknown) => String((error as { message?: unknown })?.message ?? error),
   )

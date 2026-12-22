@@ -2,8 +2,7 @@ import type { Adapter } from '../harness/adapter'
 import { tail } from '../harness/core/events'
 import { hostFrom } from '../harness/core/remote'
 import type { RelayLineOf, Unchecked } from '../harness/core/wire-relay'
-import { relayReady } from '../harness/install'
-import { remoteReady, remoteRequest } from '../run/remote'
+import { harnessReady, remoteRequest } from '../run/remote'
 import { isRecord } from '../shared/json'
 import { plain } from '../shared/text'
 import type { World } from '../world'
@@ -76,21 +75,12 @@ function notForgottenWhy(said: readonly RelayLine[], ran: Ran): string {
   return other === undefined ? String(failureWhy(said, ran)) : `the relay said ${JSON.stringify(other)}`
 }
 
-async function readyOf($: Engine, forgetting: Forgetting, host: string | undefined): Promise<{ installed?: string } | string> {
-  const { w, adapter } = forgetting
-  const install = adapter.install
-  const latest = w.latest.has(adapter.name)
-  return host === undefined || install === undefined
-    ? relayReady(w, $, adapter, latest)
-    : remoteReady($, w, { host: hostFrom(host), install, latest })
-}
-
 async function deleteSession($: Engine, forgetting: Forgetting): Promise<Outcome | string> {
   const session = forgetting.session
   const forget = forgetting.adapter.forget
   if (!session || forget === undefined) return 'deleted'
   const host = forgetting.record?.choice?.host
-  const ready = await readyOf($, forgetting, host)
+  const ready = await harnessReady($, forgetting.w, forgetting.adapter, host)
   if (typeof ready === 'string') return failed(`Not forgotten: ${ready}`)
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   const request = forget.request({ root: $.plugin.root, session, installed: ready.installed })
