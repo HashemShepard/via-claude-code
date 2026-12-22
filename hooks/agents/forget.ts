@@ -59,7 +59,9 @@ export function relayLines(stdout: string): RelayLine[] {
 }
 
 export function failureWhy(said: readonly RelayLine[], ran: Ran): unknown {
-  return said.find((line) => line.relay === 'error')?.message ?? (ran.stderr.trim().split('\n').pop() || `exit ${ran.exitCode}`)
+  const lines = ran.stderr.trim().split('\n')
+  const last = lines.findLast((line) => line.trim() !== '' && !line.startsWith('acp relay: ')) ?? lines.pop()
+  return said.find((line) => line.relay === 'error')?.message ?? (last || `exit ${ran.exitCode}`)
 }
 
 const HOW: Readonly<Record<Forgotten['how'], string>> = { archived: 'archived', deleted: 'deleted', gone: 'already gone from' }
