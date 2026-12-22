@@ -30,6 +30,7 @@ export type Shell = {
   readonly end: (message: string) => never
   readonly reason: (error: unknown) => string
   readonly stop: (code: number, warn?: boolean) => Promise<void>
+  readonly stopping: () => boolean
   readonly attached: (text: string) => ImageBlock[]
   readonly savedUpdate: (update: v2.SessionUpdate) => v2.SessionUpdate
   readonly rememberToolCall: (sessionId: string, call: SeenToolCall) => void

@@ -26,7 +26,7 @@ if (tracePath) {
     mkdirSync(dirname(tracePath), { recursive: true, mode: 0o700 })
   } catch {}
 }
-const trace = (kind: 'prompt' | 'out' | 'inbox', data: unknown) => {
+const trace = (kind: 'prompt' | 'out' | 'inbox' | 'stop', data: unknown) => {
   if (!tracePath) return
   try {
     appendFileSync(tracePath, `${JSON.stringify({ t: new Date().toISOString(), kind, data })}\n`, { mode: 0o600 })
@@ -110,14 +110,25 @@ agent.on('error', (error) => fail(`could not start ${bin}: ${error.message}`))
 let cancel = async () => {}
 let close: () => Promise<Closed> = async () => 'unoffered'
 let closeSessionId: string | undefined
+let stopping = false
+const attempt = async (step: string, run: () => Promise<unknown>) => {
+  try {
+    await run()
+  } catch (error) {
+    trace('stop', { step, failed: reason(error) })
+  }
+}
 const stop = async (code: number, warn = false) => {
+  stopping = true
   agent.removeAllListeners('exit')
   let closed: Closed | undefined
   let timedOut = false
   const ended = async () => {
-    await peers?.close()
-    await cancel()
-    closed = await close()
+    await attempt('peers', async () => peers?.close())
+    await attempt('cancel', cancel)
+    await attempt('close', async () => {
+      closed = await close()
+    })
   }
   await Promise.race([
     ended(),
@@ -255,6 +266,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   end,
   reason,
   stop,
+  stopping: () => stopping,
   attached,
   savedUpdate: (update) => savedUpdate(saver, update),
   rememberToolCall: (sessionId, call) => toolCalls.remember(sessionId, call),
@@ -270,7 +282,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
     close = next
     closeSessionId = sessionId
   },
-}).catch((error: unknown) => end(reason(error)))
+}).catch((error: unknown) => (stopping ? new Promise<never>(() => {}) : end(reason(error))))
 
 out({ relay: 'done', stopReason: result.stopReason })
 cancel = async () => {}

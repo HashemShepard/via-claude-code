@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { alive, sandbox, startRelay } from '../support/relay-run.mts'
+import { alive, promptErrors, relayEvents, sandbox, startRelay } from '../support/relay-run.mts'
 
 const posixOnly = { todo: process.platform === 'win32' && 'POSIX behaviour: the fake harness closes one of its own pipes and lives on' }
 const agents = [
@@ -10,12 +12,13 @@ const agents = [
 ] as const
 
 const lost = async (acp: string, fake: string, pipe: 'stdin' | 'stdout') => {
-  const { work } = sandbox()
+  const { root, work } = sandbox()
+  const trace = join(root, 'trace.jsonl')
   const run = startRelay({
     agent: ['node', fileURLToPath(new URL(fake, import.meta.url))],
     prompt: 'hi',
     cwd: work,
-    env: { RELAY_ACP: acp, RELAY_STEER: 'prompt', FAKE_TURN: 'hang', FAKE_HANG: 'stubborn', FAKE_HANG_UP: pipe },
+    env: { RELAY_ACP: acp, RELAY_STEER: 'prompt', RELAY_TRACE: trace, FAKE_TURN: 'hang', FAKE_HANG: 'stubborn', FAKE_HANG_UP: pipe },
   })
   const said = (text: string) => run.until(() => run.stderr.includes(text))
   if (pipe === 'stdin') await said('hung up')
@@ -32,7 +35,7 @@ const lost = async (acp: string, fake: string, pipe: 'stdin' | 'stdout') => {
     assert.deepEqual(pids.filter(alive), [])
     return status
   }
-  return { run, ended, heard }
+  return { run, ended, heard, log: () => readFileSync(trace, 'utf8') }
 }
 
 for (const [acp, fake] of agents) {
@@ -51,4 +54,19 @@ for (const [acp, fake] of agents) {
     assert.match(run.stderr, /^acp relay: write EPIPE$/m)
     assert.doesNotMatch(run.stderr, /relay\.mjs/)
   })
+
+  for (const before of ['more', { interrupt: 'more' }])
+    test(
+      `ACP v${acp}: a stop whose cancel fails after ${typeof before === 'string' ? 'a message' : 'an interrupt'} still ends every process, and says nothing`,
+      posixOnly,
+      async () => {
+        const { run, ended, heard, log } = await lost(acp, fake, 'stdin')
+        await heard(before)
+        run.send({ stop: true })
+        assert.equal(await ended(), 0, run.stderr)
+        assert.deepEqual(promptErrors(run.events), [])
+        assert.ok(!relayEvents(run.events).includes('error'))
+        assert.match(log(), /"kind":"stop","data":\{"step":"cancel","failed":"write EPIPE"\}/)
+      },
+    )
 }

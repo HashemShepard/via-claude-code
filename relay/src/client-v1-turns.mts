@@ -92,7 +92,7 @@ const promptOnce = async (chat: Chat, text: string): Promise<void> => {
   turn.spokeIdle = false
   const response = await ctx
     .request(acp.methods.agent.session.prompt, prompted(chat, text))
-    .catch((error: unknown) => failedPrompt(chat.run, sessionId, error))
+    .catch((error: unknown) => (shell.stopping() ? new Promise<never>(() => {}) : failedPrompt(chat.run, sessionId, error)))
   turn.busy = false
   chat.last = response
   printEnded(chat.run, sessionId, response)
