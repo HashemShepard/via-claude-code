@@ -513,15 +513,15 @@ test("an agent another Claude Code session is running shows as running, and can'
   expect(ran.filter((r) => r.argv[1]?.endsWith('relay.mjs'))).toEqual([])
 })
 
-test('a pi run marks its record while it runs, and clears the mark when it ends', async ($, on) => {
+test('a pi run marks its record while it runs, and clears the mark when it ends', { options: { timeoutMinutes: 1 } }, async ($, on) => {
   const clock = mock.clock(on)
   const spawns: Spawn[] = []
   const store = hang(on, spawns)
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
   const pending = runTurn($)
   await clock.settle()
-  expect(store.record('a1')?.runningUntil).toBe(31 * MINUTE)
-  await clock.advance(30 * 60 * 1000)
+  expect(store.record('a1')?.runningUntil).toBe(2 * MINUTE)
+  await clock.advance(MINUTE)
   await pending
   expect(store.record('a1')?.runningUntil).toBeUndefined()
 })

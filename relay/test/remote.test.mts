@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -93,12 +94,17 @@ const farMachine = () => {
   const b = sandbox()
   const env = { HOME: b.home, PATH: `${b.work}:${process.env.PATH ?? ''}` }
   const sh = (command: string, input = '') => spawnSync('sh', ['-c', command], { encoding: 'utf8', cwd: b.root, env, input })
+  const held = async (command: string, line: string) => {
+    const child = spawn('sh', ['-c', command], { cwd: b.root, env, stdio: ['pipe', 'ignore', 'ignore'] })
+    child.stdin.write(line)
+    await once(child, 'exit')
+  }
   const place = () => {
     const files = RELAY_FILES.map((name) => [name, readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')])
     const placed = sh(placeCommand(HASH), JSON.stringify(Object.fromEntries(files)))
     assert.equal(placed.status, 0, placed.stderr)
   }
-  return { b, sh, place, folder: join(b.home, '.cache/via-relay', HASH) }
+  return { b, sh, held, place, folder: join(b.home, '.cache/via-relay', HASH) }
 }
 
 onPosix('the relay counts as placed on a machine only while every one of its files is there', () => {
@@ -112,38 +118,41 @@ onPosix('the relay counts as placed on a machine only while every one of its fil
   }
 })
 
-onPosix("a relay placed on another machine gives the harness its own copy of via's pi wrapper, which runs pi with the tool list", () => {
-  const { b, sh, place, folder } = farMachine()
-  place()
-  writeFileSync(join(b.work, 'pi'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$PI_ARGS"\n', { mode: 0o755 })
-  const args = join(b.root, 'args')
-  const seen = join(b.root, 'seen')
-  const harness = 'printf %s "$PI_ACP_PI_COMMAND" > "$SEEN"; exec "$PI_ACP_PI_COMMAND" --mode rpc'
-  const request = onHost(
-    {
-      argv: ['node', '/mac/via/relay/relay.mjs', '--', 'sh', '-c', harness],
-      env: {
-        PI_ACP_PI_COMMAND: '/mac/via/relay/pi-tools.sh',
-        VIA_PI_TOOLS: 'read',
-        VIA_PI_NA: '1',
-        RELAY_PEER: '1',
-        PI_ARGS: args,
-        SEEN: seen,
+onPosix(
+  "a relay placed on another machine gives the harness its own copy of via's pi wrapper, which runs pi with the tool list",
+  async () => {
+    const { b, held, place, folder } = farMachine()
+    place()
+    writeFileSync(join(b.work, 'pi'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$PI_ARGS"\n', { mode: 0o755 })
+    const args = join(b.root, 'args')
+    const seen = join(b.root, 'seen')
+    const harness = 'printf %s "$PI_ACP_PI_COMMAND" > "$SEEN"; exec "$PI_ACP_PI_COMMAND" --mode rpc'
+    const request = onHost(
+      {
+        argv: ['node', '/mac/via/relay/relay.mjs', '--', 'sh', '-c', harness],
+        env: {
+          PI_ACP_PI_COMMAND: '/mac/via/relay/pi-tools.sh',
+          VIA_PI_TOOLS: 'read',
+          VIA_PI_NA: '1',
+          RELAY_PEER: '1',
+          PI_ARGS: args,
+          SEEN: seen,
+        },
       },
-    },
-    { dest: 'box' },
-    HASH,
-  )
-  assert.ok(typeof request === 'object', String(request))
-  sh(request.argv.at(-1) ?? '', '"hi"\n')
-  assert.equal(readFileSync(seen, 'utf8'), join(folder, 'pi-tools.sh'))
-  assert.deepEqual(readFileSync(args, 'utf8').trim().split('\n'), [
-    '--tools',
-    'read,mcp__via__message,mcp__via__agents',
-    '-na',
-    '-e',
-    join(folder, 'pi-peer.ts'),
-    '--mode',
-    'rpc',
-  ])
-})
+      { dest: 'box' },
+      HASH,
+    )
+    assert.ok(typeof request === 'object', String(request))
+    await held(request.argv.at(-1) ?? '', '"hi"\n')
+    assert.equal(readFileSync(seen, 'utf8'), join(folder, 'pi-tools.sh'))
+    assert.deepEqual(readFileSync(args, 'utf8').trim().split('\n'), [
+      '--tools',
+      'read,mcp__via__message,mcp__via__agents',
+      '-na',
+      '-e',
+      join(folder, 'pi-peer.ts'),
+      '--mode',
+      'rpc',
+    ])
+  },
+)
