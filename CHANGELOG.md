@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.16.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.15.0...via-v0.16.0) (2026-12-22)
+
+
+### Changes that you must make
+
+* Update Claude Code to 2.1.354 or later. via 0.15.0 needed 2.1.351. ([11349ef](https://github.com/SeanLF/via-claude-code/commit/11349ef59065e859e282652c1dbea2b2801cda91))
+
+
+### New
+
+* **Another machine:** a `host: <machine>` line runs an agent's harness on that machine over ssh. You steer it, answer its questions and stop it as usual, and its files stay on that machine. Ask Claude to check a machine first: that also adds agents for harnesses that only it has. Tried with OpenCode, Codex, Claude Code and pi on Linux machines. The other harnesses are not tried yet, and neither is a Mac or Windows machine as the host. ([dea5ac8](https://github.com/SeanLF/via-claude-code/commit/dea5ac833a5616cee921e58c0dd2de89a35ea32d)) ([48ef9f8](https://github.com/SeanLF/via-claude-code/commit/48ef9f8d4ba31c80adda40d1dd4d83f4e7ef7fb7)) ([bd8a7e0](https://github.com/SeanLF/via-claude-code/commit/bd8a7e0e6e9bdc2ae4fae731c79a27a4166485b5)) ([e3f9f8a](https://github.com/SeanLF/via-claude-code/commit/e3f9f8abfeb0d4690311c11225e8c10e8160792e))
+* **oh-my-pi:** a new agent, `via:omp`. Don't use it in a repository you don't trust: omp can run a project's code as it starts. ([0a22cf0](https://github.com/SeanLF/via-claude-code/commit/0a22cf0f34b0333a3ca2ac009a0671f9cc4bd054))
+* **Fork:** a `fork: <agent>` line starts an agent from a copy of what another one already knows, so several can carry on from one reading of the code. It works with Codex, Claude, OpenCode, agy and omp. ([3da5496](https://github.com/SeanLF/via-claude-code/commit/3da54966d0c712defd9345fb9a92090332dce192))
+* **Sign-in:** when Codex or Claude Code isn't signed in, via shows you the sign-in in Claude Code, then runs the task. This also works for a harness on another machine. ([02301b5](https://github.com/SeanLF/via-claude-code/commit/02301b55b88128c6c563b75b7ddf574d21f5e3a9)) ([831ce93](https://github.com/SeanLF/via-claude-code/commit/831ce93cf61b7b0e374326842038d77eb1775a34))
+* **Messages between agents:** with the new `peerMessages` setting on, a harness can list and message the lead, a teammate or another session. It is off by default. ([f728fad](https://github.com/SeanLF/via-claude-code/commit/f728fadf74cd3f893715a7f1af70a7425b638c0f)) ([8be0102](https://github.com/SeanLF/via-claude-code/commit/8be0102f7ab67d06ae36e14bb255a2fc0c591f8a)) ([e933765](https://github.com/SeanLF/via-claude-code/commit/e9337651fdd1c99ac95a138c9312b20c0dc9f39b))
+* **Forget a pi agent:** ask Claude to forget it, which also deletes its session. ([9013eec](https://github.com/SeanLF/via-claude-code/commit/9013eec3b32b65a14d47d57884620174ee65d3e8))
+
+
+### Fixes
+
+* An answer that an agent finished before it read your next message now comes back with the reply to that message. Before, only the last reply came back. Thanks to the pi user who reported it with a clear timeline. ([b6c76ea](https://github.com/SeanLF/via-claude-code/commit/b6c76ea9a10fee9ea2c31737b83b6bf24db86a63))
+* A run now waits for the helpers that Codex started. Before, it could end and stop them mid-work. Thanks to goldmar, whose example led to this fix. ([9dadefe](https://github.com/SeanLF/via-claude-code/commit/9dadefede94e657d36ab022d351ba5181c91c851)) ([4d6de91](https://github.com/SeanLF/via-claude-code/commit/4d6de913f932095e39dce28aaa3bdaffa6d773ba))
+* When you stop a run, or Claude Code is killed, the harness and what it started stop too. ([8f45470](https://github.com/SeanLF/via-claude-code/commit/8f45470f99a1144ca71d89f2552d83d1d03e4ffa)) ([881a337](https://github.com/SeanLF/via-claude-code/commit/881a337a1317355b62f51568e62edbdd1ef8d382)) ([e52d86f](https://github.com/SeanLF/via-claude-code/commit/e52d86fc9c5387b1f8163b52535b24ec8d66705f))
+* An `interrupt:` now ends the command that Codex is running. ([4e4c0bc](https://github.com/SeanLF/via-claude-code/commit/4e4c0bcf055d30e88da226623545945279ebb2c1))
+* When a harness dies or an install fails, via shows the harness's or npm's own words. ([cce7ab1](https://github.com/SeanLF/via-claude-code/commit/cce7ab1e8d5bdcc0a6b8efcd95471be3b2925f13)) ([ae42d06](https://github.com/SeanLF/via-claude-code/commit/ae42d063a0f8dcd4048b72368fbb5a8aa31ad4c0))
+* A harness that isn't signed in names its own login command. ([60b1814](https://github.com/SeanLF/via-claude-code/commit/60b1814a20887ed2582a7e4575d70032f6f7a38f))
+* A message to a harness's own subagent is refused at once, and via says whom to message instead. ([b13d0f6](https://github.com/SeanLF/via-claude-code/commit/b13d0f6caf8cf8fde0db22d9d32b3471f6249eed))
+* A message you typed that never reached an agent is now reported where you typed it. ([f250c82](https://github.com/SeanLF/via-claude-code/commit/f250c82060f599fda244274395f9b5429deced62))
+* Usage numbers show what the harness used in a turn, not the size of its context. ([efc9a9e](https://github.com/SeanLF/via-claude-code/commit/efc9a9ec704d4589c94637eceaf0d06302c3e626))
+* Text that a Claude agent writes between tool calls now shows. ([b946900](https://github.com/SeanLF/via-claude-code/commit/b94690061426fc52a002747c1075bf0cb1792bfc))
+* A Claude agent no longer registers itself with Remote Control. ([7dc96de](https://github.com/SeanLF/via-claude-code/commit/7dc96de97d4fa7705c9dd002a8a156caf59910a2))
+
+
+### Known limits
+
+* OpenCode follows its own permission settings. With its standard ones, it runs shell commands without asking, whatever your Claude Code mode.
+* pi doesn't say when it reads a message, so a progress note can sometimes come back with an answer, or two answers can run together.
+
 ## [0.15.0](https://github.com/SeanLF/via-claude-code/compare/via-v0.14.0...via-v0.15.0) (2026-12-17)
 
 
