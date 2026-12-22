@@ -13,6 +13,17 @@ export const hostFrom = (value: string): Host => {
 
 export const quote = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)
 
+const LOGIN_PATH = [
+  't=$(mktemp)',
+  '"$SHELL" -lc "printenv PATH" </dev/null >"$t" 2>/dev/null',
+  'p=$(tail -n 1 "$t")',
+  'rm -f "$t"',
+  'test -n "$p" && PATH=$PATH:$p',
+  'export PATH',
+].join('; ')
+
+export const inLoginPath = (command: string) => `sh -c ${quote(`${LOGIN_PATH}; ${command}`)}`
+
 export const ssh = (dest: string, command: string): string[] => [
   'ssh',
   '-T',
@@ -24,14 +35,14 @@ export const ssh = (dest: string, command: string): string[] => [
   'ServerAliveCountMax=3',
   '--',
   dest,
-  command,
+  inLoginPath(command),
 ]
 
 const folderWord = (folder: string) => (folder === '~' ? '~' : folder.startsWith('~/') ? `~/${quote(folder.slice(2))}` : quote(folder))
 
 export const sshOpen = (host: Host, argv: readonly string[]): string => {
   const command = argv.map(quote).join(' ')
-  return `ssh -t ${quote(host.dest)} ${quote(host.folder ? `cd ${folderWord(host.folder)} && ${command}` : command)}`
+  return `ssh -t ${quote(host.dest)} ${quote(inLoginPath(host.folder ? `cd ${folderWord(host.folder)} && ${command}` : command))}`
 }
 
 const CHECKED = 'via-check'
@@ -46,7 +57,7 @@ export const checkCommand = (folder: string | undefined, bins: readonly string[]
     ...bins.map((bin) => say(quote(bin), `command -v ${quote(bin)}`)),
     say('done', 'echo yes'),
   ]
-  return `sh -c ${quote(script.join('\n'))}`
+  return script.join('\n')
 }
 
 export const checked = (stdout: string): Map<string, string> =>
@@ -100,8 +111,7 @@ const latestScript = (name: string) =>
     `printf '%s\\n' "$d"`,
   ].join('\n')
 
-export const installCommand = (pin: string, latest?: string) =>
-  `sh -c ${quote(latest === undefined ? pinnedScript(pin) : latestScript(latest))}`
+export const installCommand = (pin: string, latest?: string) => (latest === undefined ? pinnedScript(pin) : latestScript(latest))
 
 const DROPPED: readonly string[] = ['RELAY_FILES', 'RELAY_TRACE'] satisfies (keyof RelayEnv)[]
 
@@ -129,5 +139,5 @@ export function onHost(request: RelayRequest, host: Host, hash: string): { argv:
   const settings = envOnHost(request, relay.slice(0, -'relay.mjs'.length))
   if (typeof settings === 'string') return settings
   const spec = { ...settings, ...(host.folder ? { cwd: host.folder } : {}), argv: request.argv.slice(dash + 1) }
-  return { argv: ssh(host.dest, `node ${DIR}/${hash}/relay.mjs --spec ${base64(JSON.stringify(spec))}`) }
+  return { argv: ssh(host.dest, `exec node ${DIR}/${hash}/relay.mjs --spec ${base64(JSON.stringify(spec))}`) }
 }

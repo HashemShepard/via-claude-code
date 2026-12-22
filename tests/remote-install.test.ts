@@ -4,7 +4,7 @@ import { codex } from '../hooks/harness/adapters/codex'
 import { pi } from '../hooks/harness/adapters/pi'
 import { NPM_FLAGS } from '../hooks/harness/core/lock'
 import { helpOf, promptOf } from '../hooks/harness/core/prompt'
-import { installCommand } from '../hooks/harness/core/remote'
+import { installCommand, ssh } from '../hooks/harness/core/remote'
 import { child } from './child'
 import { agentInfo, agentStore, ENV, idle, NODE, pluginData, ROOT, runTurn, STEP } from './helpers'
 
@@ -21,7 +21,6 @@ const LOCK = JSON.stringify({
   packages: { [`node_modules/${PACKAGE}`]: { version: '9.4.2' }, 'node_modules/pi-acp': { version: '1.2.3' } },
 })
 const FLAGS = '--ignore-scripts --omit=optional --no-audit --no-fund'
-const SSH = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '--', 'box']
 const THERE = `/home/far/.cache/via-relay/acp/${PIN}`
 const LATEST_THERE = '/home/far/.cache/via-relay/acp/latest'
 const ENTRY = `node_modules/${PACKAGE}/dist/index.js`
@@ -32,7 +31,7 @@ const DONE = [
   idle(SID, 'end_turn', { inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
   { relay: 'done', stopReason: 'end_turn' },
 ]
-const RELAY_AT = /^node "\$HOME"\/\.cache\/via-relay\/[0-9a-f]{16}\/relay\.mjs --spec ([A-Za-z0-9+/=]+)$/
+const RELAY_AT = /; exec node "\$HOME"\/\.cache\/via-relay\/[0-9a-f]{16}\/relay\.mjs --spec ([A-Za-z0-9+/=]+)'$/
 const decoded = (word: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(word), (c) => c.charCodeAt(0)))) as Spec
 const specOf = (argv: readonly string[] | undefined) => decoded(RELAY_AT.exec(argv?.at(-1) ?? '')?.[1] ?? '')
 const out = (exitCode: number, stdout = '', stderr = '') => ({
@@ -47,7 +46,7 @@ function remote(on: TestOn, given: Given = {}) {
   const ran: Ran[] = []
   const spawns: { argv: string[] }[] = []
   const harness = given.pi ? 'pi' : 'codex'
-  const command = given.latest ? installCommand(PIN, PACKAGE) : installCommand(given.pi ? PI_PIN : PIN)
+  const command = ssh('box', given.latest ? installCommand(PIN, PACKAGE) : installCommand(given.pi ? PI_PIN : PIN)).at(-1)
   pluginData(on)
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e, next) => next(e))
@@ -77,7 +76,7 @@ test('a codex run with `host: box:~/w` installs the pinned codex-acp on box in o
   await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box:~/w\nrun the tests' })
   expect((await runTurn($)).result.answer).toContain('DONE')
   expect(installs()).toHaveLength(1)
-  expect(installs()[0]?.argv).toEqual([...SSH, installCommand(PIN)])
+  expect(installs()[0]?.argv).toEqual(ssh('box', installCommand(PIN)))
   expect(JSON.parse(installs()[0]?.stdin ?? '{}')).toEqual({
     'package.json': `contents of ${ROOT}/relay/codex-acp/package.json`,
     'package-lock.json': LOCK,
@@ -120,7 +119,7 @@ test(
     const { spawns, installs } = remote(on, { latest: true })
     await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'host: box\ngo' })
     await runTurn($)
-    expect(installs().map((run) => run.argv)).toEqual([[...SSH, installCommand(PIN, PACKAGE)]])
+    expect(installs().map((run) => run.argv)).toEqual([ssh('box', installCommand(PIN, PACKAGE))])
     expect(installs()[0]?.stdin).toBeUndefined()
     expect(specOf(spawns[0]?.argv).argv).toEqual(['node', `${LATEST_THERE}/${ENTRY}`])
   },
@@ -153,19 +152,18 @@ test('a host line is taken for the harnesses whose ACP adapter via installs, and
 test("the install command checks the pin's marker, stages under the host's cache and quotes what it is given", () => {
   expect(NPM_FLAGS.join(' ')).toBe(FLAGS)
   const pinnedCommand = installCommand(PIN)
-  expect(pinnedCommand.startsWith("sh -c '")).toBe(true)
   expect(pinnedCommand).toContain(`p="$HOME"/.cache/via-relay/acp/${PIN}\n`)
   expect(pinnedCommand).toContain('if test -f "$p"/installed; then cat >/dev/null;')
   expect(pinnedCommand).toContain('s="$HOME"/.cache/via-relay/acp/.staging-$$\n')
   expect(pinnedCommand).toContain(`npm ci ${FLAGS} `)
   expect(pinnedCommand).toContain(': > "$s"/installed\n')
   expect(pinnedCommand).not.toContain('@latest')
-  expect(installCommand('a b; rm -rf ~')).toContain(`p="$HOME"/.cache/via-relay/acp/'\\''a b; rm -rf ~'\\''\n`)
+  expect(installCommand('a b; rm -rf ~')).toContain(`p="$HOME"/.cache/via-relay/acp/'a b; rm -rf ~'\n`)
   const latestCommand = installCommand(PIN, PACKAGE)
   expect(latestCommand).toContain('d="$HOME"/.cache/via-relay/acp/latest\n')
   expect(latestCommand).toContain(`npm install ${FLAGS} ${PACKAGE}@latest `)
   expect(latestCommand).not.toContain('npm ci')
-  expect(installCommand(PIN, "p'kg")).toContain(`'\\''p'\\''\\'\\'''\\''kg@latest'\\''`)
+  expect(installCommand(PIN, "p'kg")).toContain(`'p'\\''kg@latest'`)
 })
 
 test('a read-only codex run on a host is refused before anything runs: its read-only checks look at this machine, not that one', async ($, on) => {

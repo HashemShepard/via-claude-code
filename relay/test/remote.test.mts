@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -72,6 +72,9 @@ type Remote = {
     host: { dest: string },
     hash: string,
   ) => { argv: string[] } | string
+  readonly checkCommand: (folder: string | undefined, bins: readonly string[]) => string
+  readonly checked: (stdout: string) => Map<string, string>
+  readonly ssh: (dest: string, command: string) => string[]
   readonly placeCommand: (hash: string) => string
   readonly placedTest: (hash: string) => string
   readonly RELAY_FILES: readonly string[]
@@ -83,7 +86,7 @@ const bundled = await build({
   format: 'esm',
   write: false,
 })
-const { onHost, placeCommand, placedTest, RELAY_FILES } = (await import(
+const { checkCommand, checked, onHost, ssh, placeCommand, placedTest, RELAY_FILES } = (await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0]?.contents ?? '').toString('base64')}`
 )) as Remote
 
@@ -92,7 +95,7 @@ const onPosix = process.platform === 'win32' ? () => {} : test
 
 const farMachine = () => {
   const b = sandbox()
-  const env = { HOME: b.home, PATH: `${b.work}:${process.env.PATH ?? ''}` }
+  const env = { HOME: b.home, SHELL: '/bin/sh', PATH: `${b.work}:${process.env.PATH ?? ''}` }
   const sh = (command: string, input = '') => spawnSync('sh', ['-c', command], { encoding: 'utf8', cwd: b.root, env, input })
   const held = async (command: string, line: string) => {
     const child = spawn('sh', ['-c', command], { cwd: b.root, env, stdio: ['pipe', 'ignore', 'ignore'] })
@@ -106,6 +109,49 @@ const farMachine = () => {
   }
   return { b, sh, held, place, folder: join(b.home, '.cache/via-relay', HASH) }
 }
+
+for (const [name, broken] of [
+  ['a login that sets it', ''],
+  ['a login that prints, and then fails', 'echo Welcome\n. /no/such/file\n'],
+] as const)
+  onPosix(`a host check runs to its end, on the PATH a login gets: ${name}`, () => {
+    const { b, sh } = farMachine()
+    const bin = join(b.home, '.local/bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'far-harness'), '#!/bin/sh\n', { mode: 0o755 })
+    writeFileSync(join(b.home, '.profile'), `PATH="$HOME/.local/bin:$PATH"\n${broken}`)
+    const ran = sh(ssh('box', checkCommand(undefined, ['far-harness'])).at(-1) ?? '')
+    assert.equal(ran.status, 0, ran.stderr)
+    const found = checked(ran.stdout)
+    assert.equal(found.get('done'), 'yes')
+    if (!broken) assert.equal(found.get('far-harness'), join(bin, 'far-harness'))
+    assert.doesNotMatch(ran.stdout, /Welcome/)
+  })
+
+onPosix('a login that leaves a program running does not hold up the command', async () => {
+  const { b, sh } = farMachine()
+  const pid = join(b.root, 'pid')
+  writeFileSync(join(b.home, '.profile'), `sleep 300 &\necho $! > '${pid}'\n`)
+  assert.equal(sh(ssh('box', 'echo ran').at(-1) ?? '').stdout, 'ran\n')
+  process.kill(Number(readFileSync(pid, 'utf8')))
+})
+
+onPosix("the login PATH only adds: a program on ssh's own PATH stays the one that runs", () => {
+  const { b, sh } = farMachine()
+  for (const dir of [b.work, join(b.home, 'old')]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'far-node'), `#!/bin/sh\necho ${dir === b.work ? 'mine' : 'old'}\n`, { mode: 0o755 })
+  }
+  writeFileSync(join(b.home, '.profile'), `export PATH="$HOME/old:$PATH" NOTE='a\nPATH=/bogus'\n`)
+  assert.equal(sh(ssh('box', 'far-node').at(-1) ?? '').stdout, 'mine\n')
+  assert.match(sh(ssh('box', 'echo "$PATH"').at(-1) ?? '').stdout, /\/home\/old:/)
+})
+
+onPosix('what via sends a host reaches the command on stdin, past its login', () => {
+  const { b, sh } = farMachine()
+  writeFileSync(join(b.home, '.profile'), 'cat >/dev/null\n')
+  assert.equal(sh(ssh('box', 'cat').at(-1) ?? '', 'hello').stdout, 'hello')
+})
 
 onPosix('the relay counts as placed on a machine only while every one of its files is there', () => {
   const { sh, place, folder } = farMachine()

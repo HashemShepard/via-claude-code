@@ -32,7 +32,7 @@ const majorOf = (found: ReadonlyMap<string, string>) => Number.parseInt(found.ge
 function problems(found: ReadonlyMap<string, string>, folder: string | undefined, harnesses: number): string[] {
   const node = found.get('node')
   return [
-    node === undefined ? 'node is not on the PATH ssh commands get there: no run can start.' : '',
+    node === undefined ? 'node is not on the PATH a login gets there: no run can start.' : '',
     majorOf(found) < OLDEST_NODE ? `node there is ${node}: a run needs ${OLDEST_NODE} or later.` : '',
     found.has('npm') ? '' : `npm is not on that PATH: ${NPM_USERS} runs install their ACP server with it.`,
     found.has('folder') ? '' : `${folder ?? 'The home folder'} is not a folder that login can open.`,

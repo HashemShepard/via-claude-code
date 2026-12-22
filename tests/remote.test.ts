@@ -1,7 +1,7 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { helpOf, promptOf } from '../hooks/harness/core/prompt'
-import { onHost, placedTest, quote, RELAY_FILES } from '../hooks/harness/core/remote'
+import { inLoginPath, onHost, placedTest, quote, RELAY_FILES, ssh } from '../hooks/harness/core/remote'
 import { child } from './child'
 import { agentInfo, agentStore, ENV, idle, NODE, pluginData, ROOT, runTurn, STEP } from './helpers'
 
@@ -19,7 +19,7 @@ const DONE = [
   { relay: 'done', stopReason: 'end_turn' },
 ]
 const lines = (events: unknown[]) => `${events.map((e) => JSON.stringify(e)).join('\n')}\n`
-const RELAY_AT = /^node "\$HOME"\/\.cache\/via-relay\/([0-9a-f]{16})\/relay\.mjs --spec ([A-Za-z0-9+/=]+)$/
+const RELAY_AT = /; exec node "\$HOME"\/\.cache\/via-relay\/([0-9a-f]{16})\/relay\.mjs --spec ([A-Za-z0-9+/=]+)'$/
 const decoded = (word: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(word), (c) => c.charCodeAt(0)))) as Spec
 
 function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unknown>; events?: unknown[] } = {}) {
@@ -34,10 +34,10 @@ function remote(on: TestOn, o: { placed?: boolean; seeded?: Record<string, unkno
   on('process.run', (_, e) => {
     if (e.argv[0] === 'node') return { value: NODE }
     ran.push({ argv: [...e.argv], ...(e.init?.stdin === undefined ? {} : { stdin: e.init.stdin }) })
-    const testing = e.argv.at(-1)?.startsWith('test -f') === true
+    const testing = e.argv.at(-1)?.includes('; test -f "$HOME"') === true
     const exitCode = testing && !placed ? 1 : 0
     if (!testing) placed = true
-    const stdout = e.argv.at(-1) === 'opencode service status' ? 'http://127.0.0.1:4096\n' : ''
+    const stdout = e.argv.at(-1)?.endsWith("; opencode service status'") ? 'http://127.0.0.1:4096\n' : ''
     return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   const store = agentStore(on, { a1: { harness: 'opencode', mode: 'default', ...o.seeded } })
@@ -228,20 +228,10 @@ test('open gives the ssh command that opens a remote agent in its folder; forget
   })
   const call = async (input: Record<string, unknown>) =>
     String((await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', ...input } as never)).result)
-  expect(await call({ action: 'open', agent: 'a1' })).toMatch(/^ssh -t me@box 'cd \/srv\/app && opencode -s ses_remote'/)
-  expect(ran.at(-1)?.argv).toEqual([
-    'ssh',
-    '-T',
-    '-o',
-    'BatchMode=yes',
-    '-o',
-    'ServerAliveInterval=15',
-    '-o',
-    'ServerAliveCountMax=3',
-    '--',
-    'me@box',
-    'opencode service status',
-  ])
+  expect(await call({ action: 'open', agent: 'a1' })).toStartWith(
+    `ssh -t me@box ${quote(inLoginPath('cd /srv/app && opencode -s ses_remote'))}`,
+  )
+  expect(ran.at(-1)?.argv).toEqual(ssh('me@box', 'opencode service status'))
   ran.length = 0
   const forgot = await call({ action: 'forget', agent: 'a1' })
   const [, , word] = RELAY_AT.exec(ran.at(-1)?.argv.at(-1) ?? '') ?? []
@@ -259,7 +249,7 @@ test("open cds into a ~/ folder in the host's home, the rest of the path quoted"
   mock.env(on, ENV)
   remote(on, { placed: true, seeded: { session: SID, choice: { host: "box:~/it's" } } })
   const opened = await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', action: 'open', agent: 'a1' } as never)
-  expect(String(opened.result).split('\n')[0]).toBe(`ssh -t box ${quote(`cd ~/${quote("it's")} && opencode -s ses_remote`)}`)
+  expect(String(opened.result).split('\n')[0]).toBe(`ssh -t box ${quote(inLoginPath(`cd ~/${quote("it's")} && opencode -s ses_remote`))}`)
 })
 
 test('the relay counts as placed on a host only when every one of its files is there', () => {

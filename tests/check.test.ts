@@ -69,7 +69,7 @@ test('check names each thing a run on the host would miss', async ($, on) => {
   host(on, { exitCode: 0, stdout: said() })
   const { result } = await check($, { host: 'box:/srv/gone' })
   expect(JSON.parse(String(result)).problems).toEqual([
-    'node is not on the PATH ssh commands get there: no run can start.',
+    'node is not on the PATH a login gets there: no run can start.',
     'npm is not on that PATH: pi, codex and claude runs install their ACP server with it.',
     '/srv/gone is not a folder that login can open.',
     'No harness via drives is on that PATH.',
@@ -79,7 +79,7 @@ test('check names each thing a run on the host would miss', async ($, on) => {
 test("the check starts on a line of its own, so a startup file's unfinished line cannot hide what follows", async ($, on) => {
   const ran = host(on, { exitCode: 0, stdout: said() })
   await check($, { host: 'box' })
-  expect(ran[0]?.at(-1)).toMatch(/^sh -c 'echo\n/)
+  expect(ran[0]?.at(-1)).toMatch(/export PATH; echo\n/)
 })
 
 test('check says when the node there is too old for a run', async ($, on) => {
