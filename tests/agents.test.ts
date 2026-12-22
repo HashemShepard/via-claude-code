@@ -877,3 +877,65 @@ test("the agents tool names every harness via has, and says which report usage, 
     .map((harness) => harness.name)
   expect(usage).toContain(`${reporting.slice(0, -1).join(', ')} and ${reporting.at(-1)} report it`)
 })
+
+const ENGINE = { provider: { plugin: 'engine', tier: 'core' }, parentModel: 'haiku', background: false, fork: false } as const
+
+function spawning(on: TestOn) {
+  const clock = mock.clock(on)
+  const at = { session: 'cc-1', id: 'c1' }
+  on('session.id', () => ({ value: at.session }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('agent.spawn', () => ({ model: 'gpt', agentId: at.id }))
+  const spawn = async ($: TestDollar, id: string, more: { resume?: { agentId: string } } = {}) => {
+    at.id = id
+    await $.agent.spawn({
+      ...ENGINE,
+      tool_use_id: `toolu_${id}`,
+      subagentType: 'via:codex',
+      prompt: 'go',
+      description: `task ${id}`,
+      ...more,
+    })
+    await clock.advance(1000)
+  }
+  return { at, spawn }
+}
+
+test('list keeps an agent this session started once Claude Code drops it, as finished, newest first and once each', async ($, on) => {
+  mock.env(on, ENV)
+  const store = agentStore(on)
+  const { spawn } = spawning(on)
+  let held: ReturnType<typeof agentInfo>[] = []
+  on('agent.list', () => ({ value: held }))
+  processes(on)
+  await spawn($, 'c1')
+  await spawn($, 'c2')
+  store.seed('c1', { harness: 'codex', session: 'cs-1' })
+  expect(await listed($)).toEqual([
+    { agent: 'c2', harness: 'codex', title: 'task c2', running: false, why: 'it has no codex session yet.' },
+    { agent: 'c1', harness: 'codex', title: 'task c1', running: false, command: 'cd /w && codex resume cs-1' },
+  ])
+  await spawn($, 'c1', { resume: { agentId: 'c1' } })
+  expect((await listed($)).map((a) => a.agent)).toEqual(['c1', 'c2'])
+  held = [agentInfo({ id: 'c1', description: 'task c1', type: 'via:codex', startTime: 9_999_999_999_999, taskStatus: 'running' })]
+  expect((await listed($)).map((a) => [a.agent, a.running])).toEqual([
+    ['c1', true],
+    ['c2', false],
+  ])
+})
+
+test('list leaves out a dropped agent that was forgotten, is nested, or was started before a /clear', async ($, on) => {
+  mock.env(on, ENV)
+  const store = agentStore(on)
+  const { at, spawn } = spawning(on)
+  on('agent.list', () => ({ value: [] }))
+  processes(on)
+  for (const id of ['c1', 'c2', 'c3']) await spawn($, id)
+  store.held.set('agent:c1', { forgotten: true })
+  store.seed('c2', { harness: 'codex', nested: true })
+  expect((await listed($)).map((a) => a.agent)).toEqual(['c3'])
+  at.session = 'cc-2'
+  expect((await call($, { action: 'list' })).text).toContain('via has no running or recent agents in this session.')
+  await spawn($, 'c4')
+  expect((await listed($)).map((a) => a.agent)).toEqual(['c4'])
+})

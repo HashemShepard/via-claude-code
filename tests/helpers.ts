@@ -277,6 +277,7 @@ export function testWorld(given: Partial<World> = {}): World {
     installs: new Map(),
     remotes: new Map(),
     others: new Set(),
+    started: new Map(),
     inboxes: new Map(),
     waking: new Map(),
     channels: new Map(),

@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import type { AgentRecord } from './record'
 
-export type Engine = Pick<EngineInterface, 'store' | 'ui' | 'process' | 'env' | 'fs' | 'plugin' | 'agent' | 'clock'>
+export type Engine = Pick<EngineInterface, 'store' | 'ui' | 'process' | 'env' | 'fs' | 'plugin' | 'agent' | 'clock' | 'session'>
 
 export async function markedRunning($: Engine, record: AgentRecord | undefined): Promise<boolean> {
   return record !== undefined && record.runningUntil !== undefined && (await $.clock.now()) < record.runningUntil

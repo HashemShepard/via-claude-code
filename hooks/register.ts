@@ -27,7 +27,7 @@ type Spawn = {
   next: (event: AgentSpawnInput) => Promise<AgentSpawnResult>
 }
 
-type Host = Pick<EngineInterface, 'plugin' | 'session' | 'store' | 'ui'>
+type Host = Pick<EngineInterface, 'clock' | 'plugin' | 'session' | 'store' | 'ui'>
 
 async function spawnedChild({ world, e, next }: Spawn, $: Host, adapter: Adapter, key: string): Promise<AgentSpawnResult> {
   world.spawns.delete(e.tool_use_id)
@@ -61,6 +61,8 @@ async function keepSpawn({ world, e }: Spawn, $: Host, adapter: Adapter, agentId
   if (kept !== undefined && !kept.rebuilt)
     await updateRecord(world, $, agentId, { ...terms, description: e.description || kept.description, cwd: kept.cwd ?? cwd })
   else await createRecord(world, $, agentId, Object.assign(kept ?? {}, { ...terms, description: e.description, cwd, rebuilt: undefined }))
+  const session = await $.session.id().catch(() => undefined)
+  if (session !== undefined) world.started.set(agentId, { session, at: await $.clock.now() })
 }
 
 async function resumable(world: World, $: Host, agentId: string, harness: string): Promise<AgentRecord | string> {
@@ -180,6 +182,7 @@ export const register: Register = (on, options) => {
     installs: new Map(),
     remotes: new Map(),
     others: new Set(),
+    started: new Map(),
     inboxes: new Map(),
     waking: new Map(),
     channels: new Map(),

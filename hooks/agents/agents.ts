@@ -1,3 +1,4 @@
+import type { AgentInfo } from 'claude-code'
 import type { Adapter } from '../harness/adapter'
 import { type Host, hostFrom, quote, ssh, sshOpen } from '../harness/core/remote'
 import { HARNESSES } from '../harness/harnesses'
@@ -36,10 +37,24 @@ export const AGENTS_SPEC = {
 
 type OursEntry = Subject & { id: string; startTime: number }
 
+type Seen = Pick<AgentInfo, 'id' | 'type' | 'description' | 'taskStatus' | 'startTime' | 'parentId'> & { cwd?: string }
+
+async function dropped($: Engine, world: World, held: readonly Seen[]): Promise<Seen[]> {
+  const session = await $.session.id().catch(() => undefined)
+  const ids = new Set(held.map((info) => info.id))
+  return [...world.started].flatMap(([id, started]): Seen[] => {
+    const record = world.records.get(id)
+    if (record === undefined || started.session !== session || ids.has(id)) return []
+    const { description = '', cwd } = record
+    return [{ id, type: '', description, taskStatus: 'completed', startTime: started.at, ...(cwd ? { cwd } : {}) }]
+  })
+}
+
 async function ours($: Engine, world: World): Promise<OursEntry[]> {
   type Provisional = OursEntry & { parentId?: string }
   const provisional: Provisional[] = []
-  for (const info of await $.agent.list()) {
+  const held = await $.agent.list()
+  for (const info of [...held, ...(await dropped($, world, held))]) {
     const record = await freshRecord(world, $, info.id)
     if (record?.forgotten === true || (await forgottenElsewhere(world, $, info.id))) continue
     const [plugin, name = ''] = info.type.split(':')
