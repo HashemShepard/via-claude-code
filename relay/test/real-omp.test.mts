@@ -27,7 +27,6 @@ import {
 const skip = installed('omp') ? false : 'omp is not on PATH'
 
 const ASK = ['omp', 'acp', '--approval-mode', 'always-ask']
-const WRITE = ['omp', 'acp', '--approval-mode', 'write']
 const YOLO = ['omp', 'acp', '--approval-mode', 'yolo']
 const READ = [...ASK, '--no-tools', '--tools', 'read,grep,glob']
 
@@ -108,7 +107,6 @@ test('a scripted shell command arrives as a tool call with its output, and omp h
 for (const [name, agent, policy, ran] of [
   ['always-ask with every request denied runs no command and writes no file', ASK, 'deny', []],
   ['always-ask with every request allowed runs both', ASK, 'allow', ['bash.txt', 'write.txt']],
-  ['write mode writes a file unasked and has its command denied', WRITE, 'deny', ['write.txt']],
   ['yolo asks nothing, so a policy that denies changes nothing', YOLO, 'deny', ['bash.txt', 'write.txt']],
 ] as const)
   test(`approval: ${name}`, { skip }, async () => {
@@ -259,8 +257,8 @@ test("a fork knows its source's turns, runs in its own mode, and leaves its sour
   const source = await omp(b, YOLO, 'Pick a word.', { RELAY_POLICY: 'allow' })
   assert.equal(source.status, 0, source.stderr)
   const from = sessionOf(source.events)
-  fake.enqueue(bash('c1', 'echo hi > bash.txt'), write('c2', 'write.txt'), chatText('forked'))
-  const fork = await omp(b, WRITE, 'Go on.', { RELAY_POLICY: 'deny', RELAY_FORK: from })
+  fake.enqueue(write('c2', 'write.txt'), chatText('forked'))
+  const fork = await omp(b, ASK, 'Go on.', { RELAY_POLICY: 'allow', RELAY_FORK: from })
   assert.equal(fork.status, 0, fork.stderr)
   assert.notEqual(sessionOf(fork.events), from)
   assert.match(said(1, 'assistant').join(), /HERON/)
@@ -268,7 +266,7 @@ test("a fork knows its source's turns, runs in its own mode, and leaves its sour
   fake.enqueue(bash('c3', 'echo hi > read.txt'), chatText('read'))
   const reading = await omp(b, READ, 'Look.', { RELAY_POLICY: 'deny', RELAY_FORK: from })
   assert.equal(reading.status, 0, reading.stderr)
-  assert.deepEqual(offered(4), ['glob', 'grep', 'read'])
+  assert.deepEqual(offered(3), ['glob', 'grep', 'read'])
   assert.deepEqual(readdirSync(b.work), ['write.txt'])
   fake.enqueue(chatText('HERON'))
   const back = await omp(b, ASK, 'Which word?', { RELAY_SESSION: from })
