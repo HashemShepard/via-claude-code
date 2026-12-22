@@ -82,7 +82,7 @@ async function resumeIn({ world, e }: Spawn, $: Host, adapter: Adapter): Promise
   if (e.resume === undefined) return undefined
   const resumed = await resumable(world, $, e.resume.agentId, adapter.name)
   if (typeof resumed === 'string') return resumed
-  world.records.set(e.resume.agentId, { ...resumed, mode: e.permissionMode ?? 'default' })
+  world.records.set(e.resume.agentId, { ...resumed, handback: handsBack(e), mode: e.permissionMode ?? 'default' })
   return undefined
 }
 
@@ -91,7 +91,7 @@ function waking(spawn: Spawn, adapter: Adapter | undefined, request: Spawn['e'])
   const agentId = adapter && request.resume && request.prompt ? request.resume.agentId : undefined
   if (agentId === undefined) return next(request)
   world.waking.set(agentId, request.prompt)
-  if (world.nested.has(agentId)) world.messaged.add(agentId)
+  world.messaged.add(agentId)
   return next(request).finally(() => world.waking.delete(agentId))
 }
 
@@ -116,12 +116,12 @@ async function spawned(spawn: Spawn, $: Host): Promise<AgentSpawnResult> {
   const adapter = plugin === $.plugin.name ? world.adapters.get(name) : undefined
   const key = adapter && e.tool_use_id.startsWith(CHILD_CALL) ? world.spawns.get(e.tool_use_id) : undefined
   if (adapter === undefined) return spawnedOwn(spawn, $, adapter)
-  const mode = e.permissionMode ?? 'default'
-  world.starting.push(mode)
+  const starting = { mode: e.permissionMode ?? 'default', handback: handsBack(e) }
+  world.starting.push(starting)
   try {
     return await (key !== undefined ? spawnedChild(spawn, $, adapter, key) : spawnedOwn(spawn, $, adapter))
   } finally {
-    world.starting.splice(world.starting.indexOf(mode), 1)
+    world.starting.splice(world.starting.indexOf(starting), 1)
   }
 }
 

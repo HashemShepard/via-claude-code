@@ -1004,6 +1004,41 @@ for (const [modes, policy] of [
     expect(spawns[0]?.env?.RELAY_POLICY).toBe(policy)
   })
 
+test('in auto mode an agent whose first step runs before its spawn returns still hands its answer back', async ($, on) => {
+  noRecord(on, [])
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let entered!: () => void
+  const entering = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  on('agent.spawn', async () => {
+    entered()
+    await held
+    return { model: 'pi', agentId: 'a1' }
+  })
+  const launching = $.agent.spawn({
+    tool_use_id: 'toolu_0',
+    subagentType: 'via:pi',
+    prompt: 'via-help',
+    description: 'd',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'haiku',
+    background: true,
+    fork: false,
+    permissionMode: 'auto',
+  })
+  await entering
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'via-help' })
+  const { chunks } = await run($)
+  release()
+  await launching
+  const tool = chunks.find((chunk) => chunk.kind === 'tool')
+  expect(tool?.kind === 'tool' && tool.name).toBe('SubagentHandback')
+})
+
 test('an agent via has no record of runs in the strictest mode of the via spawns still starting, so a plan-mode spawn never runs looser', async ($, on) => {
   const spawns: Spawn[] = []
   noRecord(on, spawns)

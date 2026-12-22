@@ -52,9 +52,9 @@ type SendHook = MatchedHook<'tool.call', { tool: 'SendMessage' }>
 
 async function recipient(world: World, $: Pick<EngineInterface, 'agent'>, to: string | undefined, message: string | undefined) {
   if (to === undefined || message === undefined) return undefined
-  if (world.inboxes.has(to)) return to
-  const named = (await $.agent.list()).find((a) => a.name === to)
-  return named !== undefined && world.inboxes.has(named.id) ? named.id : undefined
+  const id = world.records.has(to) || world.inboxes.has(to) ? to : (await $.agent.list()).find((a) => a.name === to)?.id
+  if (id !== undefined) world.messaged.add(id)
+  return id
 }
 
 function tagDecision(world: World, agentId: string, handed: Handed | undefined, message: string): string | true | undefined {

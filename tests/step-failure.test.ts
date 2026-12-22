@@ -99,25 +99,49 @@ test("a nested agent's report is taken before Claude Code tells anyone of it, an
   expect(await $.agent.report({ ...report, agentId: 'a1' })).toEqual({ text: 'done' })
 })
 
-test('a nested agent the lead messages answers the lead once, and is quiet again after', async ($, on) => {
+const REPORT = {
+  subagentType: 'via:codex',
+  provider: { plugin: 'via', tier: 'user' as const },
+  status: 'completed' as const,
+  text: 'done',
+  agentId: 'n1',
+}
+const RESUME = {
+  tool_use_id: 'send',
+  subagentType: 'via:codex',
+  prompt: 'What did you find?',
+  description: 'List acp',
+  provider: { plugin: 'engine', tier: 'core' as const },
+  parentModel: 'codex',
+  background: true,
+  fork: false,
+  resume: { agentId: 'n1' },
+}
+
+test('a nested agent that was messaged answers whoever is not a via agent, for each message', async ($, on) => {
   on('agent.report', (_, event) => ({ text: event.text }))
   await nestedChild($, on)
-  const provider = { plugin: 'via', tier: 'user' as const }
-  const report = { subagentType: 'via:codex', provider, status: 'completed' as const, text: 'done', agentId: 'n1' }
-  expect(await $.agent.report(report)).toEqual({ consumed: expect.any(String) })
-  await $.agent.spawn({
-    tool_use_id: 'send',
-    subagentType: 'via:codex',
-    prompt: 'What did you find?',
-    description: 'List acp',
-    provider: { plugin: 'engine', tier: 'core' },
-    parentModel: 'codex',
-    background: true,
-    fork: false,
-    resume: { agentId: 'n1' },
-  })
-  expect(await $.agent.report(report)).toEqual({ text: 'done' })
-  expect(await $.agent.report(report)).toEqual({ consumed: expect.any(String) })
+  expect(await $.agent.report(REPORT)).toEqual({ consumed: expect.any(String) })
+  await $.agent.spawn(RESUME)
+  await $.agent.spawn(RESUME)
+  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
+  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
+  expect(await $.agent.report({ ...REPORT, parentAgentId: 'a1' })).toEqual({ consumed: expect.any(String) })
+})
+
+test('a nested agent messaged while it still runs answers when it ends', async ($, on) => {
+  on('agent.report', (_, event) => ({ text: event.text }))
+  on('tool.call', { tool: 'SendMessage' }, () => ({ result: { success: true, message: 'queued' } }))
+  await nestedChild($, on)
+  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'n1', message: 'What did you find so far?' })
+  expect(await $.agent.report(REPORT)).toEqual({ text: 'done' })
+})
+
+test("a nested agent an earlier load of the plugin started still doesn't report to its parent", async ($, on) => {
+  on('agent.report', (_, event) => ({ text: event.text }))
+  agentStore(on, { n1: { harness: 'codex', nested: true } })
+  expect(await $.agent.report({ ...REPORT, parentAgentId: 'a1' })).toEqual({ consumed: expect.any(String) })
+  expect(await $.agent.report({ ...REPORT, agentId: 'other' })).toEqual({ text: 'done' })
 })
 
 test('a failed nested child keeps its partial text and ends with the failure, never a signature', async ($, on) => {

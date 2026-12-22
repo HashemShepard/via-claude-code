@@ -1,5 +1,6 @@
 import type { EngineInterface, On } from 'claude-code'
 import { AGENTS_SPEC, agentsCall } from './agents/agents'
+import { recordOf } from './agents/record'
 import { descriptionOf } from './harness/core/prompt'
 import { onPath } from './harness/install'
 import { cachedModels, refreshModels } from './harness/models'
@@ -125,11 +126,12 @@ export function onLifecycle(on: On, world: World): void {
     return done
   })
 
-  on('agent.report', (_, event, next) =>
-    world.nested.has(event.agentId) && !world.messaged.delete(event.agentId)
-      ? { consumed: "a harness's own subagent reports to its harness, not to Claude" }
-      : next(event),
-  )
+  on('agent.report', async ($, event, next) => {
+    if ((await recordOf(world, $, event.agentId))?.nested !== true) return next(event)
+    const parent = event.parentAgentId === undefined ? undefined : await recordOf(world, $, event.parentAgentId)
+    if (world.messaged.has(event.agentId) && parent === undefined) return next(event)
+    return { consumed: "a harness's own subagent reports to its harness, not to Claude" }
+  })
 
   on('turn.complete', async (_, event, next) => {
     const used = world.turns.get(event.turnId)?.used
