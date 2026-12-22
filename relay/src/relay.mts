@@ -63,7 +63,7 @@ const reason = (error: unknown) => {
   return cause && !said.includes(cause) ? `${said}: ${cause}` : said
 }
 
-if (spec === 'invalid') fail('--spec must be a base64 JSON run: { env, cwd?, argv }')
+if (spec === 'invalid') fail('--spec must be a base64 JSON run: { env, files?, cwd?, argv }')
 const dash = process.argv.indexOf('--')
 const [bin, ...args] = typeof spec === 'object' ? spec.argv : dash < 0 ? [] : process.argv.slice(dash + 1)
 if (bin === undefined) fail('usage: relay.mjs -- <agent command...>')

@@ -23,15 +23,15 @@ export const sshOpen = (host: Host, argv: readonly string[]): string => {
 }
 
 const DIR = '"$HOME"/.cache/via-relay'
-export const RELAY_FILES = ['relay.mjs', 'peer.mjs'] as const
+export const RELAY_FILES = ['relay.mjs', 'peer.mjs', 'pi-tools.sh', 'pi-peer.ts'] as const
 
-export const placedTest = (hash: string) => `test -f ${DIR}/${hash}/peer.mjs`
+export const placedTest = (hash: string) => RELAY_FILES.map((name) => `test -f ${DIR}/${hash}/${name}`).join(' && ')
 
 const PLACE = [
   'let s="";process.stdin.setEncoding("utf8").on("data",(d)=>{s+=d}).on("end",()=>{',
   'const fs=require("fs"),f=JSON.parse(s),d=require("os").homedir()+"/.cache/via-relay/"+process.argv[1];',
   'fs.mkdirSync(d,{recursive:true});',
-  'for(const n of ["relay.mjs","peer.mjs"]){const t=d+"/."+process.pid+"."+n;fs.writeFileSync(t,f[n]);fs.renameSync(t,d+"/"+n)}})',
+  'for(const n in f){const t=d+"/."+process.pid+"."+n;fs.writeFileSync(t,f[n],{mode:0o755});fs.renameSync(t,d+"/"+n)}})',
 ].join('')
 
 export const placeCommand = (hash: string) => `node -e ${quote(PLACE)} ${hash}`
@@ -73,10 +73,25 @@ const base64 = (text: string) => btoa(Array.from(new TextEncoder().encode(text),
 
 export const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
+function envOnHost(request: RelayRequest, folder: string): { env: Record<string, string>; files?: Record<string, string> } | string {
+  const env: Record<string, string> = {}
+  const files: Record<string, string> = {}
+  for (const [key, value] of Object.entries(request.env ?? {})) {
+    if (DROPPED.includes(key)) continue
+    const name = value.startsWith(folder) ? value.slice(folder.length) : undefined
+    if (name === undefined) env[key] = value
+    else if ((RELAY_FILES as readonly string[]).includes(name)) files[key] = name
+    else return `${key} names ${name}, which via does not put there`
+  }
+  return { env, ...(Object.keys(files).length > 0 ? { files } : {}) }
+}
+
 export function onHost(request: RelayRequest, host: Host, hash: string): { argv: string[] } | string {
   const dash = request.argv.indexOf('--')
-  if (dash < 0) return 'it is not a relay request'
-  const env = Object.fromEntries(Object.entries(request.env ?? {}).filter(([key]) => !DROPPED.includes(key)))
-  const spec = { env, ...(host.folder ? { cwd: host.folder } : {}), argv: request.argv.slice(dash + 1) }
+  const relay = request.argv[dash - 1]
+  if (!relay?.endsWith('/relay.mjs')) return 'it is not a relay request'
+  const settings = envOnHost(request, relay.slice(0, -'relay.mjs'.length))
+  if (typeof settings === 'string') return settings
+  const spec = { ...settings, ...(host.folder ? { cwd: host.folder } : {}), argv: request.argv.slice(dash + 1) }
   return { argv: ssh(host.dest, `node ${DIR}/${hash}/relay.mjs --spec ${base64(JSON.stringify(spec))}`) }
 }

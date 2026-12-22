@@ -10,13 +10,16 @@ import { agentInfo, agentStore, ENV, idle, NODE, pluginData, ROOT, runTurn, STEP
 
 type TestOn = Parameters<TestBody>[1]
 type Ran = { argv: string[]; stdin?: string }
-type Spec = { env: Record<string, string>; cwd?: string; argv: string[] }
-type Given = { seeded?: Record<string, unknown>; fails?: () => boolean; latest?: boolean }
+type Spec = { env: Record<string, string>; files?: Record<string, string>; cwd?: string; argv: string[] }
+type Given = { seeded?: Record<string, unknown>; fails?: () => boolean; latest?: boolean; pi?: true }
 
 const SID = 'ses_remote'
 const PIN = 'codex-acp-9.4.2'
 const PACKAGE = '@agentclientprotocol/codex-acp'
-const LOCK = JSON.stringify({ packages: { [`node_modules/${PACKAGE}`]: { version: '9.4.2' } } })
+const PI_PIN = 'pi-acp-1.2.3'
+const LOCK = JSON.stringify({
+  packages: { [`node_modules/${PACKAGE}`]: { version: '9.4.2' }, 'node_modules/pi-acp': { version: '1.2.3' } },
+})
 const FLAGS = '--ignore-scripts --omit=optional --no-audit --no-fund'
 const SSH = ['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box']
 const THERE = `/home/far/.cache/via-relay/acp/${PIN}`
@@ -43,7 +46,8 @@ const out = (exitCode: number, stdout = '', stderr = '') => ({
 function remote(on: TestOn, given: Given = {}) {
   const ran: Ran[] = []
   const spawns: { argv: string[] }[] = []
-  const command = given.latest ? installCommand(PIN, PACKAGE) : installCommand(PIN)
+  const harness = given.pi ? 'pi' : 'codex'
+  const command = given.latest ? installCommand(PIN, PACKAGE) : installCommand(given.pi ? PI_PIN : PIN)
   pluginData(on)
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e, next) => next(e))
@@ -56,9 +60,9 @@ function remote(on: TestOn, given: Given = {}) {
     if (given.fails?.()) return { value: out(1, '', 'npm error code E404\nnpm error 404 Not Found\n') }
     return { value: out(0, `${given.latest ? LATEST_THERE : THERE}\n`) }
   })
-  const store = agentStore(on, { a1: { harness: 'codex', mode: 'default', ...given.seeded } })
+  const store = agentStore(on, { a1: { harness, mode: 'default', ...given.seeded } })
   on('agent.list', () => ({
-    value: store.record('a1') ? [agentInfo({ id: 'a1', description: 'r', type: 'via:codex', taskStatus: 'completed' })] : [],
+    value: store.record('a1') ? [agentInfo({ id: 'a1', description: 'r', type: `via:${harness}`, taskStatus: 'completed' })] : [],
   }))
   child(on, async function* (_, e) {
     spawns.push({ argv: [...e.argv] })
@@ -174,3 +178,47 @@ test('a read-only codex run on a host is refused before anything runs: its read-
   expect(ran.filter((run) => run.argv[0] === 'ssh')).toEqual([])
   expect(spawns).toEqual([])
 })
+
+const wrapperOf = async ($: Parameters<TestBody>[0], on: TestOn, given: { text: string; mode?: string }) => {
+  const { spawns } = remote(on, { pi: true, ...(given.mode ? { seeded: { mode: given.mode } } : {}) })
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: given.text })
+  expect((await runTurn($)).result.answer).toContain('DONE')
+  const { env, files } = specOf(spawns[0]?.argv)
+  expect(JSON.stringify(env)).not.toContain(ROOT)
+  return { files, tools: env.VIA_PI_TOOLS, noExtensions: env.VIA_PI_NA, policy: env.RELAY_POLICY, peer: env.RELAY_PEER }
+}
+const WRAPPER = { PI_ACP_PI_COMMAND: 'pi-tools.sh' }
+
+test("a read-only pi run on a host is taken: its tool list goes with the run, through the wrapper in the host's relay folder", async ($, on) => {
+  expect(await wrapperOf($, on, { text: 'host: box\ntools: read\ngo' })).toEqual({
+    files: WRAPPER,
+    tools: 'read',
+    noExtensions: '1',
+    policy: 'deny',
+    peer: undefined,
+  })
+})
+
+test("a pi run on a host in plan mode gets only the tools that read, through the wrapper in the host's relay folder", async ($, on) => {
+  expect(await wrapperOf($, on, { text: 'host: box\ngo', mode: 'plan' })).toEqual({
+    files: WRAPPER,
+    tools: 'read,grep,find,ls',
+    noExtensions: '1',
+    policy: 'deny',
+    peer: undefined,
+  })
+})
+
+test(
+  "with peer messages on, a pi run on a host goes through the wrapper in the host's relay folder",
+  { options: { peerMessages: true } },
+  async ($, on) => {
+    expect(await wrapperOf($, on, { text: 'host: box\ngo' })).toEqual({
+      files: WRAPPER,
+      tools: undefined,
+      noExtensions: undefined,
+      policy: 'ask',
+      peer: '1',
+    })
+  },
+)

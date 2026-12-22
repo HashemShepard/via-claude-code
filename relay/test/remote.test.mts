@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 import { answer, relayEvent, runRelay, sandbox, startRelay } from './support/relay-run.mts'
 
 const agent = ['node', fileURLToPath(new URL('./fake-agent.mts', import.meta.url))]
@@ -59,4 +63,87 @@ test("a --spec folder starting with ~/ is in the host's home; a --spec after the
   assert.equal(relayEvent(home.events, 'session')?.cwd, b.work)
   const own = await runRelay({ agent: [...agent, '--spec', 'x'], prompt: 'hi', cwd: b.work, env: { FAKE_ECHO: '1' } })
   assert.equal(own.status, 0, own.stderr)
+})
+
+type Remote = {
+  readonly onHost: (
+    request: { argv: readonly string[]; env: Readonly<Record<string, string>> },
+    host: { dest: string },
+    hash: string,
+  ) => { argv: string[] } | string
+  readonly placeCommand: (hash: string) => string
+  readonly placedTest: (hash: string) => string
+  readonly RELAY_FILES: readonly string[]
+}
+
+const bundled = await build({
+  entryPoints: [fileURLToPath(new URL('../../hooks/harness/core/remote.ts', import.meta.url))],
+  bundle: true,
+  format: 'esm',
+  write: false,
+})
+const { onHost, placeCommand, placedTest, RELAY_FILES } = (await import(
+  `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0]?.contents ?? '').toString('base64')}`
+)) as Remote
+
+const HASH = '0123456789abcdef'
+const onPosix = process.platform === 'win32' ? () => {} : test
+
+const farMachine = () => {
+  const b = sandbox()
+  const env = { HOME: b.home, PATH: `${b.work}:${process.env.PATH ?? ''}` }
+  const sh = (command: string, input = '') => spawnSync('sh', ['-c', command], { encoding: 'utf8', cwd: b.root, env, input })
+  const place = () => {
+    const files = RELAY_FILES.map((name) => [name, readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')])
+    const placed = sh(placeCommand(HASH), JSON.stringify(Object.fromEntries(files)))
+    assert.equal(placed.status, 0, placed.stderr)
+  }
+  return { b, sh, place, folder: join(b.home, '.cache/via-relay', HASH) }
+}
+
+onPosix('the relay counts as placed on a machine only while every one of its files is there', () => {
+  const { sh, place, folder } = farMachine()
+  assert.equal(sh(placedTest(HASH)).status, 1)
+  for (const name of RELAY_FILES) {
+    place()
+    assert.equal(sh(placedTest(HASH)).status, 0)
+    rmSync(join(folder, name))
+    assert.equal(sh(placedTest(HASH)).status, 1, name)
+  }
+})
+
+onPosix("a relay placed on another machine gives the harness its own copy of via's pi wrapper, which runs pi with the tool list", () => {
+  const { b, sh, place, folder } = farMachine()
+  place()
+  writeFileSync(join(b.work, 'pi'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$PI_ARGS"\n', { mode: 0o755 })
+  const args = join(b.root, 'args')
+  const seen = join(b.root, 'seen')
+  const harness = 'printf %s "$PI_ACP_PI_COMMAND" > "$SEEN"; exec "$PI_ACP_PI_COMMAND" --mode rpc'
+  const request = onHost(
+    {
+      argv: ['node', '/mac/via/relay/relay.mjs', '--', 'sh', '-c', harness],
+      env: {
+        PI_ACP_PI_COMMAND: '/mac/via/relay/pi-tools.sh',
+        VIA_PI_TOOLS: 'read',
+        VIA_PI_NA: '1',
+        RELAY_PEER: '1',
+        PI_ARGS: args,
+        SEEN: seen,
+      },
+    },
+    { dest: 'box' },
+    HASH,
+  )
+  assert.ok(typeof request === 'object', String(request))
+  sh(request.argv.at(-1) ?? '', '"hi"\n')
+  assert.equal(readFileSync(seen, 'utf8'), join(folder, 'pi-tools.sh'))
+  assert.deepEqual(readFileSync(args, 'utf8').trim().split('\n'), [
+    '--tools',
+    'read,mcp__via__message,mcp__via__agents',
+    '-na',
+    '-e',
+    join(folder, 'pi-peer.ts'),
+    '--mode',
+    'rpc',
+  ])
 })

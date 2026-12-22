@@ -1,14 +1,14 @@
 import { expect, mock, type TestBody, test } from 'claude-code/testing'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { helpOf, promptOf } from '../hooks/harness/core/prompt'
-import { quote } from '../hooks/harness/core/remote'
+import { onHost, placedTest, quote, RELAY_FILES } from '../hooks/harness/core/remote'
 import { child } from './child'
 import { agentInfo, agentStore, ENV, idle, NODE, pluginData, ROOT, runTurn, STEP } from './helpers'
 
 type TestOn = Parameters<TestBody>[1]
 type Ran = { argv: string[]; stdin?: string }
 type Spawn = { argv: string[]; input: string | undefined; env?: Record<string, string> }
-type Spec = { env: Record<string, string>; cwd?: string; argv: string[] }
+type Spec = { env: Record<string, string>; files?: Record<string, string>; cwd?: string; argv: string[] }
 
 const SID = 'ses_remote'
 const DONE = [
@@ -64,6 +64,8 @@ test('an agent with `host: box:/srv/app` runs its relay on box over ssh, put the
   expect(JSON.parse(place?.stdin ?? '{}')).toEqual({
     'relay.mjs': `contents of ${ROOT}/relay/relay.mjs`,
     'peer.mjs': `contents of ${ROOT}/relay/peer.mjs`,
+    'pi-tools.sh': `contents of ${ROOT}/relay/pi-tools.sh`,
+    'pi-peer.ts': `contents of ${ROOT}/relay/pi-peer.ts`,
   })
   const argv = spawns[0]?.argv ?? []
   expect(argv.slice(0, 6)).toEqual(['ssh', '-T', '-o', 'BatchMode=yes', '--', 'box'])
@@ -214,4 +216,26 @@ test("open cds into a ~/ folder in the host's home, the rest of the path quoted"
   remote(on, { placed: true, seeded: { session: SID, choice: { host: "box:~/it's" } } })
   const opened = await $.tool.call({ tool: 'mcp__via__agents', tool_use_id: 'u1', action: 'open', agent: 'a1' } as never)
   expect(String(opened.result).split('\n')[0]).toBe(`ssh -t box ${quote(`cd ~/${quote("it's")} && opencode -s ses_remote`)}`)
+})
+
+test('the relay counts as placed on a host only when every one of its files is there', () => {
+  expect(placedTest('abc').split(' && ')).toEqual(RELAY_FILES.map((name) => `test -f "$HOME"/.cache/via-relay/abc/${name}`))
+})
+
+const wrapped = (env: Record<string, string>) =>
+  onHost({ argv: ['node', `${ROOT}/relay/relay.mjs`, '--', 'node', '/far/pi-acp'], env }, { dest: 'box' }, '0123456789abcdef')
+const specOf = (value: ReturnType<typeof onHost>) =>
+  decoded(RELAY_AT.exec(typeof value === 'string' ? '' : (value.argv[6] ?? ''))?.[2] ?? '')
+
+test("a setting that names a file of via's relay folder goes to the host as that file's name, for the relay there to find beside it", () => {
+  expect(specOf(wrapped({ PI_ACP_PI_COMMAND: `${ROOT}/relay/pi-tools.sh`, VIA_PI_TOOLS: 'read' }))).toEqual({
+    env: { VIA_PI_TOOLS: 'read' },
+    files: { PI_ACP_PI_COMMAND: 'pi-tools.sh' },
+    argv: ['node', '/far/pi-acp'],
+  })
+  expect(specOf(wrapped({ VIA_PI_TOOLS: 'read' })).files).toBeUndefined()
+})
+
+test("a setting that names a file of via's relay folder which is not put on the host is refused", () => {
+  expect(wrapped({ X: `${ROOT}/relay/other.sh` })).toBe('X names other.sh, which via does not put there')
 })
