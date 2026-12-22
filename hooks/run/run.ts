@@ -103,7 +103,11 @@ function hostOf(
     answer: (ask) => void answerAsk($, { inboxes: world.inboxes, agentId, inbox, ask, harness: adapter.name }),
     failPeers: () => failPeers($, world, { agentId, line }),
     listPeers: ({ id, child }) =>
-      void listPeers($, { agentId: (child === undefined ? undefined : nestedFor(world.nested, agentId, child)) ?? agentId, line, id }),
+      void listPeers($, world, {
+        agentId: (child === undefined ? undefined : nestedFor(world.nested, agentId, child)) ?? agentId,
+        line,
+        id,
+      }),
     close: async (stopped) => {
       if (world.stdins.get(agentId) === line) {
         world.stdins.delete(agentId)

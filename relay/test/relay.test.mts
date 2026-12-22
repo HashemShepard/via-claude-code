@@ -408,6 +408,12 @@ test("a config option the session offers is set; a value it doesn't offer is ref
   })
 })
 
+test('a null config option goes to the first choice the session offers, and is left alone when it is there already', async () => {
+  const wanted = JSON.stringify({ reasoning_effort: null })
+  assert.deepEqual(outcome(await configured({ RELAY_CONFIG: wanted })), { status: 0, error: undefined, set: ['set reasoning_effort=low'] })
+  assert.deepEqual(outcome(await configured({ RELAY_CONFIG: JSON.stringify({ mode: null }) })), { status: 0, error: undefined, set: [] })
+})
+
 test('a config option the session does not offer is refused, not sent', async () => {
   assert.deepEqual(outcome(await via({ speed: 'fast' })), { status: 1, error: 'the agent offers no speed option for gpt-6-luna', set: [] })
 })

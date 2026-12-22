@@ -31,8 +31,8 @@ function addressed(agents: readonly Listed[]): string[] {
   })
 }
 
-export const listing = (agents: readonly Listed[], self: string): string =>
-  [MAIN, ...addressed(agents.filter((agent) => agent.id !== self))].join('\n')
+export const listing = (agents: readonly Listed[], self: string, nested: ReadonlyMap<string, string>): string =>
+  [MAIN, ...addressed(agents.filter((agent) => agent.id !== self && !nested.has(agent.id)))].join('\n')
 
 export const unlisted = (error: unknown): string =>
   `via could not list the agents: ${error instanceof Error ? error.message : String(error)}`

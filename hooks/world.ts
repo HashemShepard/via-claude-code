@@ -23,7 +23,7 @@ export type World = Steps<Handed> &
     raiseContextWindow: boolean
     peerMessages: boolean
     turns: Map<string, Turn>
-    starting: { mode: string; handback: boolean }[]
+    starting: { harness: string; mode: string; handback: boolean }[]
     others: Set<string>
     started: Map<string, { session: string; at: number }>
     inboxes: Map<string, Inbox>

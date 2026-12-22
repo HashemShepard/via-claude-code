@@ -172,7 +172,7 @@ for (const [how, source] of [
   ['plan-mode', { mode: 'plan' }],
 ] as const)
   for (const [own, line, config] of [
-    ['goes back to the mode that can edit', '', '{"mode":"build"}'],
+    ["goes back to the user's default agent, the first OpenCode offers", '', '{"mode":null}'],
     ['stays read-only with a tools: read line', 'tools: read\n', '{"mode":"via-read-a2"}'],
   ] as const)
     test(`an OpenCode fork of a ${how} agent ${own}`, async ($, on) => {

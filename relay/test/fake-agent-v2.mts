@@ -315,6 +315,26 @@ await acp
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage: USAGE })
         return
       }
+      if (turn === 'helper' && messages === 1) {
+        const working = { type: 'subagent', sessionId: 's2' } as const
+        const server = { type: 'terminal', terminalId: 't-server' } as const
+        await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'started' } })
+        const first = {
+          sessionUpdate: 'state_update',
+          state: 'idle',
+          usage: USAGE,
+          background: [working, server],
+        } satisfies acp.SessionUpdate
+        if (process.env.FAKE_HELPER_STOP === 'error')
+          await say({ ...first, stopReason: 'error', error: { code: -32603, message: 'the model is overloaded' } })
+        else await say({ ...first, stopReason: 'end_turn' })
+        await say({ sessionUpdate: 'state_update', state: 'idle', background: null })
+        await Promise.race([released(String(process.env.FAKE_RELEASE)), once(turns, 'closed')])
+        if (closed) return
+        log('helper finished')
+        await say({ sessionUpdate: 'state_update', state: 'idle', background: [server] })
+        return
+      }
       if (turn === 'background' && messages === 1) {
         await say({ sessionUpdate: 'terminal_update', terminalId: 't-cancel', capabilities: { cancel: {} } })
         await say({ sessionUpdate: 'terminal_update', terminalId: 't-fixed', capabilities: { cancel: {} } })

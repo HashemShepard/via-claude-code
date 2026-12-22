@@ -116,7 +116,7 @@ async function spawned(spawn: Spawn, $: Host): Promise<AgentSpawnResult> {
   const adapter = plugin === $.plugin.name ? world.adapters.get(name) : undefined
   const key = adapter && e.tool_use_id.startsWith(CHILD_CALL) ? world.spawns.get(e.tool_use_id) : undefined
   if (adapter === undefined) return spawnedOwn(spawn, $, adapter)
-  const starting = { mode: e.permissionMode ?? 'default', handback: handsBack(e) }
+  const starting = { harness: adapter.name, mode: e.permissionMode ?? 'default', handback: handsBack(e) }
   world.starting.push(starting)
   try {
     return await (key !== undefined ? spawnedChild(spawn, $, adapter, key) : spawnedOwn(spawn, $, adapter))

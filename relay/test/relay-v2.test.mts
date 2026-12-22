@@ -384,6 +384,49 @@ test('a message that arrives after a stop is never sent', async () => {
   assert.deepEqual(prompts, ['prompt hi'])
 })
 
+const withHelper = async (env: Record<string, string> = {}) => {
+  const b = sandbox()
+  const log = join(b.root, 'log')
+  const release = join(b.root, 'release')
+  execFileSync('mkfifo', [release])
+  const run = startRelay({
+    agent: v2Agent,
+    prompt: 'hi',
+    cwd: b.work,
+    env: { RELAY_ACP: '2', FAKE_TURN: 'helper', FAKE_LOG: log, FAKE_RELEASE: release, RELAY_STEER: 'prompt', ...env },
+    backstopMs: 10_000,
+  })
+  await run.until(() => idles(run.events).length === 2)
+  return { run, log, release }
+}
+
+for (const [stop, exit] of [
+  ['end_turn', 0],
+  ['error', 1],
+] as const)
+  test(`a run whose agent ends its turn (${stop}) with a helper still working waits for the helper, and not for a terminal`, async () => {
+    const { run, log, release } = await withHelper({ FAKE_HELPER_STOP: stop })
+    const releasing = openSync(release, 'r+')
+    writeSync(releasing, 'go')
+    const status = await run.exited
+    closeSync(releasing)
+    assert.equal(status, exit, run.stderr)
+    assert.deepEqual(logged(log).slice(1), ['new', 'prompt hi', 'helper finished', 'close'])
+    assert.deepEqual(relayEvent(run.events, 'done'), { relay: 'done', stopReason: stop })
+  })
+
+for (const [how, line, sent] of [
+  ['a message', { steer: 'more' }, 'more'],
+  ['an interrupt', { interrupt: 'stop' }, 'stop'],
+] as const)
+  test(`${how} sent while the run waits for a helper runs at once`, async () => {
+    const { run, log } = await withHelper()
+    run.send('steer' in line ? line.steer : line)
+    assert.equal(await run.exited, 0, run.stderr)
+    assert.equal(answer(run.events), `startedecho ${sent}`)
+    assert.ok(logged(log).includes(`prompt ${sent}`))
+  })
+
 test('an idle repeated with nothing new since the last one ends nothing: the run waits for the turn it sent', async () => {
   const events = await interrupted({ FAKE_REPEAT: '1' })
   assert.deepEqual(outline(events), ['session', 'steered', 'running', 'idle', 'interrupted', 'steered', 'idle', 'running', 'idle', 'done'])

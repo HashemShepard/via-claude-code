@@ -15,7 +15,7 @@ function relayEnv(config: {
   model?: string
   agentMode?: string
   policy: Policy
-  config?: Record<string, string>
+  config?: Record<string, string | null>
   options?: Readonly<Record<string, string>>
 }): RelayEnv {
   return {
@@ -71,7 +71,7 @@ export type AcpRun = {
   readonly thinking?: string
   readonly command?: readonly string[]
   readonly env?: Readonly<Record<string, string>>
-  readonly config?: Readonly<Record<string, string>>
+  readonly config?: Readonly<Record<string, string | null>>
   readonly options?: Readonly<Record<string, string>>
 }
 

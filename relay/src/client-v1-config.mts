@@ -24,8 +24,13 @@ const sendOption = async (link: Link, tuned: Tuned, wanted: Wanted): Promise<voi
   tuned.configOptions = set.configOptions ?? tuned.configOptions
 }
 
-const setOption = async (link: Link, tuned: Tuned, wanted: Wanted): Promise<void> => {
-  const { configId, value, forModel } = wanted
+const firstChoice = (option: acp.SessionConfigOption | undefined): string | undefined =>
+  option?.type === 'select' ? option.options.flatMap((o) => ('options' in o ? o.options : [o]))[0]?.value : undefined
+
+const setOption = async (link: Link, tuned: Tuned, asked: Wanted): Promise<void> => {
+  const { configId, forModel } = asked
+  const value = asked.value ?? firstChoice(tuned.configOptions.find((o) => o.id === configId))
+  const wanted = { ...asked, value }
   if (typeof value !== 'string') link.shell.fail(`${configId} must be a string`)
   const option = tuned.configOptions.find((o) => o.id === configId)
   if (option === undefined) link.shell.fail(noOption(configId, forModel))

@@ -34,10 +34,11 @@ export async function answerPeer<Sent extends Outcome>(
 
 export async function listPeers(
   $: Pick<EngineInterface, 'process' | 'agent'>,
+  world: Pick<World, 'nested'>,
   asked: { agentId: string; line: Pipe; id: string },
 ): Promise<void> {
   const answer = await $.agent.list().then(
-    (agents) => ({ ok: true, text: listing(agents, asked.agentId) }),
+    (agents) => ({ ok: true, text: listing(agents, asked.agentId, world.nested) }),
     (error: unknown) => ({ ok: false, text: unlisted(error) }),
   )
   await replyPeer($, asked.line, { peer: asked.id, ...answer })

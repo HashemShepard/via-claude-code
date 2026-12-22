@@ -95,6 +95,7 @@ export const checkSettled = (link: Link): void => {
     send(link, goOn(st.refused), false)
     return
   }
+  if (st.latest.background?.some(acp.BackgroundWork.isSubagent)) return
   const last = st.latest
   st.check = () => {}
   st.finishing = true
@@ -114,6 +115,7 @@ export const listenForInbox = (link: Link): void => {
       st.interrupt = st.interrupt === undefined ? text : `${st.interrupt}\n\n${text}`
       cancelling(st)
       ctx.notify(acp.methods.agent.session.cancel, { sessionId: id }).catch(() => {})
+      if (!st.settling) st.check()
     },
   })
 }

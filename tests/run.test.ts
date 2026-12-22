@@ -1004,9 +1004,10 @@ for (const [modes, policy] of [
     expect(spawns[0]?.env?.RELAY_POLICY).toBe(policy)
   })
 
-for (const [modes, how] of [
-  [['auto'], 'hands its answer back'],
-  [['auto', 'default'], 'answers as text while another spawn that owes no hand-back is starting'],
+for (const [modes, other, handsBack, how] of [
+  [['auto'], 'pi', true, 'hands its answer back'],
+  [['auto', 'default'], 'pi', false, 'answers as text while another pi spawn that owes no hand-back is starting'],
+  [['auto', 'default'], 'codex', true, 'hands its answer back whatever a codex spawn starting beside it owes'],
 ] as const)
   test(`in auto mode an agent whose first step runs before its spawn returns ${how}`, async ($, on) => {
     noRecord(on, [])
@@ -1028,7 +1029,7 @@ for (const [modes, how] of [
     const launching = modes.map((permissionMode, i) =>
       $.agent.spawn({
         tool_use_id: `toolu_${i}`,
-        subagentType: 'via:pi',
+        subagentType: i === 0 ? 'via:pi' : `via:${other}`,
         prompt: 'via-help',
         description: 'd',
         provider: { plugin: 'engine', tier: 'core' },
@@ -1043,7 +1044,7 @@ for (const [modes, how] of [
     const { chunks } = await run($)
     release()
     await Promise.all(launching)
-    expect(chunks.some((chunk) => chunk.kind === 'tool' && chunk.name === 'SubagentHandback')).toBe(modes.length === 1)
+    expect(chunks.some((chunk) => chunk.kind === 'tool' && chunk.name === 'SubagentHandback')).toBe(handsBack)
   })
 
 test('an agent via has no record of runs in the strictest mode of the via spawns still starting, so a plan-mode spawn never runs looser', async ($, on) => {

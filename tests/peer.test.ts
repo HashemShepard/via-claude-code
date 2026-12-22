@@ -1,6 +1,7 @@
 import type { AgentInfo, TurnStepChunk } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { RelayLine } from '../hooks/harness/core/wire-relay'
+import { listing } from '../hooks/run/core/peer'
 import { child, STOP } from './child'
 import { agentInfo, bottom, run, runTurn, STEP, type TestOn } from './helpers'
 
@@ -227,6 +228,22 @@ test(
     expect(used(step.chunks).filter((use) => use.name === 'SendMessage')).toEqual([])
   },
 )
+
+test("the agents a harness is told of leave out a harness's own subagents, which take no messages", () => {
+  const listed = listing(
+    SESSION_AGENTS,
+    'a1',
+    new Map([
+      ['a3', 'a1/c#1'],
+      ['a5', 'a2/c#1'],
+    ]),
+  )
+  expect(listed.split('\n')).toEqual([
+    'main: the lead of this session',
+    'reviewer: via:codex, idle, Review the port',
+    'checker: general-purpose, running, Check one',
+  ])
+})
 
 test("a harness's agents call that can't read the agent list still answers the harness, at once", ON, async ($, on) => {
   const clock = mock.clock(on)

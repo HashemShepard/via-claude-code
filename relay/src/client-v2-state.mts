@@ -120,6 +120,9 @@ const trackState = (st: State, update: acp.SessionUpdate): void => {
     st.latest = update
     st.insertedBeforeLatest = new Set(st.inserted)
     st.check()
+  } else if (acp.StateUpdate.isIdle(update) && st.latest !== undefined && Array.isArray(update.background)) {
+    st.latest = { ...st.latest, background: update.background }
+    st.check()
   }
 }
 

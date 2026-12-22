@@ -70,7 +70,7 @@ export const opencode = {
       ...(run.agent
         ? { config: { mode: run.agent }, env: { ...injected, OPENCODE_DISABLE_PROJECT_CONFIG: '1' } }
         : fork?.readOnly && mode !== 'plan'
-          ? { config: { mode: 'build' } }
+          ? { config: { mode: null } }
           : {}),
     })
   },
