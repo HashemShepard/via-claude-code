@@ -265,8 +265,12 @@ test('an install that fails offline or on permissions says which error npm hit, 
   const failed = async (npmStderr: string) => String(await relayReady(testWorld(), fake({ npm: 1, npmStderr }).$, codex, false))
   const said = 'codex could not install codex-acp-9.4.2 (npm ci): '
 
-  expect(await failed(OFFLINE)).toBe(`${said}code ECONNREFUSED; syscall connect; errno ECONNREFUSED`)
-  expect(await failed(DENIED)).toBe(`${said}code EACCES; syscall mkdir; path /data/acp/node_modules`)
+  expect(await failed(OFFLINE)).toBe(
+    `${said}code ECONNREFUSED; FetchError: request to http://127.0.0.1:9/zod/-/zod-3.25.76.tgz failed, reason: connect ECONNREFUSED 127.0.0.1:9; If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'`,
+  )
+  expect(await failed(DENIED)).toBe(
+    `${said}code EACCES; path /data/acp/node_modules; Error: EACCES: permission denied, mkdir '/data/acp/node_modules'`,
+  )
 })
 
 test('npm ci throwing, as a timeout does, removes the staging folder and reports the failure', async () => {
