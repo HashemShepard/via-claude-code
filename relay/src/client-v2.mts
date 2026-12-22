@@ -3,11 +3,11 @@ import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import { configure } from './client-v2-config.mts'
 import { cancelling, type Link, newState, onUpdate, releaseHeld, type State, watchedStream } from './client-v2-state.mts'
 import { checkSettled, listenForInbox, send } from './client-v2-turns.mts'
-import { closeOutcome } from './ending.mts'
+import { closer } from './ending.mts'
 import { env } from './env.mts'
-import { currentModel, readTuning, sessionMeta } from './options.mts'
+import { readTuning, sessionMeta } from './options.mts'
 import { mcpV2, peerProvider } from './peer-servers.mts'
-import { forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
+import { announce, forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
 import type { Answered, AskedCall, Driver, Picked, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
@@ -31,19 +31,6 @@ const asked = (request: acp.RequestPermissionRequest): AskedCall => {
 }
 
 type Offered = acp.SessionCapabilities | null | undefined
-const announce = async (
-  link: Link,
-  resume: string | undefined,
-  session: { offered: Offered; configOptions: acp.SessionConfigOption[] },
-) => {
-  const { ctx, shell, id } = link
-  shell.out({ relay: 'session', sessionId: id, cwd: shell.cwd })
-  const title = env.RELAY_TITLE?.trim()
-  if (!resume && title && session.offered?.title)
-    await ctx.request(acp.methods.agent.session.setTitle, { sessionId: id, title }).catch(() => {})
-  const model = currentModel(session.configOptions.find((o) => o.configId === 'model'))
-  if (model !== undefined) shell.out({ relay: 'model', name: model })
-}
 
 const initialize = (ctx: acp.ClientContext, shell: Shell, st: State) =>
   ctx
@@ -109,14 +96,15 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
     await ctx.notify(acp.methods.agent.session.cancel, { sessionId: id })
     await pause(500)
   })
-  const closing = {
-    run: () => closeOutcome(offered ? () => ctx.request(acp.methods.agent.session.close, { sessionId: id }) : undefined),
-  }
-  shell.onClose(() => closing.run(), id)
+  const close = closer(shell, id, offered ? () => ctx.request(acp.methods.agent.session.close, { sessionId: id }) : undefined)
 
   const link: Link = { ctx, shell, st, id }
   const configOptions = await configure(link, readTuning(shell), opened as { configOptions?: acp.SessionConfigOption[] })
-  await announce(link, resume, { offered, configOptions })
+  await announce(shell, {
+    sessionId: id,
+    setTitle: !resume && offered?.title ? (title) => ctx.request(acp.methods.agent.session.setTitle, { sessionId: id, title }) : undefined,
+    model: configOptions.find((o) => o.configId === 'model'),
+  })
 
   st.images = offered?.prompt?.image != null
   const finished = new Promise<acp.IdleStateUpdate>((resolve) => {
@@ -127,9 +115,7 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   listenForInbox(link)
   const last = await finished
   shell.answered(resultOf(last))
-  const outcome = closing.run()
-  const winner = await Promise.race([outcome, pause(2000).then(() => 'timeout' as const)])
-  closing.run = () => (winner === 'timeout' ? Promise.resolve('timeout') : outcome)
+  await close()
   return last
 }
 

@@ -3,11 +3,11 @@ import { configure } from './client-v1-config.mts'
 import { type Base, type Chat, type Link, type Opened, onUpdate, type Run } from './client-v1-state.mts'
 import { converse, listenForInbox } from './client-v1-turns.mts'
 import { translator } from './core/v1.mts'
-import { closeOutcome } from './ending.mts'
+import { closer } from './ending.mts'
 import { env } from './env.mts'
-import { currentModel, readTuning } from './options.mts'
+import { readTuning } from './options.mts'
 import { mcpV1, peerProvider } from './peer-servers.mts'
-import { forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
+import { announce, forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
 import type { Answered, Driver } from './shell.mts'
 
 const CAPABILITIES: acp.ClientCapabilities = {
@@ -19,20 +19,6 @@ const CAPABILITIES: acp.ClientCapabilities = {
   _meta: { terminal_output_delta: true },
 }
 
-const announce = async (
-  link: Link,
-  resume: string | undefined,
-  session: { init: acp.InitializeResponse; configOptions: acp.SessionConfigOption[] },
-) => {
-  const { ctx, shell, sessionId } = link
-  shell.out({ relay: 'session', sessionId, cwd: shell.cwd })
-  const title = env.RELAY_TITLE?.trim()
-  const offered = session.init.agentCapabilities?.sessionCapabilities as { title?: unknown } | undefined
-  if (!resume && title && offered?.title) await ctx.request(acp.methods.agent.session.setTitle, { sessionId, title }).catch(() => {})
-  const model = currentModel(session.configOptions.find((o) => o.id === 'model'))
-  if (model !== undefined) shell.out({ relay: 'model', name: model })
-}
-
 const forgetV1 = (run: Run, init: acp.InitializeResponse): Promise<void> => {
   const { ctx, shell } = run
   const sessionId = shell.forget as string
@@ -42,14 +28,6 @@ const forgetV1 = (run: Run, init: acp.InitializeResponse): Promise<void> => {
 }
 
 const resultOf = (last: acp.PromptResponse | undefined): Answered => ({ stopReason: last?.stopReason ?? null })
-
-const settle = async (chat: Chat): Promise<acp.PromptResponse | undefined> => {
-  chat.run.shell.answered(resultOf(chat.last))
-  const outcome = chat.closing.run()
-  const winner = await Promise.race([outcome, pause(2000).then(() => 'timeout' as const)])
-  chat.closing.run = () => (winner === 'timeout' ? Promise.resolve('timeout') : outcome)
-  return chat.last
-}
 
 const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
   const { ctx, shell } = run
@@ -74,15 +52,17 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
     await pause(500)
   })
   const caps = init.agentCapabilities?.sessionCapabilities
-  const closing = {
-    run: () => closeOutcome(caps?.close ? () => ctx.request(acp.methods.agent.session.close, { sessionId }) : undefined),
-  }
-  shell.onClose(() => closing.run(), sessionId)
+  const close = closer(shell, sessionId, caps?.close ? () => ctx.request(acp.methods.agent.session.close, { sessionId }) : undefined)
 
   const link: Link = { ctx, shell, sessionId }
   const tuning = readTuning(shell)
   const configOptions = await configure(link, tuning, { opened: opened as Opened, first: true })
-  await announce(link, resume, { init, configOptions })
+  const titled = !resume && (caps as { title?: unknown } | undefined)?.title
+  await announce(shell, {
+    sessionId,
+    setTitle: titled ? (title) => ctx.request(acp.methods.agent.session.setTitle, { sessionId, title }) : undefined,
+    model: configOptions.find((o) => o.id === 'model'),
+  })
   const chat: Chat = {
     run,
     link,
@@ -92,14 +72,15 @@ const drive = async (run: Run): Promise<acp.PromptResponse | undefined> => {
     mcpServers,
     queue: [shell.prompt],
     steering: new Set(),
-    closing,
     interrupt: undefined,
     last: undefined,
     extensionSteers: Promise.resolve(),
   }
   listenForInbox(chat)
   await converse(chat)
-  return settle(chat)
+  shell.answered(resultOf(chat.last))
+  await close()
+  return chat.last
 }
 
 export const connectV1: Driver = async (shell) => {

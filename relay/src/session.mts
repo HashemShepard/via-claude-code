@@ -1,18 +1,14 @@
 import type * as acp from '@agentclientprotocol/sdk/unstable'
 import type { RelayLineOf } from '../../hooks/harness/core/wire-relay.ts'
 import { env } from './env.mts'
+import { currentModel } from './options.mts'
 import type { Shell } from './shell.mts'
 
 type Banner = { readonly text: string; seen: string }
 export type Banners = Map<string, Banner>
 
 const startupInfoOf = (opened: unknown): string | undefined => {
-  if (typeof opened !== 'object' || opened === null) return undefined
-  const meta = (opened as { _meta?: unknown })._meta
-  if (typeof meta !== 'object' || meta === null) return undefined
-  const piAcp = (meta as { piAcp?: unknown }).piAcp
-  if (typeof piAcp !== 'object' || piAcp === null) return undefined
-  const startupInfo = (piAcp as { startupInfo?: unknown }).startupInfo
+  const startupInfo = (opened as { _meta?: { piAcp?: { startupInfo?: unknown } | null } | null } | null)?._meta?.piAcp?.startupInfo
   return typeof startupInfo === 'string' && startupInfo ? startupInfo : undefined
 }
 
@@ -33,6 +29,20 @@ export const dropBanner = (banners: Banners, notification: acp.SessionNotificati
   if (seen === banner.text) banners.delete(notification.sessionId)
   else banner.seen = seen
   return true
+}
+
+type Announced = {
+  readonly sessionId: string
+  readonly setTitle: ((title: string) => Promise<unknown>) | undefined
+  readonly model: object | undefined
+}
+
+export const announce = async (shell: Shell, { sessionId, setTitle, model }: Announced): Promise<void> => {
+  shell.out({ relay: 'session', sessionId, cwd: shell.cwd })
+  const title = env.RELAY_TITLE?.trim()
+  if (title && setTitle) await setTitle(title).catch(() => {})
+  const name = currentModel(model)
+  if (name !== undefined) shell.out({ relay: 'model', name })
 }
 
 const JSON_RPC_INTERNAL_ERROR = -32603

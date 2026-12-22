@@ -98,34 +98,20 @@ let cancel = async () => {}
 let close: () => Promise<Closed> = async () => 'unoffered'
 let closeSessionId: string | undefined
 let stopping = false
-const attempt = async (step: string, run: () => Promise<unknown>) => {
-  try {
-    await run()
-  } catch (error) {
+const attempt = <T,>(step: string, run: () => Promise<T>): Promise<T | undefined> =>
+  run().catch((error: unknown) => {
     trace('stop', { step, failed: reason(error) })
-  }
-}
+    return undefined
+  })
 const stop = async (code: number, warn = false) => {
   stopping = true
-  let closed: Closed | undefined
-  let timedOut = false
   const ended = async () => {
     await attempt('peers', async () => peers?.close())
     await attempt('cancel', cancel)
-    await attempt('close', async () => {
-      closed = await close()
-    })
+    return attempt('close', close)
   }
-  await Promise.race([
-    ended(),
-    new Promise((resolve) =>
-      setTimeout(() => {
-        timedOut = true
-        resolve(undefined)
-      }, 2000),
-    ),
-  ])
-  if (warn) warnClose(out, closeSessionId, closed, timedOut)
+  const closed = await Promise.race([ended(), pause(2000).then(() => 'timeout' as const)])
+  if (warn) warnClose(out, closeSessionId, closed)
   const listed = warn && agent.pid !== undefined ? descendants(agent.pid) : []
   if (agent.pid !== undefined) platform.killTree(agent.pid, exitedOf(agent))
   if (warn) await warnSurvivor(out, closeSessionId, agent.pid, listed)

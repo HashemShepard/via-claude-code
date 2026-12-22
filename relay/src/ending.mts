@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
+import { setTimeout as pause } from 'node:timers/promises'
 import type * as v2 from '@agentclientprotocol/sdk/experimental/v2/unstable'
 import { descendantsOf, parsePairs } from './core/processes.mts'
 import { platform } from './platform.mts'
-import type { Closed } from './shell.mts'
+import type { Closed, Shell } from './shell.mts'
 
 export type Print = (event: v2.UpdateSessionNotification) => void
 
@@ -11,7 +12,7 @@ const notice = (print: Print, sessionId: string | undefined, title: string | und
   print({ sessionId, update: { sessionUpdate: 'notice', severity: 'warning', title } })
 }
 
-export const closeOutcome = async (sendClose: (() => Promise<unknown>) | undefined): Promise<Closed> => {
+const closeOutcome = async (sendClose: (() => Promise<unknown>) | undefined): Promise<Closed> => {
   if (sendClose === undefined) return 'unoffered'
   try {
     await sendClose()
@@ -21,9 +22,19 @@ export const closeOutcome = async (sendClose: (() => Promise<unknown>) | undefin
   }
 }
 
-export const warnClose = (print: Print, sessionId: string | undefined, closed: Closed | undefined, timedOut: boolean): void => {
+export const closer = (shell: Shell, sessionId: string, sendClose: (() => Promise<unknown>) | undefined) => {
+  let run = () => closeOutcome(sendClose)
+  shell.onClose(() => run(), sessionId)
+  return async (): Promise<void> => {
+    const outcome = run()
+    const winner = await Promise.race([outcome, pause(2000).then(() => 'timeout' as const)])
+    run = () => (winner === 'timeout' ? Promise.resolve('timeout') : outcome)
+  }
+}
+
+export const warnClose = (print: Print, sessionId: string | undefined, closed: Closed | undefined): void => {
   const title =
-    timedOut || closed === 'timeout'
+    closed === 'timeout'
       ? 'The harness took more than 2 s to close its session, so processes it started may still be running.'
       : closed === 'failed'
         ? "The harness didn't close its session, so processes it started may still be running."
@@ -39,8 +50,6 @@ export const descendants = (pid: number): number[] => {
   return descendantsOf(parsePairs(listing.stdout), pid)
 }
 
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
 export const warnSurvivor = async (
   print: Print,
   sessionId: string | undefined,
@@ -55,7 +64,7 @@ export const warnSurvivor = async (
     group = platform.treeAlive(pid)
     if (!group && pids.length === 0) return
     if (waited >= 3000) break
-    await wait(50)
+    await pause(50)
   }
   notice(
     print,

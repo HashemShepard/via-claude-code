@@ -2,7 +2,7 @@ import type * as acp from '@agentclientprotocol/sdk/unstable'
 import type { Translator } from './core/v1.mts'
 import type { Tuning } from './options.mts'
 import { type Banners, dropBanner, rpcCode } from './session.mts'
-import type { Closed, Shell } from './shell.mts'
+import type { Shell } from './shell.mts'
 
 type Turn = { busy: boolean; sentPrompt: boolean; spokeIdle: boolean }
 export type Base = { readonly shell: Shell; readonly toV2: Translator; readonly turn: Turn; readonly banners: Banners }
@@ -19,7 +19,6 @@ export type Chat = {
   readonly mcpServers: acp.McpServer[]
   readonly queue: string[]
   readonly steering: Set<Promise<void>>
-  readonly closing: { run: () => Promise<Closed> }
   interrupt: string | undefined
   last: acp.PromptResponse | undefined
   extensionSteers: Promise<void>
