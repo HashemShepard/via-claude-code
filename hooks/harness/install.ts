@@ -10,7 +10,7 @@ export type Installs = {
   installs: Map<string, Promise<string>>
 }
 
-function isFile($: Engine, path: string): Promise<boolean> {
+function isFile($: Pick<Engine, 'fs'>, path: string): Promise<boolean> {
   return $.fs.stat(path).then(
     (s) => s.kind === 'file',
     () => false,
@@ -156,13 +156,7 @@ export async function relayReady(world: Installs, $: Engine, adapter: Adapter, l
 }
 
 export async function onPath($: Pick<EngineInterface, 'env' | 'fs'>, bin: string): Promise<boolean> {
-  const found = await Promise.all(
-    pathCandidates(bin, (await $.env.get('PATH')) ?? '', await $.env.get('PATHEXT')).map((candidate) =>
-      $.fs.stat(candidate).then(
-        (s) => s.kind === 'file',
-        () => false,
-      ),
-    ),
-  )
+  const candidates = pathCandidates(bin, (await $.env.get('PATH')) ?? '', await $.env.get('PATHEXT'))
+  const found = await Promise.all(candidates.map((candidate) => isFile($, candidate)))
   return found.includes(true)
 }
