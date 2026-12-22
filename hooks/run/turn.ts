@@ -220,7 +220,9 @@ async function* drive(world: World, $: EngineInterface, drive: Drive): AsyncGene
   try {
     return yield* driveRun(world, $, drive)
   } finally {
-    await updateRecord(world, $, drive.agentId, { runningUntil: undefined }).catch(() => undefined)
+    const job = world.jobs.get(drive.agentId)
+    if (job === undefined || job.abort.signal === drive.signal)
+      await updateRecord(world, $, drive.agentId, { runningUntil: undefined }).catch(() => undefined)
   }
 }
 

@@ -31,8 +31,8 @@ export async function openInbox(
   return inbox
 }
 
-export function closeInbox(agentId: string, inboxes: Map<string, Inbox>): void {
-  inboxes.delete(agentId)
+export function closeInbox(agentId: string, inbox: Inbox, inboxes: Map<string, Inbox>): void {
+  if (inboxes.get(agentId) === inbox) inboxes.delete(agentId)
 }
 
 export function undeliveredSteers(inbox: Inbox | undefined, steered: number): string[] {

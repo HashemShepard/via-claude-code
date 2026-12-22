@@ -21,6 +21,7 @@ import {
   run,
   runTurn,
   type Spawn,
+  STEP,
   testWorld,
   type Write,
 } from './helpers'
@@ -201,6 +202,43 @@ test('once the pi run ends a SendMessage is a follow-up, never sent to the ended
   expect(followed).toBe(true)
   expect(spawns[0]?.lines).toEqual([JSON.stringify('go'), STOP])
 })
+
+test(
+  'a run that replaced one still stopping keeps its steering and its running mark once the old one has stopped',
+  { options: { timeoutMinutes: 1 } },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    const spawns: Spawn[] = []
+    let stop!: () => void
+    const stopping = new Promise<void>((resolve) => {
+      stop = resolve
+    })
+    const store = hang(on, spawns, undefined, ENV, [...OPENING, say('m1', 'half')], {
+      sending: (text) => (text.trim() === STOP ? stopping : undefined),
+    })
+    on('tool.call', { tool: 'SendMessage' }, () => ({ result: { success: true, message: 'queued' } }))
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    const old = run($)
+    await clock.settle()
+    await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'again' })
+    const fresh = runTurn($, { ...STEP, turnId: 't2' })
+    await clock.settle()
+    expect(spawns).toHaveLength(2)
+    expect(spawns[0]?.lines, 'the old run is still stopping').toEqual([JSON.stringify('go')])
+    stop()
+    await old
+    await clock.settle()
+    expect(spawns[0]?.lines).toEqual([JSON.stringify('go'), STOP])
+    await $.tool.call({ tool: 'SendMessage', to: 'a1', message: 'also do B', tool_use_id: 't' })
+    expect({ lines: spawns[1]?.lines, runningUntil: store.record('a1')?.runningUntil }).toEqual({
+      lines: [JSON.stringify('again'), JSON.stringify('also do B')],
+      runningUntil: 2 * 60_000,
+    })
+    await clock.advance(60_000)
+    await fresh
+    expect(store.record('a1')?.runningUntil).toBeUndefined()
+  },
+)
 
 test('a steer, an answer and a stop issued together reach the relay in that order, after the request', async ($, on) => {
   const clock = mock.clock(on)

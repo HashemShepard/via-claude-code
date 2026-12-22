@@ -15,6 +15,7 @@ import { endInput, feedOf, type Pipe, pipe, sendLine, sendText, terminate } from
 import { remoteRequest } from './remote'
 
 const STOP_LINE = JSON.stringify({ stop: true } satisfies InboxLine)
+const STOPPED = 'the harness run was stopped'
 
 const notActive = (name: string) =>
   `The via plugin did not run this task, so ${name} did not answer it. Check the plugin is loaded in /plugin and restart Claude Code.`
@@ -101,9 +102,11 @@ function hostOf(
     listPeers: ({ id, child }) =>
       void listPeers($, { agentId: (child === undefined ? undefined : nestedFor(world.nested, agentId, child)) ?? agentId, line, id }),
     close: async (stopped) => {
-      if (world.stdins.get(agentId) === line) world.stdins.delete(agentId)
-      closeChildren(world, agentId, stopped === undefined ? undefined : 'the harness run was stopped')
-      if (inbox) closeInbox(agentId, world.inboxes)
+      if (world.stdins.get(agentId) === line) {
+        world.stdins.delete(agentId)
+        closeChildren(world, agentId, stopped === undefined ? undefined : STOPPED)
+      }
+      if (inbox) closeInbox(agentId, inbox, world.inboxes)
     },
     interrupt: () => inbox?.interrupt,
     askStop: () =>
@@ -141,6 +144,7 @@ export async function* run(
   })
   const type = `${$.plugin.name}:${adapter.name}`
   const line = inbox?.pipe ?? pipe()
+  if (world.stdins.has(agentId)) closeChildren(world, agentId, STOPPED)
   world.stdins.set(agentId, line)
   const feed = feedOf($, opened($, line, relayed($, world, { agentId, host: choice.host }, request)))
   return yield* engine(feed, hostOf(world, adapter, $, { agentId, inbox, save, line, models, host: choice.host }), {

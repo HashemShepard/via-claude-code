@@ -7,8 +7,8 @@ import { type Children, closeChildren, nestedFor, route, woken } from '../hooks/
 import { answerCall } from '../hooks/run/core/answer-call'
 import type { Mark } from '../hooks/run/core/jobs'
 import { CHILD_CALL, pump, startJob } from '../hooks/run/core/steps'
-import { child } from './child'
-import { agentInfo, agentStore, NODE, pinned, pluginData, run, STEP } from './helpers'
+import { child, STOP } from './child'
+import { agentInfo, agentStore, NODE, pinned, pluginData, run, runTurn, STEP } from './helpers'
 
 const ROOT = '01a18155-81d4-7ba0-8246-5cba1d8adb3b'
 const CHILD = `${ROOT}:subagent:01a18155-8b4f-7403-bb8f-f472976c48cd`
@@ -622,6 +622,86 @@ test('a child answers during a parent tool, whose continuation still delivers it
   expect(last.result.toolUses).toEqual([])
   expect(last.result.answer).toContain('It found steps.ts.')
   expect(requests).toBe(1)
+})
+
+test('a subagent of a run that replaced one still stopping keeps its own view; the old one ends as stopped', async ($, on) => {
+  const clock = mock.clock(on)
+  agentStore(on, { a1: { harness: 'codex' } })
+  mock.env(on, { HOME: '/home/u' })
+  on('agent.list', () => ({ value: [agentInfo({ id: 'a1', description: 'parent', type: 'via:codex' })] }))
+  on('session.messages', () => ({ value: [] }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }))
+  pinned(on)
+  pluginData(on)
+  on('fs.write', () => ({ value: undefined }))
+  on('process.run', () => ({ value: NODE }))
+  let nested = 0
+  on('agent.spawn', (_, e) => {
+    nested += 1
+    return { agentId: `n${nested}`, model: e.model ?? 'codex' }
+  })
+  const line = (events: unknown[]) => `${events.map((event) => JSON.stringify(event)).join('\n')}\n`
+  let stop!: () => void
+  const stopping = new Promise<void>((resolve) => {
+    stop = resolve
+  })
+  let finish!: () => void
+  const finishing = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let runs = 0
+  child(
+    on,
+    async function* (_, _e, next) {
+      runs += 1
+      const isOld = runs === 1
+      yield { stream: 'stdout', text: line([...CAPTURED.slice(0, 5), CAPTURED[10]]) }
+      if (!isOld) {
+        await finishing
+        yield { stream: 'stdout', text: line([CAPTURED[9], CAPTURED[11], CAPTURED[13]]) }
+        return { value: { code: 0, signal: null } }
+      }
+      await new Promise<void>((resolve) => {
+        if (next.signal.aborted) resolve()
+        next.signal.addEventListener('abort', () => resolve(), { once: true })
+      })
+      return { value: { code: null, signal: 'SIGTERM' } }
+    },
+    { sending: (text) => (text.trim() === STOP ? stopping : undefined) },
+  )
+  const spawnedBy = async (turnId: string) => {
+    await $.turn.start({ turnId, text: 'go', agentId: 'a1' })
+    const { chunks } = await run($, { ...STEP, turnId })
+    const tool = chunks.find((chunk) => chunk.kind === 'tool')
+    expect(tool?.kind === 'tool' && tool.name).toBe('Agent')
+    const { agentId } = await $.agent.spawn({
+      tool_use_id: tool?.kind === 'tool' ? tool.id : '',
+      subagentType: 'via:codex',
+      prompt: 'List acp',
+      description: 'List acp',
+      provider: { plugin: 'engine', tier: 'core' },
+      parentModel: 'codex',
+      parentAgentId: 'a1',
+      background: true,
+      fork: false,
+    })
+    const [nestedRun] = await Promise.all([
+      run($, { ...STEP, turnId: `nested-${turnId}`, agentId: agentId ?? '' }),
+      runTurn($, { ...STEP, turnId, index: 1 }),
+    ])
+    return nestedRun
+  }
+  const old = spawnedBy('t1')
+  await clock.settle()
+  const fresh = spawnedBy('t2')
+  await clock.settle()
+  expect(runs).toBe(2)
+  stop()
+  await clock.settle()
+  finish()
+  expect((await old).result.answer).toContain('The codex subagent failed: the harness run was stopped')
+  expect((await fresh).result.answer).toBe('steps.ts\n\n— answered by codex subagent, gpt-6-luna')
 })
 
 test('a handed question moved up behind a spawn answerCall took is shown at its place, before what the harness said after it', async ($, on) => {
