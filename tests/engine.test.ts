@@ -139,3 +139,56 @@ test('a stop the host never confirms still ends the run 3 s after the limit, not
   expect(terminated).toBe(1)
   expect(h.closed).toEqual(['limit'])
 })
+
+async function atLimit(pieces: readonly Piece[]): Promise<string> {
+  let limit = () => {}
+  async function* hung(): AsyncGenerator<Piece, Exit> {
+    yield* pieces
+    limit()
+    return await new Promise<never>(() => {})
+  }
+  const feed: Feed = Object.assign(hung(), { result: new Promise<Exit>(() => {}) })
+  const after = (ms: number, wake: () => void) => {
+    if (ms === 30 * 60_000) limit = wake
+    return { cancel: () => {} }
+  }
+  return (await drive(feed, host({ after }))).result.signed
+}
+
+const STOPPED_AT_LIMIT = 'fake ran past 30 minutes and was stopped.'
+const LONG = `${'x'.repeat(15_000)}${'y'.repeat(2000)}`
+
+test('a run stopped at the limit with no answer shows what the harness printed on stderr', async () => {
+  const signed = await atLimit([{ stream: 'stderr', text: '\u001b[33mwaiting for login… code ABCD\u001b[0m\n' }])
+  expect(signed).toBe(`${STOPPED_AT_LIMIT}\n\nfake's stderr:\nwaiting for login… code ABCD`)
+})
+
+test('a run stopped at the limit with an answer leaves stderr out', async () => {
+  const signed = await atLimit([
+    { stream: 'stderr', text: 'debug noise\n' },
+    { stream: 'stdout', text: 'text:half an answer\n' },
+  ])
+  expect(signed).toBe(`half an answer\n\n${STOPPED_AT_LIMIT}`)
+})
+
+test('a run stopped at the limit with nothing on stderr says only that it was stopped', async () => {
+  expect(await atLimit([{ stream: 'stderr', text: '\u001b[0m\n' }])).toBe(STOPPED_AT_LIMIT)
+})
+
+test('a long stderr shows only its last 2000 characters, at the limit and on a failed exit', async () => {
+  const pieces = [{ stream: 'stderr' as const, text: LONG }]
+  const shown = `…${'y'.repeat(2000)}`
+  expect(await atLimit(pieces)).toBe(`${STOPPED_AT_LIMIT}\n\nfake's stderr:\n${shown}`)
+  const failed = await drive(feedOf(pieces, { code: 1, signal: null }), host())
+  expect(failed.result.signed).toBe(`fake exited with 1.\n${shown}`)
+})
+
+test('a refused model at the start of a long stderr still names the nearest', async () => {
+  const h = host({ nearest: () => ['gpt-5'] })
+  const { result } = await drive(
+    feedOf([{ stream: 'stderr', text: `unknown model gtp-5\n${LONG}` }], { code: 1, signal: null }),
+    h,
+    'gtp-5',
+  )
+  expect(result.signed).toBe(`fake exited with 1.\n…${'y'.repeat(2000)}\nDid you mean gpt-5?`)
+})

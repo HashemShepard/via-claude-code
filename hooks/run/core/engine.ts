@@ -1,3 +1,4 @@
+import { tail } from '../../harness/core/events'
 import type { Ask, Norm } from '../../harness/core/norm'
 import type { Mark } from './jobs'
 import { finish } from './report'
@@ -6,6 +7,7 @@ import type { Exit, Feed, Piece, StepChunk, StepUsage, Timer } from './step'
 
 const ANSI = /\u001b\[[0-9;]*m/g
 const MISSING_MODEL = /refused model|model.*not found|not found.*model|unknown model|invalid model|no such model|model.*does not exist/i
+const STDERR_SHOWN = 2000
 export type RunResult = { aborted: boolean; signed: string; usage: StepUsage | null; block: number; next?: string }
 
 export type EngineHost = {
@@ -100,11 +102,12 @@ function lostNotice(host: EngineHost, state: RunState): string | undefined {
     : undefined
 }
 
-function failureOf(host: EngineHost, loop: Loop, exit: Exit): string {
+const said = (stderr: string): string => stderr.replace(ANSI, '').trim()
+
+function failureOf(host: EngineHost, loop: Loop, exit: Exit, why: string): string {
   const state = loop.s
   if (state.error) return state.error
   if (exit.code === 0 && state.writer.report.trim()) return ''
-  const why = loop.stderr.replace(ANSI, '').trim() || '(no stderr)'
   return exit.code !== 0 ? `${host.name} exited with ${exit.code ?? exit.signal}.\n${why}` : `${host.name} ended with no answer.\n${why}`
 }
 
@@ -124,8 +127,10 @@ async function settleExit(host: EngineHost, input: EngineInput, loop: Loop, exit
   const lost = lostNotice(host, loop.s)
   if (lost !== undefined) await host.save('')
   if (lost === undefined && onlyCompacted(input, loop.s, exit)) loop.s.writer.report = 'Compacted the conversation.'
-  const failure = lost ?? failureOf(host, loop, exit)
-  return failure + didYouMean(host, input, failure)
+  const why = said(loop.stderr) || '(no stderr)'
+  const full = lost ?? failureOf(host, loop, exit, why)
+  const shown = lost ?? failureOf(host, loop, exit, tail(why, STDERR_SHOWN))
+  return shown + didYouMean(host, input, full)
 }
 
 async function* exited(feed: Feed, host: EngineHost, input: EngineInput, loop: Loop): AsyncGenerator<Chunk, void> {
@@ -136,8 +141,11 @@ async function* exited(feed: Feed, host: EngineHost, input: EngineInput, loop: L
 }
 
 async function* cutOff(host: EngineHost, loop: Loop): AsyncGenerator<Chunk, void> {
-  const tail = loop.take(loop.buffer)
-  if (loop.stopped === 'limit') for (const chunk of tail) yield chunk
+  const rest = loop.take(loop.buffer)
+  if (loop.stopped === 'limit') for (const chunk of rest) yield chunk
+  const why = said(loop.stderr)
+  if (loop.stopped === 'limit' && why && !loop.s.writer.report.trim())
+    loop.s.notices.push(`${host.name}'s stderr:\n${tail(why, STDERR_SHOWN)}`)
   if (loop.s.issued !== undefined) await host.save(loop.s.issued)
 }
 
