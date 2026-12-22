@@ -3,6 +3,6 @@
   "description": "The oh-my-pi version CI's harnesses job tests via with, and the Bun it runs on. via runs the person's own omp, usually the latest release: Dependabot bumps this.",
   "dependencies": {
     "@oh-my-pi/pi-coding-agent": "19.8.9",
-    "bun": "1.4.4"
+    "bun": "1.5.0"
   }
 }
