@@ -17,6 +17,7 @@ export type Elicitation = v1.CreateElicitationRequest | v2.CreateElicitationRequ
 export type Closed = 'closed' | 'failed' | 'unoffered' | 'timeout'
 export type ImageBlock = { type: 'image'; mimeType: string; data: string }
 export type Inbox = { readonly steer: (text: string) => void; readonly interrupt: (text: string) => void }
+export type Answered = { readonly stopReason: string | null; readonly failed?: boolean }
 export type Shell = {
   readonly input: ReadableStream<Uint8Array>
   readonly output: WritableStream<Uint8Array>
@@ -31,6 +32,7 @@ export type Shell = {
   readonly reason: (error: unknown) => string
   readonly stop: (code: number, warn?: boolean) => Promise<void>
   readonly stopping: () => boolean
+  readonly answered: (result: Answered) => void
   readonly attached: (text: string) => ImageBlock[]
   readonly savedUpdate: (update: v2.SessionUpdate) => v2.SessionUpdate
   readonly rememberToolCall: (sessionId: string, call: SeenToolCall) => void
@@ -42,4 +44,4 @@ export type Shell = {
   readonly onCancel: (cancel: () => Promise<void>) => void
   readonly onClose: (close: () => Promise<Closed>, sessionId: string) => void
 }
-export type Driver = (shell: Shell) => Promise<{ readonly stopReason: string | null; readonly failed?: boolean }>
+export type Driver = (shell: Shell) => Promise<Answered>

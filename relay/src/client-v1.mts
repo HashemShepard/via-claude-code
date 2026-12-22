@@ -8,7 +8,7 @@ import { env } from './env.mts'
 import { currentModel, readTuning } from './options.mts'
 import { mcpV1, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, noteBanner, openSession, pause } from './session.mts'
-import type { Driver } from './shell.mts'
+import type { Answered, Driver } from './shell.mts'
 
 const CAPABILITIES: acp.ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },
@@ -41,7 +41,10 @@ const forgetV1 = (run: Run, init: acp.InitializeResponse): Promise<void> => {
   )
 }
 
+const resultOf = (last: acp.PromptResponse | undefined): Answered => ({ stopReason: last?.stopReason ?? null })
+
 const settle = async (chat: Chat): Promise<acp.PromptResponse | undefined> => {
+  chat.run.shell.answered(resultOf(chat.last))
   const outcome = chat.closing.run()
   const winner = await Promise.race([outcome, pause(2000).then(() => 'timeout' as const)])
   chat.closing.run = () => (winner === 'timeout' ? Promise.resolve('timeout') : outcome)
@@ -113,5 +116,5 @@ export const connectV1: Driver = async (shell) => {
     .onRequest(acp.methods.client.mcp.message, peerProvider.handleRequest)
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(base, ctx.params))
     .connectWith(acp.ndJsonStream(shell.output, shell.input), (ctx) => drive({ ...base, ctx }))
-  return { stopReason: last?.stopReason ?? null }
+  return resultOf(last)
 }

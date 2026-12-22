@@ -8,7 +8,7 @@ import { env } from './env.mts'
 import { currentModel, readTuning, sessionMeta } from './options.mts'
 import { mcpV2, peerProvider } from './peer-servers.mts'
 import { forgetSession, NO_QUOTA, openSession, pause, reportQuota } from './session.mts'
-import type { AskedCall, Driver, Picked, Shell } from './shell.mts'
+import type { Answered, AskedCall, Driver, Picked, Shell } from './shell.mts'
 
 const V1_MISMATCH = 'this harness answered ACP v1, but via expected v2'
 
@@ -70,6 +70,11 @@ const forgetV2 = (ctx: acp.ClientContext, shell: Shell, offered: Offered): Promi
   )
 }
 
+const resultOf = (last: acp.IdleStateUpdate | undefined): Answered => {
+  const stopReason = last?.stopReason ?? null
+  return { stopReason: typeof stopReason === 'string' ? stopReason : null, failed: stopReason === 'error' }
+}
+
 const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<acp.IdleStateUpdate | undefined> => {
   const { cwd } = shell
   const init = await initialize(ctx, shell, st)
@@ -120,6 +125,7 @@ const drive = async (ctx: acp.ClientContext, shell: Shell, st: State): Promise<a
   send(link, shell.prompt)
   listenForInbox(link)
   const last = await finished
+  shell.answered(resultOf(last))
   const outcome = closing.run()
   const winner = await Promise.race([outcome, pause(2000).then(() => 'timeout' as const)])
   closing.run = () => (winner === 'timeout' ? Promise.resolve('timeout') : outcome)
@@ -174,6 +180,5 @@ export const connectV2: Driver = async (shell) => {
     .onRequest(acp.methods.client.mcp.message, peerProvider.handleRequest)
     .onNotification(acp.methods.client.session.update, (ctx) => onUpdate(shell, st, ctx.params))
     .connectWith(watchedStream(shell, st), (ctx) => drive(ctx, shell, st))
-  const stopReason = ended?.stopReason ?? null
-  return { stopReason: typeof stopReason === 'string' ? stopReason : null, failed: stopReason === 'error' }
+  return resultOf(ended)
 }

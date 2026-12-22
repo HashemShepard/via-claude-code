@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Readable, Writable } from 'node:stream'
 import * as acp from '@agentclientprotocol/sdk/experimental/v2/unstable'
-import { hangUp } from './support/hang-up.mts'
+import { type HangUp, hangUp } from './support/hang-up.mts'
 import { PNG } from './support/png.mts'
 import { tether } from './support/tether.mts'
 
@@ -186,6 +186,7 @@ await acp
   })
   .onRequest(acp.methods.agent.session.close, async () => {
     log('close')
+    if (process.env.FAKE_CLOSE === 'exit') process.exit(0)
     closed = true
     asking.abort()
     turns.emit('closed')
@@ -278,7 +279,7 @@ await acp
         if (process.env.FAKE_TETHER) await tether(process.env.FAKE_TETHER)
         await say({ sessionUpdate: 'agent_message_chunk', messageId: 'a1', content: { type: 'text', text: 'holding' } })
         hanging = true
-        if (process.env.FAKE_HANG_UP) hangUp(process.env.FAKE_HANG_UP)
+        if (process.env.FAKE_HANG_UP) hangUp(process.env.FAKE_HANG_UP as HangUp)
         await once(cancels, 'cancel')
         hanging = false
         await say({ sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled', usage: USAGE })

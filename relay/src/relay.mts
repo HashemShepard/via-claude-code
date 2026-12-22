@@ -14,8 +14,10 @@ import { attached } from './images.mts'
 import type { Peers } from './peer.mts'
 import { type Harness, platform } from './platform.mts'
 import { questionsOf } from './questions.mts'
+import { reason } from './reason.mts'
 import { type Saver, savedUpdate } from './saved.mts'
-import type { AskedCall, Closed, Inbox, Picked } from './shell.mts'
+import { pause } from './session.mts'
+import type { Answered, AskedCall, Closed, Inbox, Picked } from './shell.mts'
 import { stdinLines } from './stdin.mts'
 
 type Answer = (optionId: string | null) => void
@@ -46,21 +48,6 @@ const end = (message: string): never => {
 const fail = (message: string): never => {
   out({ relay: 'error', message })
   return end(message)
-}
-const reason = (error: unknown) => {
-  const { message, data } = (error ?? {}) as { message?: unknown; data?: unknown }
-  const said = String(message ?? error)
-  const record = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : undefined
-  const words =
-    typeof data === 'string'
-      ? data
-      : typeof record?.details === 'string'
-        ? record.details
-        : typeof record?.message === 'string'
-          ? record.message
-          : ''
-  const cause = words.length > 500 ? `${words.slice(0, 500)}…` : words
-  return cause && !said.includes(cause) ? `${said}: ${cause}` : said
 }
 
 if (spec === 'invalid') fail('--spec must be a base64 JSON run: { env, files?, cwd?, argv }')
@@ -119,7 +106,6 @@ const attempt = async (step: string, run: () => Promise<unknown>) => {
 }
 const stop = async (code: number, warn = false) => {
   stopping = true
-  agent.removeAllListeners('exit')
   let closed: Closed | undefined
   let timedOut = false
   const ended = async () => {
@@ -150,9 +136,26 @@ void stdin?.ended.then(() => stop(0))
 process.on('SIGINT', () => void stop(0))
 process.stdout.on('error', () => void (stopping || stop(0)))
 process.stderr.on('error', () => {})
-agent.on('exit', (code) => {
-  out({ relay: 'agent_exit', code })
-  process.exit(code ?? 1)
+
+let final: Answered | undefined
+const exited = new Promise<void>((resolve) => agent.once('exit', () => resolve()))
+const lost = async (error: unknown): Promise<never> => {
+  await Promise.race([exited, pause(500)])
+  if (stopping) return new Promise<never>(() => {})
+  stopping = true
+  const { exitCode: code, signalCode: signal } = agent
+  if (exitedOf(agent)) out({ relay: 'agent_exit', code })
+  const why = signal ? `the harness was ended by ${signal}` : code === null ? reason(error) : `the harness exited with ${code}`
+  process.stderr.write(`acp relay: ${why}\n`)
+  if (agent.pid !== undefined) platform.killTree(agent.pid, exitedOf(agent))
+  await flushStdout()
+  return process.exit(code || 1)
+}
+void exited.then(async () => {
+  if (stopping) return
+  if (agent.pid !== undefined) platform.killTree(agent.pid, true)
+  await pause(2000)
+  if (final === undefined) await lost(undefined)
 })
 
 const toolCalls = toolCallMemory()
@@ -268,6 +271,9 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
   reason,
   stop,
   stopping: () => stopping,
+  answered: (result) => {
+    final = result
+  },
   attached,
   savedUpdate: (update) => savedUpdate(saver, update),
   rememberToolCall: (sessionId, call) => toolCalls.remember(sessionId, call),
@@ -283,7 +289,7 @@ const result = await (env.RELAY_ACP === '2' ? connectV2 : connectV1)({
     close = next
     closeSessionId = sessionId
   },
-}).catch((error: unknown) => (stopping ? new Promise<never>(() => {}) : end(reason(error))))
+}).catch((error: unknown) => final ?? lost(error))
 
 out({ relay: 'done', stopReason: result.stopReason })
 cancel = async () => {}
