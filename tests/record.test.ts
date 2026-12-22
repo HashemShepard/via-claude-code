@@ -93,6 +93,13 @@ test('a new process reads the record another process wrote, with its latest chan
   })
 })
 
+test('a record made while the store is read is the one given, though the store holds none', async () => {
+  const w: Records = { records: new Map() }
+  const made = { harness: 'pi', handback: false, mode: 'default', rebuilt: true as const }
+  const { $ } = memory(() => w.records.set('a1', made))
+  expect(await recordOf(w, $, 'a1')).toBe(made)
+})
+
 test('a store that refuses leaves the record in memory, and the step goes on', async () => {
   const $ = {
     store: {

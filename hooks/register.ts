@@ -60,7 +60,7 @@ async function keepSpawn({ world, e }: Spawn, $: Host, adapter: Adapter, agentId
   const kept = await recordOf(world, $, agentId)
   if (kept !== undefined && !kept.rebuilt)
     await updateRecord(world, $, agentId, { ...terms, description: e.description || kept.description, cwd: kept.cwd ?? cwd })
-  else await createRecord(world, $, agentId, { ...terms, description: e.description, cwd })
+  else await createRecord(world, $, agentId, Object.assign(kept ?? {}, { ...terms, description: e.description, cwd, rebuilt: undefined }))
 }
 
 async function resumable(world: World, $: Host, agentId: string, harness: string): Promise<AgentRecord | string> {

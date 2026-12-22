@@ -1,5 +1,5 @@
-import { expect, test } from 'claude-code/testing'
-import { arrange, lines, run, type Spawn, STEP, split } from './helpers'
+import { expect, mock, type TestBody, test } from 'claude-code/testing'
+import { arrange, hang, lines, run, runTurn, type Spawn, STEP, split } from './helpers'
 
 const BASE = {
   subagentType: 'via:pi',
@@ -90,3 +90,72 @@ test('a resumed agent whose stored record was dropped while this session holds i
   expect(store.record('a1')?.session).toBe('pi-a1')
   expect(result.answer.endsWith(ANSWER)).toBe(true)
 })
+
+function heldSpawn(on: Parameters<TestBody>[1]) {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let entered!: () => void
+  const entering = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  on('agent.spawn', async (_, e) => {
+    if (e.resume === undefined) {
+      entered()
+      await held
+    }
+    return { model: 'pi', agentId: 'a1' }
+  })
+  return { release, entering }
+}
+
+test('a first turn that ends before its spawn returns keeps its session and answer, and a follow-up resumes that session', async ($, on) => {
+  const spawns: Spawn[] = []
+  const store = arrange(on, spawns, split(lines))
+  store.held.delete('agent:a1')
+  const { release, entering } = heldSpawn(on)
+  const launching = $.agent.spawn({ ...BASE, tool_use_id: 'toolu_first', prompt: 'go' })
+  await entering
+  await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+  await run($)
+  release()
+  await launching
+  expect(store.record('a1')).toEqual({
+    harness: 'pi',
+    handback: false,
+    mode: 'default',
+    description: 'd',
+    session: 'pi-a1',
+    report: ANSWER,
+    handedBack: false,
+  })
+  const resumed = await $.agent.spawn({ ...BASE, tool_use_id: 'toolu_again', prompt: 'again', resume: { agentId: 'a1' } })
+  expect(resumed.deny).toBeUndefined()
+  await $.turn.start({ turnId: 't2', agentId: 'a1', text: 'again' })
+  await run($, { ...STEP, turnId: 't2', messageCount: 2 })
+  expect(spawns[1]?.env?.RELAY_SESSION).toBe('pi-a1')
+})
+
+test(
+  'a first turn still running when its spawn returns keeps its session and running mark, and hands back as the spawn asks',
+  { options: { timeoutMinutes: 1 } },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    const store = hang(on, [])
+    store.held.delete('agent:a1')
+    const { release, entering } = heldSpawn(on)
+    const launching = $.agent.spawn({ ...BASE, tool_use_id: 'toolu_first', prompt: 'go', permissionMode: 'auto' })
+    await entering
+    await $.turn.start({ turnId: 't1', agentId: 'a1', text: 'go' })
+    const pending = runTurn($)
+    await clock.settle()
+    release()
+    await launching
+    expect(store.record('a1')).toMatchObject({ mode: 'auto', handback: true, session: 'pi-a1', runningUntil: 120_000 })
+    await clock.advance(60_000)
+    const { chunks } = await pending
+    expect(chunks.flatMap((c) => (c.kind === 'tool' ? [c.name] : [])).at(-1)).toBe('SubagentHandback')
+    expect(store.record('a1')?.runningUntil).toBeUndefined()
+  },
+)

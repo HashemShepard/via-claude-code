@@ -51,9 +51,9 @@ export async function recordOf(world: Records, $: Store, agentId: string): Promi
   const held = world.records.get(agentId)
   if (held !== undefined) return held
   const stored = await $.store.get(keyOf(agentId)).catch((error: unknown) => unsaved(world, $, error))
-  if (!isRecord(stored)) return undefined
   const raced = world.records.get(agentId)
   if (raced !== undefined) return raced
+  if (!isRecord(stored)) return undefined
   world.records.set(agentId, stored)
   return stored
 }
