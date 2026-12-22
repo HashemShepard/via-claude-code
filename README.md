@@ -30,7 +30,7 @@ Needs Node 22.18+ and npm, and one harness below, signed in. Restart Claude Code
 | `tools: read` line | Read-only, in any mode |
 | `config: <option>=<value>` line | One of its model options |
 | `host: <machine>[:<folder>]` line | Runs it on that machine over ssh, in that folder |
-| `fork: <agent>` line | Starts from a copy of what that agent knows (Codex, Claude, OpenCode, agy) |
+| `fork: <agent>` line | Starts from a copy of what that agent knows (Codex, Claude, OpenCode, agy, omp) |
 | `via-help` as the prompt | Its options and models |
 
 Lines go at the top of the prompt and hold for follow-ups. `host:` needs an ssh login by key or agent, and node and the harness on that machine's PATH; the agent stays there. Ask Claude to check a machine first: that also adds agents for harnesses only it has, from your next session. Message a running agent to steer it; start with `interrupt:` to stop its current step. Ask Claude to list, open or forget your via agents. Ask how much of each plan is left: Codex, Claude and agy report it. In Claude Code and Codex, each session via starts is named `via: <task>`.
@@ -43,6 +43,7 @@ Lines go at the top of the prompt and hold for follow-ups. `host:` needs an ssh 
 | `via:agy` | [Antigravity CLI](https://github.com/google-antigravity/antigravity-cli) | refused | yes |
 | `via:opencode` | [OpenCode](https://opencode.ai) | yes | yes |
 | `via:pi` | [pi](https://pi.dev) | reading tools | read-only |
+| `via:omp` | [oh-my-pi](https://github.com/can1357/oh-my-pi) | yes | read-only |
 | `via:mcode` | MiniMax Code CLI | refused | refused |
 | `via:vibe` | Mistral Vibe CLI | refused | refused |
 | `via:muse` | Muse CLI | yes | read-only |
@@ -52,9 +53,10 @@ Lines go at the top of the prompt and hold for follow-ups. `host:` needs an ssh 
 
 A harness runs its own tools as you, in its nearest match to your Claude Code mode. Bypass means no sandbox and no prompts. Its permission questions show in Claude Code's dialog; don't-ask denies them.
 
-- In a repository you didn't write, use `tools: read`: its `.codex` or `.opencode` config can otherwise run code.
+- In a repository you didn't write, use `tools: read`: its `.codex`, `.opencode` or `.omp` config can otherwise run code. Don't use omp there at all: it can run a project's code as it starts (`bunfig.toml`, `.env`, MCP servers), in a read-only run too.
+- Approving an omp `task` call approves all its subagent does: omp doesn't ask again.
 - Rewind doesn't undo a harness's edits. Use git.
-- pi and OpenCode are third-party clients; a subscription login there follows that provider's rules.
+- pi, omp and OpenCode are third-party clients; a subscription login there follows that provider's rules.
 
 ## Settings
 

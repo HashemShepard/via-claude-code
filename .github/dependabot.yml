@@ -38,6 +38,11 @@ updates:
     directory: /ci/codex
     schedule:
       interval: weekly
+  # The oh-my-pi version CI's harnesses job tests with, and the Bun it runs on.
+  - package-ecosystem: npm
+    directory: /ci/omp
+    schedule:
+      interval: weekly
   # The OpenCode version CI's harnesses job tests with, as an image tag (the job downloads its release).
   - package-ecosystem: docker
     directory: /ci/opencode

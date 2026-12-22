@@ -105,10 +105,10 @@ jobs:
           npx -y pnpm@12.29.0 install --frozen-lockfile
           npx -y pnpm@12.29.0 test:platform
 
-  # The real codex-acp and opencode behind the real relay, the model a local fake: no tokens, no network, no
+  # The real codex-acp, opencode and omp behind the real relay, the model a local fake: no tokens, no network, no
   # login (relay/test/real-*.test.mts). Elsewhere those tests skip, as the harnesses aren't installed. Every
   # version is one Dependabot bumps: codex-acp from relay/codex-acp, installed as via installs it; Codex from
-  # ci/codex; OpenCode from ci/opencode/Dockerfile; testy, ACP's reference agent, from ci/testy/Cargo.lock.
+  # ci/codex; OpenCode from ci/opencode/Dockerfile; omp and its Bun from ci/omp; testy, ACP's reference agent, from ci/testy/Cargo.lock.
   harnesses:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      - name: Install codex-acp, Codex and OpenCode
+      - name: Install codex-acp, Codex, OpenCode and oh-my-pi
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -134,6 +134,11 @@ jobs:
           gh release download "v$version" -R anomalyco/opencode -p opencode-linux-x64.tar.gz -D "$RUNNER_TEMP/opencode"
           tar -xzf "$RUNNER_TEMP/opencode/opencode-linux-x64.tar.gz" -C "$RUNNER_TEMP/opencode"
           echo "$RUNNER_TEMP/opencode" >> "$GITHUB_PATH"
+          # omp runs on Bun, whose npm package is a stub until its own install script has run.
+          mkdir -p "$RUNNER_TEMP/omp"
+          cp ci/omp/package.json ci/omp/package-lock.json "$RUNNER_TEMP/omp/"
+          (cd "$RUNNER_TEMP/omp" && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/bun/install.js)
+          echo "$RUNNER_TEMP/omp/node_modules/.bin" >> "$GITHUB_PATH"
       # testy (relay/test/testy.test.mts): a few minutes cold, seconds from the cache, keyed on its lockfile.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -145,7 +150,7 @@ jobs:
       - name: Relay tests, none skipped
         run: |
           set -o pipefail
-          codex --version && opencode --version
+          codex --version && opencode --version && omp --version
           npx -y pnpm@12.29.0 install --frozen-lockfile
           npx -y pnpm@12.29.0 test:relay | tee "$RUNNER_TEMP/relay.log"
           grep -q '^ℹ skipped 0$' "$RUNNER_TEMP/relay.log" || { echo "::error::a harness or testy test skipped: one of them is missing"; exit 1; }

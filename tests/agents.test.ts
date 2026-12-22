@@ -466,7 +466,7 @@ test('usage refuses a harness via does not drive or that is not installed, by na
   installed(on, ['codex'])
   processes(on)
   expect(await call($, { action: 'usage', harness: 'cursor' })).toEqual({
-    text: 'via drives no harness named cursor: pi, codex, agy, opencode, muse, mcode, claude or vibe.',
+    text: 'via drives no harness named cursor: pi, omp, codex, agy, opencode, muse, mcode, claude or vibe.',
     isError: true,
   })
   expect(await call($, { action: 'usage', harness: 'agy' })).toEqual({

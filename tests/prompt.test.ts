@@ -5,6 +5,7 @@ import { claude } from '../hooks/harness/adapters/claude'
 import { codex } from '../hooks/harness/adapters/codex'
 import { mcode } from '../hooks/harness/adapters/mcode'
 import { muse } from '../hooks/harness/adapters/muse'
+import { omp } from '../hooks/harness/adapters/omp'
 import { opencode } from '../hooks/harness/adapters/opencode'
 import { pi } from '../hooks/harness/adapters/pi'
 import { vibe } from '../hooks/harness/adapters/vibe'
@@ -269,7 +270,7 @@ test('help and description say every ACP harness steers mid-run and takes interr
 })
 
 test('the description says via-help is a prompt to send, not a command to run', () => {
-  for (const adapter of [pi, codex, opencode, agy, muse, mcode, claude, vibe, STUB]) {
+  for (const adapter of [pi, omp, codex, opencode, agy, muse, mcode, claude, vibe, STUB]) {
     expect(descriptionOf(adapter, [])).toContain('A prompt of just `via-help` lists every option.')
   }
 })

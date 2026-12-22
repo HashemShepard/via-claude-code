@@ -10,7 +10,7 @@
     {
       "name": "via",
       "source": "./",
-      "description": "Claude Code leads; Codex, Gemini (Antigravity), OpenCode, MiniMax Code, Muse and pi do the work as native subagents on your own login, each on the model and effort you pick.",
+      "description": "Claude Code leads; Codex, Gemini (Antigravity), OpenCode, MiniMax Code, Muse, pi and oh-my-pi do the work as native subagents on your own login, each on the model and effort you pick.",
       "category": "development",
       "keywords": [
         "codex",
@@ -22,6 +22,8 @@
         "google",
         "opencode",
         "pi",
+        "omp",
+        "oh-my-pi",
         "mcode",
         "minimax",
         "subagent",
