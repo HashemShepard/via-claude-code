@@ -1,7 +1,6 @@
 import type { Norm } from '../../harness/core/norm'
 import type { Mark } from '../../run/core/jobs'
 import type { Timer } from '../../run/core/step'
-import { CHILD_CALL } from '../../run/core/steps'
 
 type Queued =
   Norm | { readonly k: 'end'; readonly failure?: string; readonly cancelled?: boolean } | { readonly k: 'spawn'; readonly child: string }
@@ -115,36 +114,6 @@ export function spawnMark(channel: Channel): Extract<Mark, { kind: 'spawn' }> {
     title: role && role !== 'default' ? `${title} (${role})` : title,
     ...(prompt ? { prompt } : {}),
   }
-}
-
-const FRAMING = [
-  '[SYSTEM NOTIFICATION',
-  'This is an automated background-task event',
-  'Do NOT interpret this as user',
-  'No human input has been received',
-  'Another Claude session sent a message',
-  'That "other Claude session" is an agent',
-]
-
-export function woken(text: string, nested: ReadonlyMap<string, unknown>): string | undefined {
-  let found = false
-  const rest = text
-    .replace(/<task-notification>[\s\S]*?<\/task-notification>/g, (block) => {
-      if (!block.includes(CHILD_CALL)) return block
-      found = true
-      return ''
-    })
-    .replace(/<agent-message\s+from="([^"]+)"[^>]*>[\s\S]*?<\/agent-message>/g, (block, from: string) => {
-      if (!nested.has(from)) return block
-      found = true
-      return ''
-    })
-  if (!found) return undefined
-  return rest
-    .split('\n')
-    .filter((line) => !FRAMING.some((frame) => line.startsWith(frame)))
-    .join('\n')
-    .trim()
 }
 
 export function closeChildren(world: Children, agentId: string, failure?: string): void {

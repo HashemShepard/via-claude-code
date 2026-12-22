@@ -127,6 +127,10 @@ export function onLifecycle(on: On, world: World): void {
     return done
   })
 
+  on('agent.report', (_, event, next) =>
+    world.nested.has(event.agentId) ? { consumed: "a harness's own subagent reports to its harness, not to Claude" } : next(event),
+  )
+
   on('turn.complete', async (_, event, next) => {
     const used = world.turns.get(event.turnId)?.used
     world.turns.delete(event.turnId)

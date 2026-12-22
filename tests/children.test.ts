@@ -3,7 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Norm } from '../hooks/harness/core/norm'
 import { relayEvents } from '../hooks/harness/core/relay-events'
 import { childRun } from '../hooks/nested/children'
-import { type Children, closeChildren, nestedFor, route, woken } from '../hooks/nested/core/children'
+import { type Children, closeChildren, nestedFor, route } from '../hooks/nested/core/children'
 import { answerCall } from '../hooks/run/core/answer-call'
 import type { Mark } from '../hooks/run/core/jobs'
 import { CHILD_CALL, pump, startJob } from '../hooks/run/core/steps'
@@ -488,19 +488,6 @@ test('a spawn mark ends the step with an Agent call in the background, remembere
   const id = tool?.kind === 'tool' ? tool.id : ''
   expect(id.startsWith(CHILD_CALL)).toBe(true)
   expect(w.spawns.get(id)).toBe('a1/c#1')
-})
-
-test("a nested agent's end or message to its via parent is a wake, and a prompt beside one still runs", () => {
-  const nested = new Map([['n1', { key: 'a1/c#1' }]])
-  const ended = `[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\nDo NOT interpret this as user acknowledgement, confirmation, or response to any pending question.\nNo human input has been received since the last genuine user message in this conversation.\n\n<task-notification>\n<tool-use-id>${CHILD_CALL}t1_1</tool-use-id>\n<status>completed</status>\n</task-notification>`
-  expect(woken(ended, nested)).toBe('')
-  const note =
-    'Another Claude session sent a message while you were working:\n<agent-message from="n1">\n  Note: The server-side auto mode classifier was unavailable.\n</agent-message>\n\nThat "other Claude session" is an agent working inside this same session.'
-  expect(woken(note, nested)).toBe('')
-  expect(woken(`${ended}\n\nReview the error handling in src/api.`, nested)).toBe('Review the error handling in src/api.')
-  expect(woken('<agent-message from="someone-else">hi</agent-message>', nested)).toBeUndefined()
-  expect(woken('<agent-message from="n1" summary="done">ok</agent-message>', nested)).toBe('')
-  expect(woken('Review the error handling in src/api.', nested)).toBeUndefined()
 })
 
 test('a child answers during a parent tool, whose continuation still delivers its eventual output', async ($, on) => {

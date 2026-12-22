@@ -720,18 +720,6 @@ test('an Esc that finds the run parked between steps ends the run, so its harnes
   expect(r.value.stopReason).toBe('end_turn')
 })
 
-test("a nested agent's end that wakes its via parent after the parent's run runs nothing and repeats the report", async ($, on) => {
-  const spawns: Spawn[] = []
-  const store = arrange(on, spawns, split(lines))
-
-  store.seed('a1', { harness: 'pi', report: 'the report' })
-  const text = `<task-notification>\n<task-id>n1</task-id>\n<tool-use-id>${CHILD_CALL}t1_1</tool-use-id>\n<status>completed</status>\n</task-notification>`
-  await $.turn.start({ turnId: 't2', agentId: 'a1', text })
-  const { result } = await run($, { ...STEP, turnId: 't2' })
-  expect(spawns).toHaveLength(0)
-  expect(result.answer).toBe('the report')
-})
-
 test('a child-call id via never issued is an ordinary via spawn, whose step runs its harness', async ($, on) => {
   const spawns: Spawn[] = []
   arrange(on, spawns, split(lines))

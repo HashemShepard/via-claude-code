@@ -93,6 +93,19 @@ async function nestedChild(
   return { clock, requests, store, finish: () => run($, { ...STEP, index: 1 }) }
 }
 
+test("a nested agent's report is taken before Claude Code tells anyone of it, and its parent's goes on", async ($, on) => {
+  on('agent.report', (_, event) => ({ text: event.text }))
+  await nestedChild($, on)
+  const report = {
+    subagentType: 'via:codex',
+    provider: { plugin: 'via', tier: 'user' as const },
+    status: 'completed' as const,
+    text: 'done',
+  }
+  expect(await $.agent.report({ ...report, agentId: 'n1', parentAgentId: 'a1' })).toEqual({ consumed: expect.any(String) })
+  expect(await $.agent.report({ ...report, agentId: 'a1' })).toEqual({ text: 'done' })
+})
+
 test('a failed nested child keeps its partial text and ends with the failure, never a signature', async ($, on) => {
   const child = await nestedChild($, on, 'Authentication required')
   const pending = run($, { ...STEP, turnId: 'nested', agentId: 'n1', model: 'gpt-6-luna' })

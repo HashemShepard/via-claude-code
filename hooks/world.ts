@@ -7,7 +7,7 @@ import type { Steps } from './run/core/jobs'
 import type { StepUsage } from './run/core/step'
 import type { Pipe } from './run/pipe'
 
-export type Turn = { prompt: string; done?: true; wake?: true; used?: StepUsage }
+export type Turn = { prompt: string; done?: true; used?: StepUsage }
 
 import type { Remotes } from './run/remote'
 export type World = Steps<Handed> &

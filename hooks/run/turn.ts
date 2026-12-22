@@ -99,7 +99,6 @@ export async function* turnStep(world: World, $: Engine, event: Step, next: Para
     return yield* nestedStep(turned, $, next.signal)
   }
   const turn = world.turns.get(event.turnId)
-  if (turn?.wake) return yield* respond(event, textChunks(record.report ?? ''), record.report ?? '')
   const job = world.jobs.get(agentId)
   if (job !== undefined) {
     if (job.turnId === event.turnId) {

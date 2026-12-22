@@ -3,7 +3,6 @@ import { type AgentRecord, createRecord, KEPT, recordOf, storedRecord, updateRec
 import type { Adapter } from './harness/adapter'
 import { isModel, promptOf } from './harness/core/prompt'
 import { HARNESSES } from './harness/harnesses'
-import { woken } from './nested/core/children'
 import { steer, typed } from './questions/steer'
 import { clearRaised, onChecks, onLifecycle, onRender, onStarting, onTools, onTurnStep, sizeWindow } from './register-handlers'
 import { CHILD_CALL } from './run/core/steps'
@@ -150,13 +149,7 @@ function onTurnStart(on: On, world: World): void {
     } else {
       const sent = world.waking.get(event.agentId)
       world.waking.delete(event.agentId)
-      const text = sent !== undefined && event.text.includes(sent) ? sent : event.text
-      const rest = woken(text, world.nested)
-      if (rest === '') {
-        world.turns.set(event.turnId, { prompt: '', wake: true })
-        return next(event)
-      }
-      const prompt = rest ?? text
+      const prompt = sent !== undefined && event.text.includes(sent) ? sent : event.text
       if (prompt) world.turns.set(event.turnId, { prompt })
     }
     return next(event)
